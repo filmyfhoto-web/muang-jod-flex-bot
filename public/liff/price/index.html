@@ -511,11 +511,12 @@ function quoteImage() {
   const rows = [];
   rows.push(['item', `${c.p.name}`]);
   rows.push(['sub', `ขนาด ${c.sizeText} · พื้นที่ ${c.sqm.toFixed(2)} ตร.ม./ชิ้น`]);
-  rows.push(['sub', `เรท ${baht(c.p.rate)} บาท/ตร.ม. → ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
+  // เรทต่อ ตร.ม. เป็นเรื่องภายในร้าน — บนรูปให้ลูกค้าเห็นแค่ราคา/ชิ้น (ร้านสั่ง 29 พ.ย. 69)
+  rows.push(['sub', `ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
   for (const a of c.addons) rows.push(['sub', `งานเก็บ: ${a.name}${a.price ? ` +${baht(a.price)} บาท${a.per === 'piece' ? '/ชิ้น' : ' (เหมางาน)'}` : ' (ฟรี)'}`]);
   if (c.rushAdd) rows.push(['sub', `งานด่วน +${S.rushPct}% = ${baht(c.rushAdd)} บาท`]);
   if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
-  const H = 196 + rows.length * 34 + 150;
+  const H = 308 + rows.length * 34; // สูงพอดีเนื้อหา: หัว 128 + แถวละ 34 + ท่อนยอด/กำกับ/ขอบล่าง 180
   const cv = document.createElement('canvas');
   cv.width = W * SCALE;
   cv.height = H * SCALE;
@@ -526,7 +527,7 @@ function quoteImage() {
   g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
   g.fillStyle = '#ffffff'; g.font = F(700, 30); g.textBaseline = 'middle';
   g.fillText('ใบเสนอราคา', M, 32);
-  g.font = F(400, 20); g.fillText('นัฐภรณ์คัลเลอร์แล็บ', M, 62);
+  g.font = F(400, 20); g.fillText('ร้านนัฐภรณ์ เชียงกลาง', M, 62);
   const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
   g.textAlign = 'right'; g.fillText(today, W - M, 32);
   g.fillText(`ราคายืน ${S.quoteDays} วัน`, W - M, 62);
@@ -549,8 +550,10 @@ function quoteImage() {
   y += 40;
   g.fillStyle = '#555555'; g.font = F(400, 21);
   g.fillText(`( ${bahtText(c.total)} )`, M, y);
-  y += 38;
+  y += 34;
   g.fillStyle = '#8e8e93'; g.font = F(400, 18);
+  g.fillText('เอกสารนี้เป็นการเสนอราคาก่อนจัดทำงานเท่านั้น ไม่ใช่เอกสารที่ออกจริง', M, y);
+  y += 26;
   g.fillText('ขอบคุณที่ใช้บริการค่ะ 💜', M, y);
   return cv.toDataURL('image/png');
 }

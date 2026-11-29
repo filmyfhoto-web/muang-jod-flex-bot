@@ -71,6 +71,13 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   assert.ok(page.includes("'เอ็ด'") && page.includes("'ยี่สิบ'") && page.includes("'สตางค์'"));
   assert.ok(page.includes('function quoteImage()'));
   assert.ok(page.includes('bahtText(c.total)'), 'ยอดตัวอักษรอยู่บนรูป');
+  // รูปของลูกค้า (ร้านสั่ง 29 พ.ย. 69): ไม่โชว์เรทต่อ ตร.ม. — เห็นแค่ราคา/ชิ้น
+  // หัวรูปเป็น "ร้านนัฐภรณ์ เชียงกลาง" + บรรทัดกำกับว่าเป็นใบเสนอราคา ไม่ใช่เอกสารออกจริง
+  assert.ok(page.includes('ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น'));
+  // (บนจอของร้านยังโชว์ "คิดเรท" ตามเดิม — ที่ห้ามคือบรรทัดเรทบนรูป ซึ่งเคยลงท้าย "→")
+  assert.ok(!page.includes('เรท ${baht(c.p.rate)} บาท/ตร.ม. →'), 'เรทห้ามโผล่บนรูปลูกค้า');
+  assert.ok(page.includes("'ร้านนัฐภรณ์ เชียงกลาง'"));
+  assert.ok(page.includes('เอกสารนี้เป็นการเสนอราคาก่อนจัดทำงานเท่านั้น ไม่ใช่เอกสารที่ออกจริง'));
   for (const id of ['btn-img', 'imgview', 'iv-img', 'iv-share', 'iv-dl', 'iv-close']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
