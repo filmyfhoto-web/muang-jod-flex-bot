@@ -171,11 +171,6 @@ body{width:${W}px;height:${H}px;font-family:'NST',sans-serif;overflow:hidden;pos
 .bill .bs{font-weight:400;font-size:40px;color:${SUB};margin-top:6px;white-space:nowrap}
 .bill .dog2{height:330px;flex:none;margin-bottom:-18px}
 
-/* Brand footer — tappable, and it says so by being the wordmark. */
-.foot{position:absolute;left:0;top:${FOOT_Y}px;width:${W}px;height:${FOOT_H}px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-.foot .fw{font-weight:700;font-size:74px;color:#fff;letter-spacing:.5px}
-.foot .ft{font-weight:400;font-size:40px;color:#B9C9E6}
 </style></head><body>
 
 <div class="big">
@@ -206,9 +201,18 @@ ${SMALL.filter((c) => c.row)
   )
   .join('')}
 
-<div class="foot" style="left:${SIGN_W}px;width:${W - GAME_W - SIGN_W}px">
-  <div class="fw">ม่วงจดให้ 🐾</div>
-  <div class="ft">จดงานให้ · จดเงินให้ · อยู่ข้างคุณเสมอ</div>
+<!-- ขอราคาคู่ค้า — stand-in ของการ์ดที่ composite ลงบนงานจริงด้วย scripts/add-quote-tile.mjs
+     (กลางแถวล่าง แทนแถบแบรนด์เดิม — โลโก้ม่วงจดให้ยังอยู่ในการ์ดจดงานใหญ่; 29 พ.ย. 69) -->
+<div style="position:absolute;left:${SIGN_W + 12}px;top:${FOOT_Y + 16}px;width:${W - GAME_W - SIGN_W - 24}px;height:${FOOT_H - 32}px;
+  border-radius:36px;background:linear-gradient(150deg,#6FD0B2 0%,#1E8F6E 100%);
+  box-shadow:0 14px 30px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:26px;padding:0 34px">
+  <div style="width:140px;height:140px;border-radius:24px;background:#fff;display:flex;align-items:center;justify-content:center">
+    <svg style="width:110px;height:110px" viewBox="0 0 100 100">
+      <path d="M14 14h36l36 36-36 36-36-36z" fill="#1E8F6E"/><circle cx="32" cy="32" r="8" fill="#fff"/>
+      <text x="56" y="70" text-anchor="middle" font-size="38" font-weight="700" fill="#fff">฿</text></svg>
+  </div>
+  <div><div style="font-weight:700;font-size:60px;color:#fff;line-height:1.1">ขอราคาคู่ค้า ✦</div>
+  <div style="font-weight:400;font-size:36px;color:#DFF6ED;margin-top:4px">ส่งลิงก์ให้คู่ค้ากรอกราคา · แตะเปิด</div></div>
 </div>
 
 <!-- จำลองป้าย 3D — stand-in ของการ์ดที่ composite ลงบนงานจริงด้วย scripts/add-sign-tile.mjs (ซ้ายสุดของแถวแบรนด์) -->

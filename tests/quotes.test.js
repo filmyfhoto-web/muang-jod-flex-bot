@@ -295,10 +295,13 @@ test('ใบขอราคา หน้า /q: ไม่ติดดัชน�
   }
 });
 
-test('ใบขอราคา: ทางเข้าครบ — คำสั่งแชต "ขอราคา", หน้าร้าน /app/quote, เมานต์ /q', () => {
-  const handler = readFileSync(new URL('../src/handlers/messageHandler.js', import.meta.url), 'utf8');
-  assert.ok(handler.includes('(ขอราคา|ใบขอราคา|ขอราคาคู่ค้า)'));
-  assert.ok(handler.includes("liffPage('quote')"));
+test('ใบขอราคา: ทางเข้าครบ — ปุ่ม/คำพิมพ์ open_quote, หน้าร้าน /app/quote, เมานต์ /q', () => {
+  /* คำพิมพ์ "ขอราคา" เดิมเช็กเองใน messageHandler — ย้ายไปริชเมนู (29 พ.ย. 69
+   * "เพิ่มในริชเมนูให้หน่อย") ทุกทางวิ่งผ่าน action open_quote ทางเดียวแล้ว
+   * (ปุ่มเมนู/คำพิมพ์ครบทุกแบบปักไว้ใน richMenu.test.js) */
+  const links = readFileSync(new URL('../src/actions/webLinks.js', import.meta.url), 'utf8');
+  assert.ok(links.includes('export async function openQuote'));
+  assert.ok(links.includes("liffPage('quote')"));
 
   const page = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
   assert.ok(page.includes("api('/quotes'"));

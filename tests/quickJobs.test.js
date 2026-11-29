@@ -36,7 +36,7 @@ test('แถบตั้งต้น = กระจกริชเมนู แ�
     assert.equal(i.action.type, 'postback', `${i.action.label} ยังเด้งออกไปหน้าเว็บ`);
   }
   const data = items.map((i) => new URLSearchParams(i.action.data).get('action'));
-  for (const a of ['add_job', 'recent_jobs', 'pending_payment', 'pick_category', 'create_bill', 'open_game', 'open_sign', 'open_dashboard', 'help']) {
+  for (const a of ['add_job', 'recent_jobs', 'pending_payment', 'pick_category', 'create_bill', 'open_quote', 'open_game', 'open_sign', 'open_dashboard', 'help']) {
     assert.ok(data.includes(a), `ปุ่มริชเมนูหาย: ${a}`);
   }
 
@@ -134,7 +134,7 @@ test('แถบตั้งต้นคือกระจกริชเมน�
   assert.ok(items.length > 0 && items.length <= 13, 'an empty bar strands whatever was last shown');
   assert.ok(items.every((i) => !i.uri && i.action), 'ทุกปุ่มเป็น postback ไม่พึ่ง LIFF');
   const actions = items.map((i) => i.action);
-  for (const a of ['add_job', 'recent_jobs', 'attach_evidence', 'pending_payment', 'pick_category', 'create_bill', 'open_game', 'open_sign', 'open_dashboard', 'help']) {
+  for (const a of ['add_job', 'recent_jobs', 'attach_evidence', 'pending_payment', 'pick_category', 'create_bill', 'open_quote', 'open_game', 'open_sign', 'open_dashboard', 'help']) {
     assert.ok(actions.includes(a), `ปุ่มริชเมนูหาย: ${a}`);
   }
   assert.ok(items.every((i) => i.label.length <= 20), 'ป้ายยาวเกินกติกา LINE');

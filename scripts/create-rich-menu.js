@@ -76,11 +76,10 @@ const BUTTONS = [
     bounds: { x: COL2_X - GAP_X / 2, y: ROW3_Y - GAP_Y / 2, width: LAYOUT.width - COL2_X + GAP_X / 2, height: ROW3_H + GAP_Y / 2 } },
 ];
 
-// The brand footer. It reads as decoration, which is exactly why the old menu's
-// decorative panel had to be made tappable: people press the logo. The game
-// card now sits at its right end, so the brand's tap area stops where the
-// card's begins.
-const FOOTER = { label: 'ม่วงจดให้', data: 'action=home',
+// กลางแถวล่าง: การ์ดขอราคาคู่ค้า (ร้านสั่ง 29 พ.ย. 69 "เพิ่มในริชเมนูให้หน่อย")
+// เดิมช่วงนี้เป็นแถบแบรนด์กดแล้วเปิดการ์ดหน้าแรก — โลโก้ม่วงจดให้ยังอยู่ใน
+// การ์ดจดงานใหญ่ จึงยกช่วงกลางให้ปุ่มที่ทำงานจริงแทนของประดับ
+const QUOTE = { label: 'ขอราคาคู่ค้า', data: 'action=open_quote', page: 'quote',
   bounds: { x: SIGN_W, y: FOOT_Y, width: LAYOUT.width - GAME_W - SIGN_W, height: FOOT_H } };
 
 // แอปจำลองป้าย 3 มิติ (/sign/) — การ์ดส้มซ้ายล่าง (วางลงภาพด้วย scripts/add-sign-tile.mjs)
@@ -110,6 +109,8 @@ export function pageUrl(page, env = process.env) {
     const base = publicBaseUrl(env);
     return base ? `${base}/game/` : null;
   }
+  // หน้าใบขอราคาคู่ค้า — หน้าของแอป LIFF เอง (/app/quote) เปิดผ่าน liff.line.me
+  if (page === 'quote') return liffPage('quote', {}, env);
   return page === 'jot' ? quickFormUrl({}, env) : liffUrl({ tab: page }, env);
 }
 
@@ -132,12 +133,12 @@ function area(btn, env = process.env) {
   };
 }
 
-// The eleven tappable areas: eight cards, the sign-mockup card, the brand footer, then the game card.
+// The eleven tappable areas: eight cards, the sign-mockup card, the partner-quote card, then the game card.
 export function buildAreas(env = process.env) {
-  return [...BUTTONS, SIGN, FOOTER, GAME].map((btn) => area(btn, env));
+  return [...BUTTONS, SIGN, QUOTE, GAME].map((btn) => area(btn, env));
 }
 
-export { LAYOUT, BUTTONS, FOOTER, GAME, SIGN };
+export { LAYOUT, BUTTONS, QUOTE, GAME, SIGN };
 
 const CONTENT_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
 

@@ -37,6 +37,19 @@ export async function openSign({ replyToken }) {
   });
 }
 
+// action=open_quote — ปุ่มขอราคาคู่ค้าบนริชเมนู: ปกติปุ่มเป็นลิงก์เปิดหน้าตรง ๆ อยู่แล้ว
+// เคสนี้คือทางสำรอง (เมนูส่ง label เป็นข้อความ / พิมพ์ "ขอราคา" / ยังไม่ได้ตั้ง LIFF)
+export async function openQuote({ replyToken }) {
+  const url = liffPage('quote');
+  if (!url) {
+    return reply(replyToken, { type: 'text', text: 'ยังเปิดหน้าใบขอราคาไม่ได้ค่ะ ต้องตั้ง LIFF_ID ใน Render ก่อนนะคะ 💜' });
+  }
+  return reply(replyToken, {
+    type: 'text',
+    text: `🧾 ใบขอราคาคู่ค้า เปิดที่นี่ค่ะ\n${url}\n\nกรอกรายละเอียดงาน → ได้ลิงก์ส่งให้คู่ค้ากรอกราคาเอง (คู่ค้าไม่ต้องมีไลน์) กรอกเสร็จม่วงจะเด้งสรุปยอดบอกในแชตนะคะ 💜`,
+  });
+}
+
 // action=web_links — ลิงก์เปิดบนคอม/เบราว์เซอร์ ตอนไม่ได้ถือโทรศัพท์
 export async function webLinks({ replyToken }) {
   const base = publicBaseUrl();
