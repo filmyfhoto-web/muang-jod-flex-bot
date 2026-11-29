@@ -82,6 +82,51 @@
   #tab-cust .see { border: 1.5px solid var(--accent); background: var(--card); color: var(--accent); font: inherit;
     font-size: 12px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
 
+  /* ── มือถือ (ร้านขอ 29 พ.ย. 69: "ปรับให้พอดีกับมือถือ") — ตารางเก้าคอลัมน์
+     ไม่มีทางพอดีจอแคบ แถวงานจึงพับเป็นการ์ดแนวตั้ง ครบทุกช่องไม่ต้องเลื่อนข้าง
+     (ลำดับช่องคุมด้วย order ให้คู่ซ้าย-ขวาไม่เกิดรูโหว่) · จอกว้าง ≥740px
+     ยังเป็นตารางแบบ excel เหมือนเดิม ── */
+  @media (max-width: 739px) {
+    .tabs { flex-wrap: wrap; }
+    .tabs button { white-space: nowrap; padding: 7px 13px; }
+    .stats { flex-basis: 100%; margin: 3px 2px 0; font-size: 12px; }
+
+    #tab-jobs .wrap { background: none; border: 0; overflow: visible; }
+    #grid, #grid tbody { display: block; min-width: 0; }
+    #grid thead { display: none; }
+    #grid tr { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px;
+      background: var(--card); border: 1px solid var(--line); padding: 8px 11px 11px; margin-bottom: 8px; }
+    #grid tr.off { background: #F4F5F7; }
+    #grid tr.newrow { background: var(--new); }
+    #grid td { display: block; border: 0; background: none; padding: 0; min-width: 0; }
+    #grid td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--grey); margin-top: 6px; }
+    #grid td input, #grid td select, #grid td .lz { padding: 3px 0 4px; border-bottom: 1px solid var(--line); width: 100%; }
+    #grid td input[type="date"] { min-width: 0; }
+    /* ทุกกฎนำหน้าด้วย #grid — ไม่งั้นแพ้ #grid td ด้านบน (เคยทำให้ช่องว่าง
+       c-pad ไม่หาย ไปแย่งช่องแรกของกริดจนแถวครีมเพี้ยนทั้งใบ) */
+    #grid .c-no { order: 10; font-size: 14px; padding: 1px 0 0; }
+    #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
+    #grid .c-cust { order: 30; grid-column: 1 / -1; }
+    #grid .c-title { order: 40; grid-column: 1 / -1; }
+    #grid .c-due { order: 50; }
+    #grid .c-stat { order: 60; }
+    #grid .c-phone { order: 70; }
+    #grid .c-ful { order: 80; }
+    #grid .c-note { order: 90; grid-column: 1 / -1; }
+    #grid .c-add { order: 100; grid-column: 1 / -1; }
+    #grid .c-pad { display: none; }
+    #grid tr.newrow .c-no { color: var(--gold); font-weight: 800; }
+    #grid tr.newrow .c-phone { order: 35; grid-column: 1 / -1; }
+    #grid tr.newrow .c-ful { order: 55; }
+    #grid tr.newrow .go { margin-top: 9px; padding: 10px 6px; }
+
+    /* ลูกค้า: สามคอลัมน์บีบพอดีจอ ปุ่มดูงานไม่ตกขอบ */
+    #tab-cust table { min-width: 0; }
+    #tab-cust th, #tab-cust td { padding: 7px 8px; }
+    #tab-cust td:first-child { word-break: break-word; }
+    #tab-cust .see { padding: 4px 8px; white-space: nowrap; }
+  }
+
   .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent);
     padding: 5px max(14px, calc((100% - 1180px) / 2)) calc(5px + var(--safe-bottom)); }
   .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px;
@@ -209,29 +254,29 @@ function rowHtml(j) {
     : `<button type="button" class="lz" data-hydrate>···</button>`);
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
-      <td class="ro no">${esc(j.no || '')}</td>
-      <td class="ro">${thDate(j.received)}</td>
-      <td><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
-      <td>${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
-      <td><input data-k="job_name" value="${esc(j.title)}" placeholder="ชื่องาน" /></td>
-      <td class="${late ? 'late' : ''}"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /></td>
-      <td>${lazy('fulfillment', d?.fulfillment)}</td>
-      <td>${statSelect(j)}</td>
-      <td>${lazy('note', d?.note, 'หมายเหตุ')}</td>
+      <td class="c-no ro no">${esc(j.no || '')}</td>
+      <td class="c-rec ro">${thDate(j.received)}</td>
+      <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
+      <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
+      <td class="c-title" data-l="ชื่องาน"><input data-k="job_name" value="${esc(j.title)}" placeholder="ชื่องาน" /></td>
+      <td class="c-due${late ? ' late' : ''}" data-l="นัดส่ง"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /></td>
+      <td class="c-ful" data-l="รับงานแบบ">${lazy('fulfillment', d?.fulfillment)}</td>
+      <td class="c-stat" data-l="สถานะ">${statSelect(j)}</td>
+      <td class="c-note" data-l="หมายเหตุ">${lazy('note', d?.note, 'หมายเหตุ')}</td>
     </tr>`;
 }
 
 const NEW_ROW = `
   <tr class="newrow">
-    <td class="ro">ใหม่</td>
-    <td class="ro">วันนี้</td>
-    <td><input id="n-cust" placeholder="ลูกค้า" /></td>
-    <td><input id="n-phone" inputmode="tel" placeholder="เบอร์ (ถ้ามี)" /></td>
-    <td><input id="n-title" placeholder="ชื่องาน เช่น ป้ายไวนิลงานบวช" /></td>
-    <td><input id="n-due" type="date" /></td>
-    <td><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></td>
-    <td class="ro" colspan="1"><button type="button" class="go" id="n-add">＋ เพิ่ม</button></td>
-    <td class="ro"></td>
+    <td class="c-no ro">ใหม่</td>
+    <td class="c-rec ro">วันนี้</td>
+    <td class="c-cust" data-l="ลูกค้า"><input id="n-cust" placeholder="ลูกค้า" /></td>
+    <td class="c-phone" data-l="เบอร์"><input id="n-phone" inputmode="tel" placeholder="เบอร์ (ถ้ามี)" /></td>
+    <td class="c-title" data-l="ชื่องาน"><input id="n-title" placeholder="ชื่องาน เช่น ป้ายไวนิลงานบวช" /></td>
+    <td class="c-due" data-l="นัดส่ง"><input id="n-due" type="date" /></td>
+    <td class="c-ful" data-l="รับงานแบบ"><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></td>
+    <td class="c-add ro" colspan="1"><button type="button" class="go" id="n-add">＋ เพิ่ม</button></td>
+    <td class="c-pad ro"></td>
   </tr>`;
 
 function visibleJobs() {
