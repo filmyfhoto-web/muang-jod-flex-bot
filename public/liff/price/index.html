@@ -93,6 +93,14 @@
     background: var(--ink); color: #fff; font-size: 13.5px; padding: 10px 16px; opacity: 0; pointer-events: none;
     transition: opacity .2s; max-width: 86vw; }
   .toast.on { opacity: 1; }
+  .imgview { position: fixed; inset: 0; z-index: 60; background: rgba(31, 43, 69, .93);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+  .imgview img { max-width: min(94vw, 430px); max-height: 60vh; background: #fff; border: 4px solid #fff; }
+  .imgview p { margin: 0; color: #fff; font-size: 12.5px; opacity: .9; text-align: center; max-width: min(94vw, 430px); }
+  .ivb { display: flex; gap: 8px; width: min(94vw, 430px); }
+  .ivb button, .ivb a { flex: 1; border: 0; font: inherit; font-weight: 700; font-size: 13.5px; padding: 11px 6px;
+    cursor: pointer; text-align: center; text-decoration: none; background: #fff; color: var(--ink); }
+  #iv-share { background: var(--gold); color: #fff; }
   @media (min-width: 820px) {
     main, .bar { max-width: 740px; }
     .appbar { padding-left: max(14px, calc((100% - 740px) / 2)); padding-right: max(14px, calc((100% - 740px) / 2)); }
@@ -127,10 +135,11 @@
     <label class="fl" for="p-product">สินค้า</label>
     <select id="p-product"></select>
     <div class="grid3">
-      <div><label class="fl" for="p-w">กว้าง</label><input id="p-w" type="number" inputmode="decimal" min="0" step="0.01" value="300" /></div>
-      <div><label class="fl" for="p-h">สูง</label><input id="p-h" type="number" inputmode="decimal" min="0" step="0.01" value="100" /></div>
+      <div><label class="fl" for="p-w" id="lbl-w">กว้าง</label><input id="p-w" type="number" inputmode="decimal" min="0" step="0.01" value="300" /></div>
+      <div id="cell-h"><label class="fl" for="p-h">สูง</label><input id="p-h" type="number" inputmode="decimal" min="0" step="0.01" value="100" /></div>
       <div><label class="fl" for="p-unit">หน่วย</label>
-        <select id="p-unit"><option value="cm">ซม.</option><option value="m">ม.</option><option value="in">นิ้ว</option></select></div>
+        <select id="p-unit"><option value="cm">ซม.</option><option value="m">ม.</option><option value="in">นิ้ว</option>
+          <option value="sqm">ตร.ม. (พื้นที่ตรง)</option></select></div>
     </div>
     <div class="grid3">
       <div><label class="fl" for="p-qty">จำนวน (ชิ้น)</label><input id="p-qty" type="number" inputmode="numeric" min="1" step="1" value="1" /></div>
@@ -153,7 +162,8 @@
     <div class="msg" id="out-line"></div>
     <div class="btns">
       <button type="button" id="btn-copy">📋 คัดลอกข้อความ</button>
-      <a class="main" id="btn-jot">✏️ จดเป็นงานเข้าม่วงจด</a>
+      <button type="button" id="btn-img">💾 บันทึกเป็นรูป</button>
+      <a class="main" id="btn-jot">✏️ จดเป็นงาน</a>
     </div>
   </div>
 
@@ -206,6 +216,17 @@
 </nav>
 
 <div class="toast" id="toast"></div>
+
+<!-- รูปใบเสนอราคา — วิธีเดียวกับใบเสร็จ: โชว์รูปให้แชร์/ดาวน์โหลด หรือแตะค้างบันทึก -->
+<div class="imgview" id="imgview" hidden>
+  <img id="iv-img" alt="ใบเสนอราคา" />
+  <p>ส่งรูปนี้ให้ลูกค้าในไลน์ได้เลยค่ะ — ถ้าปุ่มใช้ไม่ได้ ให้<b>แตะรูปค้างไว้</b>แล้วเลือก "บันทึกรูปภาพ"</p>
+  <div class="ivb">
+    <button type="button" id="iv-share">📤 แชร์รูป</button>
+    <a id="iv-dl" download="ใบเสนอราคา.png">⬇️ ดาวน์โหลด</a>
+    <button type="button" id="iv-close">ปิด</button>
+  </div>
+</div>
 
 <script>
 const $ = (s, el) => (el || document).querySelector(s);
@@ -269,9 +290,13 @@ const roundUp = (n, step) => Math.ceil((n - 1e-9) / step) * step;
 
 function calc(inp) {
   const p = S.products[inp.product] || S.products[0];
-  const wM = inp.w * toM[inp.unit];
-  const hM = inp.h * toM[inp.unit];
-  const sqm = r2(wM * hM);
+  // หน่วย "ตร.ม." = กรอกพื้นที่ตรง ๆ (ร้านขอ 29 พ.ย. 69: "ใส่จำนวนเป็น ตร.ม. ได้
+  // เช่น 0.96 ตร.ม. × ฿180") — ช่องกว้างกลายเป็นช่องพื้นที่ ช่องสูงไม่ใช้
+  const direct = inp.unit === 'sqm';
+  const wM = direct ? 0 : inp.w * toM[inp.unit];
+  const hM = direct ? 0 : inp.h * toM[inp.unit];
+  const sqm = direct ? r2(inp.w) : r2(wM * hM);
+  const sizeText = direct ? `${sqm} ตร.ม.` : `${inp.w}×${inp.h} ${unitLabel(inp.unit)}`;
   const addons = [inp.addon1, inp.addon2].filter((i) => i >= 0).map((i) => S.addons[i]).filter(Boolean);
   const perPieceAddon = addons.filter((a) => a.per === 'piece').reduce((s, a) => s + a.price, 0);
   const perJobAddon = addons.filter((a) => a.per === 'job').reduce((s, a) => s + a.price, 0);
@@ -287,14 +312,17 @@ function calc(inp) {
   const wCm = wM * 100;
   const hCm = hM * 100;
   const ways = [];
+  if (direct) { /* ไม่มีกว้าง-สูงจริงให้วางม้วน */ }
+  else {
   const fitA = Math.floor(S.rollW / (wCm + S.rollMargin));
   if (fitA >= 1) ways.push({ fit: fitA, meters: r2((Math.ceil(inp.qty / fitA) * (hCm + S.rollMargin)) / 100) });
   const fitB = Math.floor(S.rollW / (hCm + S.rollMargin));
   if (fitB >= 1) ways.push({ fit: fitB, meters: r2((Math.ceil(inp.qty / fitB) * (wCm + S.rollMargin)) / 100) });
+  }
   const best = ways.sort((a, b) => a.meters - b.meters)[0] || null;
   const fit = best ? best.fit : 0;
   const meters = best ? best.meters : null;
-  return { p, sqm, perPiece, perJobAddon, rushAdd, design, total, addons, cost, fit, meters,
+  return { p, sqm, sizeText, perPiece, perJobAddon, rushAdd, design, total, addons, cost, fit, meters,
     profit: cost == null ? null : r2(total - cost) };
 }
 
@@ -318,7 +346,10 @@ function unitLabel(u) { return u === 'cm' ? 'ซม.' : u === 'm' ? 'ม.' : '�
 
 function paint() {
   const inp = readInput();
-  if (!inp.w || !inp.h) { $('#out-total').textContent = '—'; return; }
+  const direct = inp.unit === 'sqm';
+  $('#lbl-w').textContent = direct ? 'พื้นที่ (ตร.ม.)' : 'กว้าง';
+  $('#cell-h').style.visibility = direct ? 'hidden' : '';
+  if (!inp.w || (!direct && !inp.h)) { $('#out-total').textContent = '—'; return; }
   const c = calc(inp);
   $('#out-total').textContent = baht(c.total);
   const lines = [
@@ -335,7 +366,7 @@ function paint() {
   const addonTxt = c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : '';
   const rushTxt = c.rushAdd ? ' (งานด่วน)' : '';
   $('#out-line').textContent =
-    `${c.p.name} ${inp.w}×${inp.h} ${unitLabel(inp.unit)} × ${inp.qty}${addonTxt}${rushTxt} = ${baht(c.total)} บาท ` +
+    `${c.p.name} ${c.sizeText} × ${inp.qty}${addonTxt}${rushTxt} = ${baht(c.total)} บาท ` +
     `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
 
   const jot = new URL('/app/jot/', location.origin);
@@ -443,6 +474,112 @@ $('#set-reset').onclick = () => {
   if (!confirm('กลับไปใช้ค่าตั้งต้นทั้งหมดเลยนะคะ?')) return;
   S = JSON.parse(JSON.stringify(DEFAULTS));
   persist(); paintSettings(); fillSelects(false); paint();
+};
+
+/* ── ยอดเป็นตัวอักษรไทย (ร้านขอให้เขียนยอดเป็นตัวอักษรบนรูปใบเสนอราคา) ── */
+function bahtText(n) {
+  const T = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+  const P = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+  const read = (num) => { // 0..999999
+    if (!num) return '';
+    const d = String(num).split('').map(Number);
+    const len = d.length;
+    let out = '';
+    d.forEach((v, i) => {
+      const pos = len - i - 1;
+      if (!v) return;
+      if (pos === 0 && v === 1 && len > 1) out += 'เอ็ด';
+      else if (pos === 1 && v === 2) out += 'ยี่สิบ';
+      else if (pos === 1 && v === 1) out += 'สิบ';
+      else out += T[v] + P[pos];
+    });
+    return out;
+  };
+  const whole = (num) => (num < 1e6 ? read(num) : whole(Math.floor(num / 1e6)) + 'ล้าน' + read(num % 1e6)) || 'ศูนย์';
+  const baht = Math.floor(n);
+  const st = Math.round((n - baht) * 100);
+  if (!baht && !st) return 'ศูนย์บาทถ้วน';
+  let out = baht ? whole(baht) + 'บาท' : '';
+  return out + (st ? read(st) + 'สตางค์' : 'ถ้วน');
+}
+
+/* ── รูปใบเสนอราคา: วาดเองบนแคนวาส (ทางเดียวกับใบเสร็จ — รูปส่งเข้าแชตได้เลย) ── */
+function quoteImage() {
+  const inp = readInput();
+  const c = calc(inp);
+  const W = 680, M = 40, SCALE = 2;
+  const rows = [];
+  rows.push(['item', `${c.p.name}`]);
+  rows.push(['sub', `ขนาด ${c.sizeText} · พื้นที่ ${c.sqm.toFixed(2)} ตร.ม./ชิ้น`]);
+  rows.push(['sub', `เรท ${baht(c.p.rate)} บาท/ตร.ม. → ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
+  for (const a of c.addons) rows.push(['sub', `งานเก็บ: ${a.name}${a.price ? ` +${baht(a.price)} บาท${a.per === 'piece' ? '/ชิ้น' : ' (เหมางาน)'}` : ' (ฟรี)'}`]);
+  if (c.rushAdd) rows.push(['sub', `งานด่วน +${S.rushPct}% = ${baht(c.rushAdd)} บาท`]);
+  if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
+  const H = 196 + rows.length * 34 + 150;
+  const cv = document.createElement('canvas');
+  cv.width = W * SCALE;
+  cv.height = H * SCALE;
+  const g = cv.getContext('2d');
+  g.scale(SCALE, SCALE);
+  const F = (w, size) => `${w} ${size}px 'Noto Sans Thai', 'Thonburi', sans-serif`;
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
+  g.fillStyle = '#ffffff'; g.font = F(700, 30); g.textBaseline = 'middle';
+  g.fillText('ใบเสนอราคา', M, 32);
+  g.font = F(400, 20); g.fillText('นัฐภรณ์คัลเลอร์แล็บ', M, 62);
+  const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+  g.textAlign = 'right'; g.fillText(today, W - M, 32);
+  g.fillText(`ราคายืน ${S.quoteDays} วัน`, W - M, 62);
+  g.textAlign = 'left';
+  let y = 128;
+  for (const [kind, text] of rows) {
+    g.fillStyle = kind === 'item' ? '#1f2937' : '#555555';
+    g.font = kind === 'item' ? F(700, 26) : F(400, 21);
+    g.fillText(text, M + (kind === 'item' ? 0 : 16), y);
+    y += 34;
+  }
+  y += 6;
+  g.strokeStyle = '#ececf0'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  y += 44;
+  g.fillStyle = '#1f2937'; g.font = F(700, 26); g.fillText('รวมทั้งสิ้น', M, y);
+  g.fillStyle = '#5b21b6'; g.font = F(800, 42); g.textAlign = 'right';
+  g.fillText(`${baht(c.total)} บาท`, W - M, y);
+  g.textAlign = 'left';
+  y += 40;
+  g.fillStyle = '#555555'; g.font = F(400, 21);
+  g.fillText(`( ${bahtText(c.total)} )`, M, y);
+  y += 38;
+  g.fillStyle = '#8e8e93'; g.font = F(400, 18);
+  g.fillText('ขอบคุณที่ใช้บริการค่ะ 💜', M, y);
+  return cv.toDataURL('image/png');
+}
+
+let lastImg = '';
+$('#btn-img').onclick = () => {
+  try {
+    lastImg = quoteImage();
+  } catch {
+    return toast('สร้างรูปไม่สำเร็จ ลองอีกครั้งนะคะ');
+  }
+  $('#iv-img').src = lastImg;
+  $('#iv-dl').href = lastImg;
+  $('#imgview').hidden = false;
+};
+$('#iv-close').onclick = () => { $('#imgview').hidden = true; };
+$('#iv-share').onclick = async () => {
+  // มือถือ: share sheet ของเครื่องมีทั้ง "บันทึกรูป" และส่งเข้าไลน์ — ทางหลักบนมือถือ
+  try {
+    const bytes = atob(lastImg.split(',')[1]);
+    const buf = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+    const file = new File([buf], 'ใบเสนอราคา.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch {}
+  toast('เครื่องนี้แชร์ตรงไม่ได้ — กดดาวน์โหลด หรือแตะรูปค้างไว้แล้วบันทึกนะคะ');
 };
 
 $('#btn-copy').onclick = async () => {
