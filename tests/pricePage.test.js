@@ -61,6 +61,20 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
   assert.ok(page.includes("new URL('/app/jot/', location.origin)"));
   assert.ok(page.includes("jot.searchParams.set('quick', '1')"));
+
+  /* ร้านขอเพิ่ม (29 พ.ย. 69): กรอกพื้นที่เป็น ตร.ม. ตรง ๆ ได้ · บันทึกเป็น
+   * รูปภาพใบเสนอราคา (มีขนาด/รายละเอียดรายบรรทัด + ยอดเป็นตัวอักษรไทย)
+   * ตัวเลข/ตัวอักษรยืนยันจริงใน price-smoke.mjs */
+  assert.ok(page.includes('<option value="sqm">ตร.ม. (พื้นที่ตรง)</option>'));
+  assert.ok(page.includes("const direct = inp.unit === 'sqm';"));
+  assert.ok(page.includes('function bahtText(n)'));
+  assert.ok(page.includes("'เอ็ด'") && page.includes("'ยี่สิบ'") && page.includes("'สตางค์'"));
+  assert.ok(page.includes('function quoteImage()'));
+  assert.ok(page.includes('bahtText(c.total)'), 'ยอดตัวอักษรอยู่บนรูป');
+  for (const id of ['btn-img', 'imgview', 'iv-img', 'iv-share', 'iv-dl', 'iv-close']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('แตะรูปค้างไว้'), 'ทางหนีทีไล่เมื่อแชร์/ดาวน์โหลดไม่ได้');
 });
 
 test('คิดราคา: ทางเข้า open_price ครบวงจร (ปุ่ม/คำพิมพ์/handler)', () => {
