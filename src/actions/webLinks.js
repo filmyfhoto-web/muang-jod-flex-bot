@@ -2,11 +2,11 @@ import { reply } from '../services/lineService.js';
 import { publicBaseUrl } from '../utils/brand.js';
 import { liffPage } from '../utils/liff.js';
 
+// ชุดหน้าใหม่ (ร้านย้ายระบบ 29 พ.ย. 69 — หน้าเก่าเกษียณแล้ว ลิงก์เด้งเข้าตาราง)
 const PAGES = [
-  ['📊 แดชบอร์ดวันนี้', ''],
-  ['📝 จดงาน (ฟอร์ม)', 'jot'],
-  ['📒 สมุดลูกค้า', 'book'],
-  ['🧾 บัญชีรายวัน', 'ledger'],
+  ['🧮 คิดราคา', 'price'],
+  ['📋 ใบงานตาราง', 'sheet'],
+  ['🧾 ใบขอราคาคู่ค้า', 'quote'],
 ];
 
 // action=open_game — ปุ่มเกมบนริชเมนู: ปกติปุ่มเป็นลิงก์เปิดเกมตรง ๆ อยู่แล้ว

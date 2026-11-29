@@ -343,7 +343,8 @@ export function dashboardFlex(dash, opts = {}) {
       style: 'primary',
       color: COLORS.accent,
       height: 'sm',
-      action: { type: 'uri', label: '📊 เปิดแดชบอร์ด', uri: dashUrl },
+      // ป้ายชี้เข้าตารางงาน (หน้าแดชบอร์ดเดิมเกษียณ 29 พ.ย. 69 — ลิงก์เด้งเข้าตาราง)
+      action: { type: 'uri', label: '📋 เปิดตารางงาน', uri: dashUrl },
     });
   }
   footerContents.push({

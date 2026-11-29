@@ -141,16 +141,17 @@ export function customerCardMessage(jobs, name) {
     );
   }
 
-  // ท้ายใบสุดท้าย: ทางไปสมุดลูกค้าหน้าของเจ้านี้ + ออกบิลรวมของเขา (ของเดิมทั้งคู่)
-  const book = liffPage('book', { key: account.key });
+  // ท้ายใบสุดท้าย: ทางเข้าตารางงานกรองเจ้านี้ + ออกบิลรวมของเขา
+  // (สมุดลูกค้าเดิมเกษียณ 29 พ.ย. 69 — ตารางกรองด้วยชื่อที่โชว์ของเจ้านี้)
+  const sheetUrl = liffPage('sheet', { cust: account.name });
   const last = bubbles[bubbles.length - 1];
   const footer = [];
-  if (book) {
+  if (sheetUrl) {
     footer.push({
       type: 'button',
       style: 'secondary',
       height: 'sm',
-      action: { type: 'uri', label: '📒 เปิดสมุดลูกค้า', uri: book },
+      action: { type: 'uri', label: '📋 ดูในตารางงาน', uri: sheetUrl },
     });
   }
   const billData = `action=create_bill&customer=${encodeURIComponent(account.name)}`;

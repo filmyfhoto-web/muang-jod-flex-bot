@@ -103,18 +103,19 @@ export function homeFlex(summary = {}, opts = {}) {
     button('📊 สรุปยอดร้าน', 'action=today_summary', { displayText: 'สรุปยอดร้าน' }),
   ];
 
-  // แดชบอร์ดเป็นลิงก์ตัวหนังสือ ไม่ใช่ปุ่ม — ประหยัดไปทั้งแถว และคนที่มาหน้านี้
-  // ส่วนใหญ่มากดสามปุ่มบน ไม่ได้มาเปิดเว็บ
+  // ตารางงานเป็นลิงก์ตัวหนังสือ ไม่ใช่ปุ่ม — ประหยัดไปทั้งแถว และคนที่มาหน้านี้
+  // ส่วนใหญ่มากดสามปุ่มบน ไม่ได้มาเปิดเว็บ (ลิงก์เดิมเด้งเข้าตารางผ่านรีไดเรกต์
+  // หน้าเก่าเกษียณ 29 พ.ย. 69)
   if (dashUrl) {
     footer.push({
       type: 'text',
-      text: '📋 เปิดแดชบอร์ด ›',
+      text: '📋 เปิดตารางงาน ›',
       size: 'xs',
       weight: 'bold',
       color: COLORS.accentText,
       align: 'center',
       margin: 'sm',
-      action: { type: 'uri', label: 'เปิดแดชบอร์ด', uri: dashUrl },
+      action: { type: 'uri', label: 'เปิดตารางงาน', uri: dashUrl },
     });
   }
 
