@@ -34,11 +34,17 @@
     padding: 9px 11px; width: 100%; }
   input:focus, textarea:focus { outline: none; border-color: var(--gold); }
   textarea { resize: vertical; min-height: 54px; }
-  .row { display: grid; grid-template-columns: 1fr; gap: 6px; border-top: 1px dashed var(--line); padding: 9px 0 4px; }
-  .row:first-of-type { border-top: 0; }
-  .r2 { display: grid; grid-template-columns: 1.2fr .7fr .7fr auto; gap: 6px; }
-  .rdel { border: 1.5px solid var(--line); background: var(--card); color: var(--red); font: inherit;
-    cursor: pointer; padding: 0 10px; }
+  /* แถวรายการแบ่งช่องตามฟอร์มหน้าคิดราคา (ร้านขอ 29 พ.ย. 69: "แบ่งช่องเหมือน
+     ไฟล์ที่แนบ แต่เนื้อหาข้อความใช้แบบพิมพ์เอง") — ป้ายกำกับ+ช่องแยก
+     กว้าง/สูง/หน่วย จำนวน/หน่วยนับ งานเก็บ 1-2 และทุกช่องพิมพ์เองหมด */
+  .row { border: 1px solid var(--line); background: #FBFCFE; padding: 10px 11px 12px; margin-top: 8px; }
+  .rtop { display: flex; justify-content: space-between; align-items: center; }
+  .sl { display: block; font-size: 12px; color: var(--sub); margin: 8px 0 3px; }
+  .rtop .sl { margin: 0; font-weight: 700; }
+  .g3 { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 7px; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .rdel { border: 0; background: none; color: var(--red); font: inherit; font-size: 12.5px;
+    cursor: pointer; padding: 2px 6px; }
   .addrow { border: 1.5px dashed var(--line); background: none; color: var(--sub); font: inherit;
     font-weight: 700; padding: 9px; width: 100%; cursor: pointer; margin-top: 8px; }
   .go { border: 0; background: var(--gold); color: #fff; font: inherit; font-weight: 800; font-size: 15.5px;
@@ -157,33 +163,47 @@ async function api(path, opts = {}) {
   return res.json();
 }
 
-/* ── แถวรายการ (รายละเอียดของเรา — ราคาไม่มีช่องที่นี่ เป็นของคู่ค้า) ── */
-function addRow(v = {}) {
+/* ── แถวรายการ (รายละเอียดของเรา — ราคาไม่มีช่องที่นี่ เป็นของคู่ค้า)
+   แบ่งช่องเหมือนฟอร์มหน้าคิดราคา แต่ทุกช่องพิมพ์เอง (ร้านขอ 29 พ.ย. 69)
+   ตอนส่ง: กว้าง×สูง หน่วย ประกอบเป็น size เดิม และงานเก็บต่อท้ายชื่อสินค้า
+   — สัญญา API /quotes กับหน้าคู่ค้าไม่เปลี่ยนสักช่อง ── */
+function addRow() {
   const d = document.createElement('div');
   d.className = 'row';
   d.innerHTML = `
-    <input class="r-name" placeholder="รายละเอียด เช่น ป้ายไวนิลงานบวช" maxlength="200" />
-    <div class="r2">
-      <input class="r-size" placeholder="ขนาด เช่น 3×1 ม." maxlength="120" />
-      <input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="จำนวน" />
-      <input class="r-unit" placeholder="หน่วย" maxlength="40" list="units" />
-      <button type="button" class="rdel" aria-label="ลบแถวนี้">✕</button>
+    <div class="rtop"><span class="sl">สินค้า / รายละเอียด</span>
+      <button type="button" class="rdel" aria-label="ลบรายการนี้">✕ ลบ</button></div>
+    <input class="r-name" placeholder="เช่น ป้ายไวนิลงานบวช" maxlength="160" />
+    <div class="g3">
+      <div><span class="sl">กว้าง</span><input class="r-w" inputmode="decimal" placeholder="เช่น 300" maxlength="20" /></div>
+      <div><span class="sl">สูง</span><input class="r-h" inputmode="decimal" placeholder="เช่น 100" maxlength="20" /></div>
+      <div><span class="sl">หน่วย</span><input class="r-su" placeholder="ซม. / ม." maxlength="20" list="mu" /></div>
+    </div>
+    <div class="g2">
+      <div><span class="sl">จำนวน</span><input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="เช่น 2" /></div>
+      <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน / ชิ้น" maxlength="40" list="units" /></div>
+    </div>
+    <div class="g2">
+      <div><span class="sl">งานเก็บ 1 (ถ้ามี)</span><input class="r-f1" placeholder="เช่น ตอกตาไก่ 4 มุม" maxlength="120" /></div>
+      <div><span class="sl">งานเก็บ 2 (ถ้ามี)</span><input class="r-f2" placeholder="เช่น พับขอบ" maxlength="120" /></div>
     </div>`;
-  if (v.name) d.querySelector('.r-name').value = v.name;
-  if (v.size) d.querySelector('.r-size').value = v.size;
-  if (v.qty) d.querySelector('.r-qty').value = v.qty;
-  if (v.unit) d.querySelector('.r-unit').value = v.unit;
   d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); };
   $('#rows').appendChild(d);
 }
 
 function collectItems() {
-  return Array.from(document.querySelectorAll('#rows .row')).map((r) => ({
-    name: $('.r-name', r).value,
-    size: $('.r-size', r).value,
-    qty: $('.r-qty', r).value,
-    unit: $('.r-unit', r).value,
-  }));
+  return Array.from(document.querySelectorAll('#rows .row')).map((r) => {
+    const v = (c) => $(c, r).value.trim();
+    const w = v('.r-w'), h = v('.r-h'), mu = v('.r-su');
+    const dim = w && h ? `${w}×${h}` : w || h; // กรอกช่องเดียวก็ได้ เช่น "A2"
+    const fins = [v('.r-f1'), v('.r-f2')].filter(Boolean);
+    return {
+      name: [v('.r-name'), ...fins].filter(Boolean).join(' · '),
+      size: dim + (dim && mu ? ` ${mu}` : ''),
+      qty: v('.r-qty'),
+      unit: v('.r-unit'),
+    };
+  });
 }
 
 $('#add').onclick = () => addRow();
@@ -301,6 +321,9 @@ async function loadList() {
 <datalist id="units">
   <option value="ผืน"></option><option value="แผ่น"></option><option value="ชิ้น"></option>
   <option value="อัน"></option><option value="ใบ"></option><option value="เล่ม"></option><option value="งาน"></option>
+</datalist>
+<datalist id="mu">
+  <option value="ซม."></option><option value="ม."></option><option value="นิ้ว"></option><option value="มม."></option>
 </datalist>
 </body>
 </html>
