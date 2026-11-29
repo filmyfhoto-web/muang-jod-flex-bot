@@ -81,6 +81,7 @@ export const MENU_MIRROR = [
   { label: '💰 งานค้าง', action: 'pending_payment' },
   { label: '📂 หมวดงาน', action: 'pick_category' },
   { label: '🧾 ออกใบเสร็จ', action: 'create_bill' },
+  { label: '🤝 ขอราคา', action: 'open_quote' }, // กระจกการ์ดขอราคาคู่ค้าบนริชเมนู (29 พ.ย. 69)
   { label: '🎮 เกมร้าน 8-BIT', action: 'open_game' },
   { label: '🪧 จำลองป้าย 3D', action: 'open_sign' },
   { label: '⚙️ ตั้งค่า', action: 'open_dashboard' },

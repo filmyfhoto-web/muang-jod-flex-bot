@@ -27,6 +27,10 @@ const COMMANDS = new Map([
   ['จำลองป้าย', 'open_sign'],
   ['ป้าย 3 มิติ', 'open_sign'],
   ['ทำภาพ 3 มิติ', 'open_sign'],
+  // ปุ่มขอราคาคู่ค้า (กลางแถวล่างของริชเมนู) — หน้าสร้างลิงก์ให้คู่ค้ากรอกราคา
+  ['ขอราคาคู่ค้า', 'open_quote'],
+  ['ใบขอราคา', 'open_quote'],
+  ['ขอราคา', 'open_quote'],
   // The small captions printed under a button. A menu whose buttons send text
   // can be built to send either line, and a shop reading the artwork may type
   // the caption rather than the heading.

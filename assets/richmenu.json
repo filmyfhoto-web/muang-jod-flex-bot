@@ -133,8 +133,8 @@
       },
       "action": {
         "type": "postback",
-        "label": "ม่วงจดให้",
-        "data": "action=home"
+        "label": "ขอราคาคู่ค้า",
+        "data": "action=open_quote"
       }
     },
     {

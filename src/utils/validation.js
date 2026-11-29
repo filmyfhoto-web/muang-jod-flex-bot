@@ -28,6 +28,7 @@ export const POSTBACK_ACTIONS = [
   'open_dashboard',
   'open_game',
   'open_sign',
+  'open_quote',
   'remind_job',
   'set_reminder',
   'cancel_reminder',

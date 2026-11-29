@@ -1,5 +1,4 @@
 import { reply } from '../services/lineService.js';
-import { liffPage } from '../utils/liff.js';
 // อ่านสถานะผ่านตัวตรวจอายุ — สถานะค้างเกิน 6 ชม. ถูกล้างเป็น idle ตั้งแต่ตรงนี้
 import { getFreshState as getState, setState, clearState, STATES } from '../services/stateService.js';
 import { getJobById, updateJob, recordPayment, searchJobs, getRecentCustomerNames } from '../services/jobService.js';
@@ -188,17 +187,8 @@ export async function handleTextMessage(event, profile) {
     });
   }
 
-  /* "ขอราคา" — เปิดหน้าใบขอราคาคู่ค้า (ร้านขอ 29 พ.ย. 69): กรอกรายละเอียดงาน
-   * ได้ลิงก์ส่งให้ร้านคู่ค้ากรอกราคาเอง กรอกเสร็จม่วงเด้งบอกในแชต */
-  if (/^(ขอราคา|ใบขอราคา|ขอราคาคู่ค้า)$/.test(text.trim())) {
-    const quotePage = liffPage('quote');
-    return reply(replyToken, {
-      type: 'text',
-      text: quotePage
-        ? `🧾 ใบขอราคาคู่ค้า เปิดที่นี่ค่ะ\n${quotePage}\n\nกรอกรายละเอียดงาน → ได้ลิงก์ส่งให้คู่ค้ากรอกราคาเอง (คู่ค้าไม่ต้องมีไลน์) กรอกเสร็จม่วงจะเด้งสรุปยอดบอกในแชตนะคะ 💜`
-        : 'ยังเปิดหน้าใบขอราคาไม่ได้ค่ะ (ระบบยังไม่ได้ตั้งค่า LIFF) ลองใหม่อีกครั้งนะคะ',
-    });
-  }
+  // "ขอราคา" ย้ายไปเป็นปุ่มริชเมนู action=open_quote (29 พ.ย. 69 "เพิ่มในริชเมนู
+  // ให้หน่อย") — คำพิมพ์ทุกแบบวิ่งผ่าน resolveMenuCommand ข้างบนทางเดียวแล้ว
 
   // "ซื้อกระดาษ A4 350" — รายจ่ายของร้าน การ์ดสั้น ๆ ให้ยืนยันก่อนบันทึก
   // (มาก่อนการอ่านเป็นงาน: "ซื้อ..." ไม่ใช่งานของลูกค้า)
