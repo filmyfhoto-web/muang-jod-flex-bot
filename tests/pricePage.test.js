@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolveMenuCommand } from '../src/utils/menuCommands.js';
+import { POSTBACK_ACTIONS } from '../src/utils/validation.js';
+
+/* หน้าคิดราคาด่วน /app/price — ร้านส่งภาพระบบคิดราคาต่อ ตร.ม. มาแล้วสั่ง
+ * (29 พ.ย. 69): "อยากเพิ่มปุ่มคิดเงินให้ลูกค้าทันที อยากได้ระบบประมาณนี้
+ * จำลองให้ดูหน่อย"
+ *
+ * หลักที่ปักไว้:
+ *   1. เป็นหน้าจำลองทั้งใบ อยู่ฝั่งเครื่องล้วน: ไม่ยิง /api สักเส้น ไม่แตะ
+ *      คิวงาน/บัญชีจริง — เรทเก็บใน localStorage ของเครื่องนั้น
+ *   2. คณิตตามภาพตัวอย่าง: ตร.ม.×เรท + งานเก็บ, ขั้นต่ำ/ชิ้น, ปัดขึ้นทีละ 10
+ *      (เคส 108→110 ของภาพ), งานด่วน %, ค่าออกแบบบวกท้าย
+ *      (ตัวเลขจริงยืนยันด้วย Playwright smoke: price-smoke.mjs)
+ *   3. ปุ่ม "จดเป็นงาน" พาเข้าฟอร์มจดปกติ (quick=1&name=) — คนเป็นผู้ยืนยัน
+ *   4. ทางเข้า: action open_price + คำพิมพ์ คิดราคา/คิดเงิน ... (ยังไม่แตะ
+ *      ริชเมนู — ร้านขอ "จำลองให้ดู" ก่อน ค่อยเลือกที่วางปุ่มจริง)
+ */
+
+const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
+
+test('คิดราคา: หน้าอยู่ฝั่งเครื่องล้วน ไม่แตะ API/ระบบจริง และเก็บเรทในเครื่อง', () => {
+  assert.ok(!page.includes("fetch('/api"), 'หน้าจำลองห้ามยิง API');
+  assert.ok(!page.includes('liff.init'), 'ไม่ต้องล็อกอิน — เปิดปุ๊บคิดได้เลยหน้าเคาน์เตอร์');
+  assert.ok(page.includes("localStorage.setItem(KEY"));
+  assert.ok(page.includes("const KEY = 'mj-price-v1'"));
+  assert.ok(page.includes('ระบบจำลอง'), 'บอกตรง ๆ บนหน้าว่าเป็นระบบจำลอง');
+});
+
+test('คิดราคา: กติกาเงินตามภาพตัวอย่างถูกปักไว้ในโค้ด', () => {
+  assert.ok(page.includes('const roundUp = (n, step) => Math.ceil((n - 1e-9) / step) * step;'));
+  assert.ok(page.includes('roundUp(Math.max(sqm * p.rate + perPieceAddon, S.minPerPiece), S.roundTo)'));
+  assert.ok(page.includes('roundTo: 10'));
+  assert.ok(page.includes('minPerPiece: 100'));
+  assert.ok(page.includes("{ name: 'ไวนิลธรรมดา', rate: 150, cost: 95 }"), 'เรทตั้งต้นตรงเคส 900 บาทในภาพ');
+  assert.ok(page.includes("{ name: 'ตอกตาไก่', price: 0, per: 'piece' }"));
+  // ค่าออกแบบบวกท้ายหลังงานด่วน (ไม่โดนคูณ %)
+  assert.ok(page.includes('total += rushAdd;'));
+  assert.ok(page.includes('total += design;'));
+});
+
+test('คิดราคา: ของครบตามภาพ — ป้ายราคาใหญ่ ข้อความไลน์ ตารางไซซ์ มุมของร้าน ตั้งค่า', () => {
+  for (const id of ['p-product', 'p-w', 'p-h', 'p-unit', 'p-qty', 'p-addon1', 'p-addon2', 'p-rush', 'p-design',
+    'out-total', 'out-break', 'out-line', 'btn-copy', 'btn-jot', 'pop-table', 'shop-rows', 'set-box', 'set-save', 'set-reset']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('ราคาไซซ์ยอดนิยม'));
+  assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
+  assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
+  // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
+  assert.ok(page.includes("new URL('/app/jot/', location.origin)"));
+  assert.ok(page.includes("jot.searchParams.set('quick', '1')"));
+});
+
+test('คิดราคา: ทางเข้า open_price ครบวงจร (ปุ่ม/คำพิมพ์/handler)', () => {
+  assert.ok(POSTBACK_ACTIONS.includes('open_price'));
+  for (const t of ['คิดราคา', 'คิดเงิน', 'เครื่องคิดราคา']) assert.equal(resolveMenuCommand(t), 'open_price', t);
+  const links = readFileSync(new URL('../src/actions/webLinks.js', import.meta.url), 'utf8');
+  assert.ok(links.includes('export async function openPrice'));
+  assert.ok(links.includes("liffPage('price')"));
+  const handler = readFileSync(new URL('../src/handlers/postbackHandler.js', import.meta.url), 'utf8');
+  assert.match(handler, /case 'open_price':\n\s*return openPrice\(ctx\);/);
+});

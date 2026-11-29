@@ -37,7 +37,7 @@ import { nudgeOff, nudgeOn, nudgeTest } from '../actions/nudge.js';
 import { quickJob } from '../actions/quickJob.js';
 import { aiCost } from '../actions/aiCost.js';
 import { moneyList } from '../actions/moneyList.js';
-import { webLinks, openGame, openSign, openQuote } from '../actions/webLinks.js';
+import { webLinks, openGame, openSign, openQuote, openPrice } from '../actions/webLinks.js';
 import { reviewJobs, reviewAnswer } from '../actions/reviewJobs.js';
 import {
   checkinHasWork,
@@ -147,6 +147,8 @@ export async function handlePostback(event, profile) {
       return openSign(ctx);
     case 'open_quote':
       return openQuote(ctx);
+    case 'open_price':
+      return openPrice(ctx);
     case 'remind_job':
       return remindPrompt(ctx);
     case 'set_reminder':

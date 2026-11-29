@@ -50,6 +50,18 @@ export async function openQuote({ replyToken }) {
   });
 }
 
+// action=open_price — หน้าคิดราคาด่วนให้ลูกค้า (พิมพ์ "คิดราคา"/"คิดเงิน" ก็มาทางนี้)
+export async function openPrice({ replyToken }) {
+  const url = liffPage('price') || (publicBaseUrl() ? `${publicBaseUrl()}/app/price/` : null);
+  if (!url) {
+    return reply(replyToken, { type: 'text', text: 'ยังเปิดหน้าคิดราคาไม่ได้ค่ะ ต้องตั้ง LIFF_ID หรือ PUBLIC_BASE_URL ใน Render ก่อนนะคะ 💜' });
+  }
+  return reply(replyToken, {
+    type: 'text',
+    text: `🧮 คิดราคาด่วนให้ลูกค้า เปิดที่นี่ค่ะ\n${url}\n\nเลือกสินค้า ใส่กว้าง-สูง จำนวน แล้วราคาขึ้นทันที พร้อมข้อความก๊อปส่งลูกค้าได้เลย — เรทราคาแก้เองได้ในหน้านั้นนะคะ 💜`,
+  });
+}
+
 // action=web_links — ลิงก์เปิดบนคอม/เบราว์เซอร์ ตอนไม่ได้ถือโทรศัพท์
 export async function webLinks({ replyToken }) {
   const base = publicBaseUrl();
