@@ -93,6 +93,10 @@ app.use('/nesting-cut', nestingCutRouter);
 // Printable receipt, readable by anyone holding the bill's share token.
 app.use('/r', receiptRouter);
 
+// ใบขอราคาคู่ค้า — ใครถือลิงก์ /q/<share_token> เปิดกรอกราคาใบนั้นได้ (แบบเดียวกับ /r)
+const { default: quotePageRouter } = await import('./routes/quote.js');
+app.use('/q', quotePageRouter);
+
 /* ใบสรุปใบสั่ง — บิลใบเดียวกัน มองคนละมุม
  *
  * ใบเสร็จตอบว่า "ต้องจ่ายเท่าไหร่" ใบสรุปตอบว่า "สั่งอะไรไปบ้าง วันไหน กี่แผ่น"

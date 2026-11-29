@@ -48,6 +48,8 @@ import { liffId, liffChannelId } from '../utils/liff.js';
 import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils/category.js';
 import { logger, maskUserId } from '../services/logger.js';
 import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
+import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId, quoteFilledMessage } from '../services/quoteService.js';
+import { publicBaseUrl } from '../utils/brand.js';
 import { saveHandNote, listHandNotes, deleteHandNote } from '../services/noteService.js';
 import { getCheckinSettings, saveCheckinSettings } from '../services/checkinService.js';
 import { normalizeSettings, toMinutes, toHHMM, DEFAULT_TZ } from '../utils/checkinSchedule.js';
@@ -185,6 +187,30 @@ export function createApiRouter(deps = {}) {
   const writeCheckin = deps.saveCheckinSettings || saveCheckinSettings;
   const imagesOf = deps.listJobImages || listJobImages;
   const signImage = deps.signedImageUrl || signedImageUrl;
+  // ใบขอราคาคู่ค้า — ฉีดได้ครบชุดเหมือนบริการอื่น เทสต์ยิงผ่าน HTTP ได้โดยไม่มีฐานข้อมูล
+  const quoteCreate = deps.createQuote || createQuote;
+  const quoteList = deps.listQuotes || listQuotes;
+  const quoteDrop = deps.deleteQuote || deleteQuote;
+  const quoteByToken = deps.getQuoteByToken || getQuoteByToken;
+  const quoteFill = deps.fillQuote || fillQuote;
+  const quoteOwnerLine = deps.quoteOwnerLineId || quoteOwnerLineId;
+  const shopOf = deps.getShopProfile || getShopProfile;
+
+  // ลิงก์หน้า /q ของใบ — ไม่มีโดเมนสาธารณะ (เครื่อง dev) ให้ลิงก์แบบ relative
+  const quoteUrl = (q) => `${publicBaseUrl() || ''}/q/${q.share_token}`;
+  const quoteView = (q) => ({
+    id: q.id,
+    partnerName: q.partner_name,
+    note: q.note,
+    items: Array.isArray(q.items) ? q.items : [],
+    total: q.total == null ? null : Number(q.total),
+    manualTotal: Boolean(q.manual_total),
+    partnerNote: q.partner_note,
+    status: q.status,
+    filledAt: q.filled_at,
+    createdAt: q.created_at,
+    url: quoteUrl(q),
+  });
   // Tell the chat about a job saved from the form. Never throws: the job is
   // already saved, and a chat that missed the news must not turn into a failed
   // save the user then repeats.
@@ -250,6 +276,37 @@ export function createApiRouter(deps = {}) {
     });
   });
 
+  /* ---------- ใบขอราคาคู่ค้า ฝั่งคู่ค้า (สาธารณะ: ลิงก์คือสิทธิ์ แบบใบเสร็จ /r) ----------
+   * อยู่เหนือด่านล็อกอิน — คู่ค้าไม่มีบัญชีในระบบและไม่ต้องมี LINE
+   * โทเคน 48 ตัวอักษรเดาไม่ได้ และเปิดได้เฉพาะใบของโทเคนนั้นใบเดียว */
+  router.get('/quotes/shared/:token', async (req, res, next) => {
+    try {
+      const q = await quoteByToken(req.params.token);
+      if (!q) return res.status(404).json({ error: 'not_found' });
+      const shop = await shopOf(q.user_id);
+      res.json({ quote: { ...quoteView(q), id: undefined, shopName: shop?.shop_name || null } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/quotes/shared/:token', async (req, res, next) => {
+    try {
+      const saved = await quoteFill(req.params.token, req.body || {});
+      if (!saved) return res.status(404).json({ error: 'not_found' });
+      // เด้งบอกร้านในไลน์ — ส่งไม่ได้ก็แค่ไม่เด้ง ราคาที่กรอกบันทึกไปแล้ว ห้ามล้มทั้งคำขอ
+      try {
+        const to = await quoteOwnerLine(saved.user_id);
+        if (to) await send(to, [{ type: 'text', text: quoteFilledMessage(saved, quoteUrl(saved)) }]);
+      } catch (err) {
+        logger.warn('quote.notify_failed', { quoteId: saved.id, message: err?.message });
+      }
+      res.json({ ok: true, quote: { ...quoteView(saved), id: undefined } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Auth for everything below.
   router.use(async (req, res, next) => {
     try {
@@ -300,6 +357,38 @@ export function createApiRouter(deps = {}) {
       req.body = stripMemberPatch(req.body || {});
     }
     next();
+  });
+
+  /* ---------- ใบขอราคาคู่ค้า ฝั่งร้าน (หลังล็อกอิน; สมาชิกทีมไม่เห็น — เรื่องเงิน) ---------- */
+  router.post('/quotes', async (req, res, next) => {
+    try {
+      const q = await quoteCreate(req.profile.id, req.body || {});
+      res.json({ quote: quoteView(q) });
+    } catch (err) {
+      if (err?.code === 'no_items') {
+        return res.status(400).json({ error: 'no_items', message: 'ใส่รายละเอียดงานอย่างน้อย 1 รายการก่อนนะคะ' });
+      }
+      next(err);
+    }
+  });
+
+  router.get('/quotes', async (req, res, next) => {
+    try {
+      const rows = await quoteList(req.profile.id);
+      res.json({ quotes: rows.map(quoteView) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/quotes/:id', async (req, res, next) => {
+    try {
+      const gone = await quoteDrop(req.profile.id, req.params.id);
+      if (!gone) return res.status(404).json({ error: 'not_found' });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
   });
 
   router.get('/me', async (req, res, next) => {

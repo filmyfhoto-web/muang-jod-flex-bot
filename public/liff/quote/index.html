@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — ใบขอราคาคู่ค้า</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* ใบขอราคาคู่ค้า (ร้านขอ 29 พ.ย. 69): ร้านกรอกรายละเอียดงาน → ได้ลิงก์ส่งให้
+     ร้านคู่ค้ากรอกราคาเอง — โทน/โครงเดียวกับหน้าอื่นของแอป (ขาว กรม ส้ม) */
+  :root {
+    color-scheme: light;
+    --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --tint: #E8ECF5;
+    --line: #E2E6EE; --ink: #1F2B45; --sub: #5E6E8C; --grey: #7E8CA3;
+    --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5;
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif;
+    padding-bottom: calc(64px + var(--safe-bottom)); overflow-x: clip; }
+  main { max-width: 430px; margin: 0 auto; padding: 0 12px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px; max-width: 430px; margin: 0 auto; }
+  .bar img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+  .bar h1 { margin: 0; font-size: 16.5px; }
+  .bar p { margin: 0; font-size: 11.5px; color: var(--grey); }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 13px 14px; margin-bottom: 11px; }
+  .card h2 { margin: 0 0 9px; font-size: 13.5px; color: var(--sub); font-weight: 700; }
+  label.fl { display: block; font-size: 12.5px; color: var(--sub); margin: 8px 0 3px; }
+  input, textarea { font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--line);
+    padding: 9px 11px; width: 100%; }
+  input:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  textarea { resize: vertical; min-height: 54px; }
+  .row { display: grid; grid-template-columns: 1fr; gap: 6px; border-top: 1px dashed var(--line); padding: 9px 0 4px; }
+  .row:first-of-type { border-top: 0; }
+  .r2 { display: grid; grid-template-columns: 1.2fr .7fr .7fr auto; gap: 6px; }
+  .rdel { border: 1.5px solid var(--line); background: var(--card); color: var(--red); font: inherit;
+    cursor: pointer; padding: 0 10px; }
+  .addrow { border: 1.5px dashed var(--line); background: none; color: var(--sub); font: inherit;
+    font-weight: 700; padding: 9px; width: 100%; cursor: pointer; margin-top: 8px; }
+  .go { border: 0; background: var(--gold); color: #fff; font: inherit; font-weight: 800; font-size: 15.5px;
+    padding: 13px 10px; width: 100%; cursor: pointer; margin-top: 11px; }
+  .go:disabled { opacity: .5; }
+  .linkbox { background: var(--tint); border: 1.5px solid var(--accent); padding: 11px 12px; margin-top: 11px; }
+  .linkbox b { font-size: 13px; }
+  .linkbox .url { font-size: 12.5px; word-break: break-all; color: var(--sub); margin: 5px 0 9px; }
+  .lb { display: flex; gap: 7px; }
+  .lb button, .lb a { flex: 1; text-align: center; border: 1.5px solid var(--accent); background: var(--card);
+    color: var(--accent); font: inherit; font-weight: 700; font-size: 13.5px; padding: 9px 6px; cursor: pointer;
+    text-decoration: none; }
+  .lb .share { background: var(--accent); color: #fff; }
+  .q { border: 1px solid var(--line); padding: 10px 11px; margin-top: 8px; }
+  .q .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .q .who { font-weight: 700; }
+  .chip { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .chip.wait { background: #FDEBDD; color: var(--gold); }
+  .chip.ok { background: #E3F1EA; color: var(--green); }
+  .q .sum { font-size: 13px; color: var(--sub); margin-top: 3px; }
+  .q .sum b { color: var(--ink); font-size: 15px; }
+  .q .acts { display: flex; gap: 6px; margin-top: 8px; }
+  .q .acts a, .q .acts button { border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
+    font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 10px; cursor: pointer; text-decoration: none; }
+  .q .acts .del { color: var(--red); margin-left: auto; }
+  .empty { color: var(--grey); font-size: 13px; }
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent);
+    padding: 5px max(14px, calc((100% - 430px) / 2)) calc(5px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px;
+    font-weight: 700; padding: 3px 2px 4px; line-height: 1.2; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + var(--safe-bottom)); z-index: 70;
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 10px 16px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; max-width: 86vw; }
+  .toast.on { opacity: 1; }
+  .toast.err { background: var(--red); }
+  .fatal { text-align: center; color: var(--sub); padding: 30px 10px; }
+  @media (min-width: 820px) {
+    main, .bar { max-width: 740px; }
+    .appbar { padding-left: max(14px, calc((100% - 740px) / 2)); padding-right: max(14px, calc((100% - 740px) / 2)); }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <img src="/brand/ui/happy.png" alt="" />
+  <div><h1>🧾 ใบขอราคาคู่ค้า</h1><p>กรอกรายละเอียดงาน แล้วส่งลิงก์ให้คู่ค้ากรอกราคา</p></div>
+</div>
+
+<main>
+  <div id="fatal" class="fatal" hidden></div>
+
+  <section id="app" hidden>
+    <div class="card">
+      <h2>สร้างใบขอราคาใหม่</h2>
+      <label class="fl" for="partner">ส่งถึงร้าน (ชื่อคู่ค้า)</label>
+      <input id="partner" placeholder="เช่น ร้านไวนิลบ้านสวน" maxlength="120" />
+      <label class="fl" for="note">โน้ตถึงคู่ค้า (ถ้ามี)</label>
+      <textarea id="note" placeholder="เช่น ขอราคาด่วนภายในวันนี้ / งานต้องเสร็จศุกร์นี้" maxlength="500"></textarea>
+
+      <label class="fl">รายละเอียดงาน (ช่องราคาเว้นไว้ให้คู่ค้ากรอก)</label>
+      <div id="rows"></div>
+      <button type="button" class="addrow" id="add">＋ เพิ่มรายการ</button>
+      <button type="button" class="go" id="create">สร้างลิงก์ขอราคา</button>
+
+      <div class="linkbox" id="linkbox" hidden>
+        <b>✅ ได้ลิงก์แล้ว — ส่งให้คู่ค้าได้เลยค่ะ</b>
+        <div class="url" id="link-url"></div>
+        <div class="lb">
+          <button type="button" id="copy">📋 คัดลอกลิงก์</button>
+          <a class="share" id="share" target="_blank" rel="noopener">💬 ส่งทางไลน์</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ใบขอราคาที่เคยส่ง</h2>
+      <div id="list"><div class="empty">กำลังโหลด…</div></div>
+    </div>
+  </section>
+</main>
+
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/jot/"><span>✏️</span>จด</a>
+  <a href="/app/"><span>📋</span>งาน &amp; เงิน</a>
+  <a class="on" href="/app/quote/"><span>🧾</span>ขอราคา</a>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const $ = (s, el) => (el || document).querySelector(s);
+let token = null;
+
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast on' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = 'toast'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { Authorization: 'Bearer ' + token, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.message || body.error || 'เกิดข้อผิดพลาด');
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+/* ── แถวรายการ (รายละเอียดของเรา — ราคาไม่มีช่องที่นี่ เป็นของคู่ค้า) ── */
+function addRow(v = {}) {
+  const d = document.createElement('div');
+  d.className = 'row';
+  d.innerHTML = `
+    <input class="r-name" placeholder="รายละเอียด เช่น ป้ายไวนิลงานบวช" maxlength="200" />
+    <div class="r2">
+      <input class="r-size" placeholder="ขนาด เช่น 3×1 ม." maxlength="120" />
+      <input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="จำนวน" />
+      <input class="r-unit" placeholder="หน่วย" maxlength="40" list="units" />
+      <button type="button" class="rdel" aria-label="ลบแถวนี้">✕</button>
+    </div>`;
+  if (v.name) d.querySelector('.r-name').value = v.name;
+  if (v.size) d.querySelector('.r-size').value = v.size;
+  if (v.qty) d.querySelector('.r-qty').value = v.qty;
+  if (v.unit) d.querySelector('.r-unit').value = v.unit;
+  d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); };
+  $('#rows').appendChild(d);
+}
+
+function collectItems() {
+  return Array.from(document.querySelectorAll('#rows .row')).map((r) => ({
+    name: $('.r-name', r).value,
+    size: $('.r-size', r).value,
+    qty: $('.r-qty', r).value,
+    unit: $('.r-unit', r).value,
+  }));
+}
+
+$('#add').onclick = () => addRow();
+
+/* ── สร้างใบ → โชว์ลิงก์ + ปุ่มคัดลอก/ส่งไลน์ ── */
+let lastUrl = '';
+$('#create').onclick = async () => {
+  const btn = $('#create');
+  btn.disabled = true;
+  try {
+    const { quote } = await api('/quotes', {
+      method: 'POST',
+      body: JSON.stringify({ partnerName: $('#partner').value, note: $('#note').value, items: collectItems() }),
+    });
+    lastUrl = quote.url.startsWith('http') ? quote.url : location.origin + quote.url;
+    $('#link-url').textContent = lastUrl;
+    const share = 'ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n' + lastUrl;
+    $('#share').href = 'https://line.me/R/share?text=' + encodeURIComponent(share);
+    $('#linkbox').hidden = false;
+    $('#linkbox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('สร้างใบขอราคาแล้วค่ะ 💜');
+    await loadList();
+  } catch (err) {
+    toast(err.message || 'สร้างไม่สำเร็จค่ะ', true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('#copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(lastUrl);
+    toast('คัดลอกลิงก์แล้วค่ะ');
+  } catch {
+    prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', lastUrl); // เครื่องที่ไม่ยอมให้แตะคลิปบอร์ด
+  }
+};
+
+/* ── รายการใบที่เคยส่ง ── */
+const baht = (n) => '฿' + Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const thWhen = (iso) => new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+
+async function loadList() {
+  const box = $('#list');
+  try {
+    const { quotes } = await api('/quotes');
+    box.textContent = '';
+    if (!quotes.length) {
+      box.innerHTML = '<div class="empty">ยังไม่เคยสร้างใบขอราคาค่ะ</div>';
+      return;
+    }
+    for (const q of quotes) {
+      const d = document.createElement('div');
+      d.className = 'q';
+      const filled = q.status === 'filled';
+      d.innerHTML = `
+        <div class="top"><span class="who"></span>
+          <span class="chip ${filled ? 'ok' : 'wait'}">${filled ? '✓ กรอกแล้ว' : '⏳ รอคู่ค้ากรอก'}</span></div>
+        <div class="sum"></div>
+        <div class="acts">
+          <a class="open" target="_blank" rel="noopener">เปิดดูใบ</a>
+          <button type="button" class="copy2">คัดลอกลิงก์</button>
+          <button type="button" class="del">ลบ</button>
+        </div>`;
+      d.querySelector('.who').textContent = q.partnerName || 'ไม่ระบุร้าน';
+      const url = q.url.startsWith('http') ? q.url : location.origin + q.url;
+      d.querySelector('.open').href = url;
+      const parts = [`${q.items.length} รายการ`, `สร้าง ${thWhen(q.createdAt)}`];
+      if (filled) parts.push(q.total == null ? 'ยังไม่ครบทุกแถว' : '');
+      d.querySelector('.sum').innerHTML = parts.filter(Boolean).join(' · ') +
+        (filled && q.total != null ? ` · รวม <b></b>${q.manualTotal ? ' (คู่ค้ากรอกยอดเอง)' : ''}` : '');
+      if (filled && q.total != null) d.querySelector('.sum b').textContent = baht(q.total);
+      d.querySelector('.copy2').onclick = async () => {
+        try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); }
+        catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
+      };
+      d.querySelector('.del').onclick = async () => {
+        if (!confirm('ลบใบขอราคานี้เลยนะคะ? ลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้อีก')) return;
+        try {
+          await api('/quotes/' + q.id, { method: 'DELETE' });
+          d.remove();
+          toast('ลบแล้วค่ะ');
+        } catch (err) {
+          toast(err.message || 'ลบไม่สำเร็จค่ะ', true);
+        }
+      };
+      box.appendChild(d);
+    }
+  } catch (err) {
+    if (err.status === 403) throw err; // สมาชิกทีม — ให้หน้า fatal บอกตรง ๆ ว่าของเจ้าของร้าน
+    box.innerHTML = '<div class="empty"></div>';
+    $('.empty', box).textContent = err.message || 'โหลดรายการไม่สำเร็จค่ะ';
+  }
+}
+
+(async function start() {
+  try {
+    const cfg = await (await fetch('/api/config')).json();
+    if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');
+    await liff.init({ liffId: cfg.liffId });
+    if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+    token = liff.getAccessToken();
+    $('#app').hidden = false;
+    addRow();
+    await loadList();
+  } catch (err) {
+    const f = $('#fatal');
+    f.textContent = err.status === 403
+      ? 'หน้านี้สำหรับเจ้าของร้านค่ะ 💜 (ใบขอราคาเป็นเรื่องต้นทุนของร้าน)'
+      : (err && err.message) || 'เปิดหน้านี้ไม่สำเร็จค่ะ';
+    f.hidden = false;
+  }
+})();
+</script>
+<datalist id="units">
+  <option value="ผืน"></option><option value="แผ่น"></option><option value="ชิ้น"></option>
+  <option value="อัน"></option><option value="ใบ"></option><option value="เล่ม"></option><option value="งาน"></option>
+</datalist>
+</body>
+</html>
