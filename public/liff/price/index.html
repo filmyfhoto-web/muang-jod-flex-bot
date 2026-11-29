@@ -97,6 +97,21 @@
     main, .bar { max-width: 740px; }
     .appbar { padding-left: max(14px, calc((100% - 740px) / 2)); padding-right: max(14px, calc((100% - 740px) / 2)); }
   }
+  /* จอคอม (ร้านถาม 29 พ.ย. 69 "ระบบจอคอมเป็นแบบไหน"): จัดแบบภาพต้นแบบของร้าน
+     — ฟอร์มอยู่ซ้าย ราคากับของที่เหลือเรียงฝั่งขวา เห็นราคาตลอดโดยไม่ต้องเลื่อน */
+  @media (min-width: 980px) {
+    main, .bar { max-width: 1120px; }
+    main { display: grid; grid-template-columns: 430px 1fr; gap: 12px; align-items: start; }
+    .card, details { margin-bottom: 0; }
+    #card-form { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 10px; }
+    #card-total { grid-column: 2; grid-row: 1; }
+    #card-msg { grid-column: 2; grid-row: 2; }
+    #card-shop { grid-column: 2; grid-row: 3; }
+    #card-pop { grid-column: 2; grid-row: 4; }
+    #set-box { grid-column: 1 / -1; grid-row: 5; }
+    .total .n { font-size: 52px; }
+    .appbar { padding-left: max(14px, calc((100% - 1120px) / 2)); padding-right: max(14px, calc((100% - 1120px) / 2)); }
+  }
 </style>
 </head>
 <body>
@@ -106,7 +121,7 @@
 </div>
 
 <main>
-  <div class="card">
+  <div class="card" id="card-form">
     <h2>งานของลูกค้า</h2>
     <label class="fl" for="p-product">สินค้า</label>
     <select id="p-product"></select>
@@ -127,12 +142,12 @@
     </div>
   </div>
 
-  <div class="card total">
+  <div class="card total" id="card-total">
     <div class="n">ราคา <span id="out-total">0</span> <small>บาท</small></div>
     <div class="bk" id="out-break"></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-msg">
     <h2>ข้อความส่ง LINE ให้ลูกค้า</h2>
     <div class="msg" id="out-line"></div>
     <div class="btns">
@@ -141,13 +156,13 @@
     </div>
   </div>
 
-  <div class="card shop">
+  <div class="card shop" id="card-shop">
     <h2>สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)</h2>
     <div id="shop-rows"></div>
     <div class="shint">กำไรคิดจาก "ต้นทุน/ตร.ม." ของสินค้าในตั้งค่า · การวางม้วนคิดจากหน้ากว้างม้วน + เผื่อขอบ</div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-pop">
     <h2>ราคาไซซ์ยอดนิยม (ซม. · ชิ้นเดียว ไม่รวมงานเก็บ)</h2>
     <table id="pop-table">
       <thead><tr><th>ขนาด</th><th>ตร.ม.</th><th>ราคา ฿</th></tr></thead>
