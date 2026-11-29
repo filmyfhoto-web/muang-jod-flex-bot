@@ -1,4 +1,5 @@
 import { reply } from '../services/lineService.js';
+import { liffPage } from '../utils/liff.js';
 // อ่านสถานะผ่านตัวตรวจอายุ — สถานะค้างเกิน 6 ชม. ถูกล้างเป็น idle ตั้งแต่ตรงนี้
 import { getFreshState as getState, setState, clearState, STATES } from '../services/stateService.js';
 import { getJobById, updateJob, recordPayment, searchJobs, getRecentCustomerNames } from '../services/jobService.js';
@@ -184,6 +185,18 @@ export async function handleTextMessage(event, profile) {
         'อันนี้เป็นลิงก์ค่ะ ม่วงเลยไม่จดเป็นงานนะคะ 💜\n' +
         'ถ้าจะจดงาน พิมพ์แบบนี้ได้เลย: "วัดไชยคำ ป้ายไวนิล 3×1 ม. 2 ผืน ตรมละ 350"\n' +
         'อยากเก็บลิงก์ไว้กับงานไหน เปิดงานนั้นในแอปแล้วใส่ไว้ในหมายเหตุได้ค่ะ',
+    });
+  }
+
+  /* "ขอราคา" — เปิดหน้าใบขอราคาคู่ค้า (ร้านขอ 29 พ.ย. 69): กรอกรายละเอียดงาน
+   * ได้ลิงก์ส่งให้ร้านคู่ค้ากรอกราคาเอง กรอกเสร็จม่วงเด้งบอกในแชต */
+  if (/^(ขอราคา|ใบขอราคา|ขอราคาคู่ค้า)$/.test(text.trim())) {
+    const quotePage = liffPage('quote');
+    return reply(replyToken, {
+      type: 'text',
+      text: quotePage
+        ? `🧾 ใบขอราคาคู่ค้า เปิดที่นี่ค่ะ\n${quotePage}\n\nกรอกรายละเอียดงาน → ได้ลิงก์ส่งให้คู่ค้ากรอกราคาเอง (คู่ค้าไม่ต้องมีไลน์) กรอกเสร็จม่วงจะเด้งสรุปยอดบอกในแชตนะคะ 💜`
+        : 'ยังเปิดหน้าใบขอราคาไม่ได้ค่ะ (ระบบยังไม่ได้ตั้งค่า LIFF) ลองใหม่อีกครั้งนะคะ',
     });
   }
 

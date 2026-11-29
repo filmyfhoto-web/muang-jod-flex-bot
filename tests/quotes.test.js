@@ -1,0 +1,310 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import express from 'express';
+import {
+  newQuoteToken,
+  sanitizeQuoteItems,
+  autoTotal,
+  fillQuote,
+  quoteFilledMessage,
+} from '../src/services/quoteService.js';
+import { createApiRouter } from '../src/routes/api.js';
+import { createQuotePageRouter } from '../src/routes/quote.js';
+
+/* ใบขอราคาคู่ค้า — "อยากสร้างลิงก์ส่งให้ร้านค้าที่เป็นคู่ค้ากรอกจำนวนเงินให้
+ * เรากรอกรายละเอียด ทำช่องให้เขาใส่ราคา แล้วคิดเงินอัตโนมัติหรือจะกรอกเลขเอง
+ * ได้" (29 พ.ย. 69)
+ *
+ * หลักที่เทสต์ชุดนี้ตรึง:
+ *   1. ลิงก์คือสิทธิ์: หน้า/ปลายทางของคู่ค้าไม่ต้องล็อกอิน แต่เปิดได้เฉพาะ
+ *      ใบของโทเคนนั้น และโทเคนยาวพอที่จะเดาไม่ได้
+ *   2. เงินคิดที่เซิร์ฟเวอร์: ยอดรวมคำนวณจากราคารายแถวเสมอ ยกเว้นคู่ค้าเลือก
+ *      "กรอกยอดรวมเอง" ซึ่งต้องติดธง manual_total ให้ร้านเห็นชัด ๆ
+ *   3. ใบขอราคาเป็นเรื่องต้นทุนของร้าน — สมาชิกทีมมองไม่เห็น (owner_only)
+ *   4. คู่ค้ากรอกเสร็จ ร้านต้องได้ข้อความสรุปในไลน์ทันที
+ */
+
+process.env.LIFF_ID = process.env.LIFF_ID || '1234567890-abcdefgh';
+process.env.PUBLIC_BASE_URL = 'https://shop.example';
+
+const OWNER_LINE = 'U' + 'a'.repeat(32);
+const MEMBER_LINE = 'U' + 'b'.repeat(32);
+const TOKEN = 'f'.repeat(48);
+
+test('ใบขอราคา: โทเคนยาว 48 ตัวแบบเดาไม่ได้ และแถวรายการถูกล้างให้สะอาด', () => {
+  assert.match(newQuoteToken(), /^[0-9a-f]{48}$/);
+  assert.notEqual(newQuoteToken(), newQuoteToken());
+
+  const items = sanitizeQuoteItems([
+    { name: '  ป้ายไวนิลงานบวช  ', size: '3×1 ม.', qty: '2', unit: 'ผืน' },
+    { name: '', size: 'แถวว่างต้องหาย' },
+    { name: 'กรอบรูป', qty: 0 }, // จำนวนเพี้ยน → 1
+    { name: 'สติ๊กเกอร์', qty: 3, price: '12.345' }, // ราคาปัดสองตำแหน่ง
+    { name: 'ของแพงเกิน', price: 99999999 }, // เกินเพดาน → ไม่รับ
+  ]);
+  assert.equal(items.length, 4);
+  assert.deepEqual(items[0], { name: 'ป้ายไวนิลงานบวช', size: '3×1 ม.', qty: 2, unit: 'ผืน', price: null });
+  assert.equal(items[1].qty, 1);
+  assert.equal(items[2].price, 12.35);
+  assert.equal(items[3].price, null);
+});
+
+test('ใบขอราคา: ยอดอัตโนมัติ = จำนวน×ราคา เฉพาะแถวที่กรอก — ไม่กรอกสักแถวคือยังไม่มียอด', () => {
+  assert.equal(autoTotal([{ qty: 2, price: 100 }, { qty: 1, price: 50.5 }, { qty: 9, price: null }]), 250.5);
+  assert.equal(autoTotal([{ qty: 3, price: 0.1 }]), 0.3); // round2 กันเศษทศนิยมลอย
+  assert.equal(autoTotal([{ qty: 2, price: null }]), null);
+  assert.equal(autoTotal([]), null);
+});
+
+/* ฐานข้อมูลปลอมเท่าที่ fillQuote ใช้ — เทสต์คณิตเงินบนโค้ดจริง ไม่ใช่สตับ */
+function fakeDb(row) {
+  const state = { row: row ? { ...row } : null, patch: null };
+  return {
+    state,
+    from() {
+      return {
+        select() {
+          return { eq: () => ({ maybeSingle: async () => ({ data: state.row, error: null }) }) };
+        },
+        update(patch) {
+          state.patch = patch;
+          return {
+            eq: () => ({
+              select: () => ({
+                single: async () => {
+                  state.row = { ...state.row, ...patch };
+                  return { data: state.row, error: null };
+                },
+              }),
+            }),
+          };
+        },
+      };
+    },
+  };
+}
+
+const baseRow = () => ({
+  id: 'q1',
+  user_id: 'owner1',
+  share_token: TOKEN,
+  partner_name: 'ร้านไวนิลบ้านสวน',
+  items: [
+    { name: 'ป้ายไวนิล', size: '3×1 ม.', qty: 2, unit: 'ผืน', price: null },
+    { name: 'โฟมบอร์ด', size: null, qty: 1, unit: 'แผ่น', price: null },
+    { name: 'ตอกตาไก่', size: null, qty: 8, unit: 'จุด', price: null },
+  ],
+  total: null,
+  manual_total: false,
+  status: 'waiting',
+});
+
+test('ใบขอราคา: คู่ค้ากรอกราคา → เซิร์ฟเวอร์รวมยอดเอง แถวที่ยังว่างไม่ถูกนับ', async () => {
+  const db = fakeDb(baseRow());
+  const out = await fillQuote(TOKEN, { prices: [350, 120.5, null], partnerNote: ' ราคารวมส่ง ' }, db);
+  assert.equal(out.total, 2 * 350 + 120.5); // 820.5 — แถวตาไก่ยังว่าง ไม่นับ
+  assert.equal(out.manual_total, false);
+  assert.equal(out.status, 'filled');
+  assert.ok(out.filled_at);
+  assert.equal(out.partner_note, 'ราคารวมส่ง');
+  assert.equal(out.items[0].price, 350);
+  assert.equal(out.items[2].price, null);
+});
+
+test('ใบขอราคา: โหมดกรอกยอดรวมเอง — ใช้เลขของคู่ค้า และติดธง manual ให้ร้านเห็น', async () => {
+  const db = fakeDb(baseRow());
+  const out = await fillQuote(TOKEN, { prices: [350, 120.5, 10], manualTotal: true, total: '999' }, db);
+  assert.equal(out.total, 999);
+  assert.equal(out.manual_total, true);
+});
+
+test('ใบขอราคา: ขอกรอกเองแต่เลขรวมเพี้ยน → ถอยมาใช้ยอดอัตโนมัติ ไม่เก็บเลขขยะ', async () => {
+  const db = fakeDb(baseRow());
+  const out = await fillQuote(TOKEN, { prices: [100, null, null], manualTotal: true, total: 'ร้อยยี่สิบ' }, db);
+  assert.equal(out.total, 200); // 2×100
+  assert.equal(out.manual_total, false);
+  const bad = await fillQuote(TOKEN, { prices: [-5, 'abc', null] }, db);
+  assert.equal(bad.items[0].price, null, 'ราคาติดลบต้องไม่ผ่าน');
+  assert.equal(bad.items[1].price, null);
+});
+
+test('ใบขอราคา: โทเคนรูปทรงผิดไม่แตะฐานข้อมูล และโทเคนไม่รู้จักได้ null', async () => {
+  assert.equal(await fillQuote('../../etc/passwd', {}, fakeDb(baseRow())), null);
+  assert.equal(await fillQuote('A'.repeat(48), {}, fakeDb(baseRow())), null, 'ตัวพิมพ์ใหญ่ไม่ใช่ hex ของเรา');
+  assert.equal(await fillQuote(TOKEN, {}, fakeDb(null)), null);
+});
+
+test('ใบขอราคา: ข้อความแจ้งร้านสรุปรายแถว+ยอดรวม และบอกตรง ๆ เมื่อคู่ค้ากรอกยอดเอง', () => {
+  const q = {
+    partner_name: 'ร้านไวนิลบ้านสวน',
+    manual_total: false,
+    total: 820.5,
+    items: [
+      { name: 'ป้ายไวนิล', qty: 2, unit: 'ผืน', price: 350 },
+      { name: 'โฟมบอร์ด', qty: 1, unit: 'แผ่น', price: 120.5 },
+    ],
+  };
+  const text = quoteFilledMessage(q, 'https://shop.example/q/' + TOKEN);
+  assert.ok(text.includes('ร้านไวนิลบ้านสวน กรอกราคามาแล้ว'));
+  assert.ok(text.includes('ป้ายไวนิล ×2 ผืน'));
+  assert.ok(text.includes('รวม: ฿820.50'));
+  assert.ok(text.includes('/q/' + TOKEN));
+  assert.ok(!text.includes('กรอกยอดรวมเอง'));
+
+  const manual = quoteFilledMessage({ ...q, manual_total: true, total: 999 }, null);
+  assert.ok(manual.includes('(คู่ค้ากรอกยอดรวมเอง)'));
+
+  const many = quoteFilledMessage(
+    { items: Array.from({ length: 12 }, (_, i) => ({ name: 'งาน ' + (i + 1), qty: 1, price: 10 })), total: 120 },
+    null
+  );
+  assert.ok(many.includes('…และอีก 4 รายการ'), 'ยาวเกิน 8 แถวต้องพับ');
+});
+
+test('ใบขอราคา API: ฝั่งคู่ค้าไม่ต้องล็อกอิน / ฝั่งร้านเจ้าของเท่านั้น / กรอกแล้วม่วงเด้งบอก', async () => {
+  const store = new Map(); // token → row
+  const pushes = [];
+  const app = express();
+  app.use(
+    '/api',
+    createApiRouter({
+      verify: async (token) => ({ userId: token }),
+      resolveProfile: async (uid) => ({ id: 'owner1', line_user_id: uid }),
+      findTeamFor: async (uid) =>
+        uid === MEMBER_LINE
+          ? { member: { name: 'ฟิล์ม', line_user_id: uid }, owner: { id: 'owner1', line_user_id: OWNER_LINE } }
+          : null,
+      ensureTaxonomy: async () => {},
+      push: async (to, messages) => pushes.push({ to, text: messages.map((m) => m.text).join('\n') }),
+      getShopProfile: async () => ({ shop_name: 'นัฐภรณ์คัลเลอร์แล็บ' }),
+      createQuote: async (userId, body) => {
+        const items = sanitizeQuoteItems(body.items);
+        if (!items.length) {
+          const err = new Error('no_items');
+          err.code = 'no_items';
+          throw err;
+        }
+        const row = { ...baseRow(), id: 'q' + (store.size + 1), user_id: userId, items, partner_name: body.partnerName || null };
+        store.set(row.share_token, row);
+        return row;
+      },
+      listQuotes: async (userId) => [...store.values()].filter((r) => r.user_id === userId),
+      deleteQuote: async (userId, id) => {
+        for (const [t, r] of store) if (r.id === id && r.user_id === userId) return store.delete(t);
+        return false;
+      },
+      getQuoteByToken: async (t) => store.get(t) || null,
+      fillQuote: async (t, body) => {
+        const row = store.get(t);
+        if (!row) return null;
+        const out = await fillQuote(t, body, fakeDb(row)); // คณิตเงินของจริง
+        if (out) store.set(t, out); // fakeDb ถือสำเนา — เขียนกลับให้ลิสต์ของร้านเห็นสถานะใหม่
+        return out;
+      },
+      quoteOwnerLineId: async () => OWNER_LINE,
+    })
+  );
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const call = (method, path, who, body) =>
+    fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(who ? { Authorization: `Bearer ${who}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+  try {
+    // ร้านสร้างใบ — ได้ลิงก์ /q พร้อมโดเมนจริง
+    const made = await call('POST', '/quotes', OWNER_LINE, {
+      partnerName: 'ร้านไวนิลบ้านสวน',
+      items: [{ name: 'ป้ายไวนิล', qty: 2, unit: 'ผืน' }],
+    });
+    assert.equal(made.status, 200);
+    const { quote } = await made.json();
+    assert.equal(quote.url, `https://shop.example/q/${TOKEN}`);
+
+    // ใบเปล่าสร้างไม่ได้ — กันลิงก์ว่าง ๆ หลุดไปหาคู่ค้า
+    const empty = await call('POST', '/quotes', OWNER_LINE, { items: [{ name: ' ' }] });
+    assert.equal(empty.status, 400);
+    assert.equal((await empty.json()).error, 'no_items');
+
+    // สมาชิกทีม: ใบขอราคาเป็นเรื่องต้นทุนของร้าน — ปัดสุภาพทั้งอ่านและสร้าง
+    for (const [m, p] of [['GET', '/quotes'], ['POST', '/quotes']]) {
+      const r = await call(m, p, MEMBER_LINE, m === 'POST' ? { items: [{ name: 'x' }] } : undefined);
+      assert.equal(r.status, 403, `${m} ${p}`);
+      assert.equal((await r.json()).error, 'owner_only');
+    }
+
+    // คู่ค้า (ไม่มีล็อกอินสักชั้น): เปิดใบได้ เห็นชื่อร้านผู้ขอ แต่ไม่เห็น id ภายใน
+    const seen = await call('GET', `/quotes/shared/${TOKEN}`, null);
+    assert.equal(seen.status, 200);
+    const pub = (await seen.json()).quote;
+    assert.equal(pub.shopName, 'นัฐภรณ์คัลเลอร์แล็บ');
+    assert.equal(pub.id, undefined, 'id ภายในไม่หลุดออกหน้า');
+    assert.equal(await (await call('GET', `/quotes/shared/${'0'.repeat(48)}`, null)).status, 404);
+
+    // คู่ค้ากรอกราคา → ยอดรวมคิดที่เซิร์ฟเวอร์ และม่วงเด้งสรุปหาเจ้าของทันที
+    const filled = await call('POST', `/quotes/shared/${TOKEN}`, null, { prices: [350] });
+    assert.equal(filled.status, 200);
+    assert.equal((await filled.json()).quote.total, 700);
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].to, OWNER_LINE);
+    assert.ok(pushes[0].text.includes('กรอกราคามาแล้ว'));
+    assert.ok(pushes[0].text.includes(`https://shop.example/q/${TOKEN}`));
+
+    // เจ้าของเห็นสถานะกรอกแล้วในลิสต์ และลบใบได้ (ใบคนอื่น/ไม่มีอยู่ = 404)
+    const list = await (await call('GET', '/quotes', OWNER_LINE)).json();
+    assert.equal(list.quotes[0].status, 'filled');
+    assert.equal((await call('DELETE', '/quotes/none', OWNER_LINE)).status, 404);
+    assert.equal((await call('DELETE', `/quotes/${list.quotes[0].id}`, OWNER_LINE)).status, 200);
+  } finally {
+    server.close();
+  }
+});
+
+test('ใบขอราคา หน้า /q: ไม่ติดดัชนีค้นหา ฝังข้อมูลใบ และหน้าโทเคนผิดบอกสุภาพ', async () => {
+  const row = { ...baseRow(), items: [{ name: 'ป้าย <วัดไชยคำ>', size: null, qty: 2, unit: 'ผืน', price: null }] };
+  const app = express();
+  app.use(
+    '/q',
+    createQuotePageRouter({
+      getQuoteByToken: async (t) => (t === TOKEN ? row : null),
+      getShopProfile: async () => ({ shop_name: 'นัฐภรณ์คัลเลอร์แล็บ' }),
+    })
+  );
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const res = await fetch(`${base}/q/${TOKEN}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+    const html = await res.text();
+    assert.ok(html.includes('noindex'));
+    assert.ok(html.includes('id="quote-data"'));
+    assert.ok(html.includes('ป้าย \\u003cวัดไชยคำ>'), 'ข้อมูลใบฝังแบบกัน </script>');
+    for (const id of ['id="total"', 'id="use-auto"', 'id="send"', 'id="auto-total"', 'id="pnote"']) {
+      assert.ok(html.includes(id), id);
+    }
+    assert.ok(html.includes('กรอกยอดรวมเอง') || html.includes('ยอดที่พิมพ์เอง'));
+    const miss = await fetch(`${base}/q/${'0'.repeat(48)}`);
+    assert.equal(miss.status, 404);
+    assert.ok((await miss.text()).includes('ไม่พบใบขอราคานี้'));
+  } finally {
+    server.close();
+  }
+});
+
+test('ใบขอราคา: ทางเข้าครบ — คำสั่งแชต "ขอราคา", หน้าร้าน /app/quote, เมานต์ /q', () => {
+  const handler = readFileSync(new URL('../src/handlers/messageHandler.js', import.meta.url), 'utf8');
+  assert.ok(handler.includes('(ขอราคา|ใบขอราคา|ขอราคาคู่ค้า)'));
+  assert.ok(handler.includes("liffPage('quote')"));
+
+  const page = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes("api('/quotes'"));
+  assert.ok(page.includes('line.me/R/share?text='), 'ปุ่มส่งลิงก์เข้าไลน์');
+  assert.ok(page.includes('หน้านี้สำหรับเจ้าของร้านค่ะ'));
+
+  const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+  assert.ok(server.includes("app.use('/q', quotePageRouter)"));
+});
