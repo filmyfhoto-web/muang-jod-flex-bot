@@ -364,9 +364,8 @@ function paint() {
   $('#out-break').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
 
   const addonTxt = c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : '';
-  const rushTxt = c.rushAdd ? ' (งานด่วน)' : '';
   $('#out-line').textContent =
-    `${c.p.name} ${c.sizeText} × ${inp.qty}${addonTxt}${rushTxt} = ${baht(c.total)} บาท ` +
+    `${c.p.name} ${c.sizeText} × ${inp.qty}${addonTxt} = ${baht(c.total)} บาท ` +
     `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
 
   const jot = new URL('/app/jot/', location.origin);
@@ -514,7 +513,7 @@ function quoteImage() {
   // เรทต่อ ตร.ม. เป็นเรื่องภายในร้าน — บนรูปให้ลูกค้าเห็นแค่ราคา/ชิ้น (ร้านสั่ง 29 พ.ย. 69)
   rows.push(['sub', `ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
   for (const a of c.addons) rows.push(['sub', `งานเก็บ: ${a.name}${a.price ? ` +${baht(a.price)} บาท${a.per === 'piece' ? '/ชิ้น' : ' (เหมางาน)'}` : ' (ฟรี)'}`]);
-  if (c.rushAdd) rows.push(['sub', `งานด่วน +${S.rushPct}% = ${baht(c.rushAdd)} บาท`]);
+  // "งานด่วน" ไม่ขึ้นบนรูปลูกค้า (ร้านสั่ง 29 พ.ย. 69) — ค่าด่วนรวมอยู่ในยอดท้ายเงียบ ๆ
   if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
   const H = 308 + rows.length * 34; // สูงพอดีเนื้อหา: หัว 128 + แถวละ 34 + ท่อนยอด/กำกับ/ขอบล่าง 180
   const cv = document.createElement('canvas');
