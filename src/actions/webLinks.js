@@ -62,6 +62,18 @@ export async function openPrice({ replyToken }) {
   });
 }
 
+// action=open_sheet — หน้าใบงานแบบตาราง excel (พิมพ์ "ตารางงาน" ก็มาทางนี้)
+export async function openSheet({ replyToken }) {
+  const url = liffPage('sheet');
+  if (!url) {
+    return reply(replyToken, { type: 'text', text: 'ยังเปิดหน้าตารางงานไม่ได้ค่ะ ต้องตั้ง LIFF_ID ใน Render ก่อนนะคะ 💜' });
+  }
+  return reply(replyToken, {
+    type: 'text',
+    text: `📋 ใบงานแบบตาราง เปิดที่นี่ค่ะ\n${url}\n\nคิวงานจริงทั้งหมดในตารางเดียว พิมพ์แก้ในช่องได้เลย แถวบนสุดคือเพิ่มงานใหม่ มีแท็บลูกค้าให้ด้วยนะคะ 💜`,
+  });
+}
+
 // action=web_links — ลิงก์เปิดบนคอม/เบราว์เซอร์ ตอนไม่ได้ถือโทรศัพท์
 export async function webLinks({ replyToken }) {
   const base = publicBaseUrl();

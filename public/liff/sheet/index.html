@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — ใบงานแบบตาราง</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* ใบงานแบบตาราง (ร้านขอ 29 พ.ย. 69 พร้อมภาพตัวอย่างแท็บ "ใบงาน"):
+     "ระบบของม่วงกดเยอะซับซ้อนเกินไป อยากได้แค่ 2 หน้า คล้าย ๆ ไฟล์ excel"
+     — หน้าเดียวจบสองแท็บ: ใบงาน (ตารางพิมพ์แก้ในช่องได้เลย + แถวเพิ่มงาน
+     บนหัวตาราง) และ ลูกค้า (รายชื่อจากงานจริง) ข้อมูลคือคิวงานจริงของม่วงจด
+     ชุดเดียวกับทุกหน้า — หน้าเดิมทั้งหมดยังอยู่ครบ หน้านี้เป็นทางลัดแบบตาราง
+
+     เรื่องเงินไม่อยู่บนหน้านี้ทั้งใบ (กติกาเดิม: การเงินทำในหน้าม่วงจดเดิม)
+     คอลัมน์ที่แก้ได้ส่งเฉพาะช่องข้อมูลงาน: ชื่อลูกค้า เบอร์ ชื่องาน นัดส่ง
+     วิธีรับของ หมายเหตุ — สถานะเดินผ่านเส้นทางเกม (กติกาเดียว เซิร์ฟเวอร์
+     ตรวจซ้ำเสมอ) */
+  :root {
+    color-scheme: light;
+    --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --tint: #E8ECF5;
+    --line: #E2E6EE; --ink: #1F2B45; --sub: #5E6E8C; --grey: #7E8CA3;
+    --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --head: #FBEFF3; --headink: #8A2C4C; --new: #FFFBEE;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14.5px; line-height: 1.45;
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif;
+    padding-bottom: calc(60px + var(--safe-bottom)); overflow-x: clip; }
+  main { max-width: 1180px; margin: 0 auto; padding: 0 12px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 12px 8px; max-width: 1180px; margin: 0 auto; }
+  .bar img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+  .bar h1 { margin: 0; font-size: 16px; }
+  .bar p { margin: 0; font-size: 11.5px; color: var(--grey); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 9px; }
+  .tabs button { border: 1.5px solid var(--line); background: var(--card); color: var(--sub); font: inherit;
+    font-weight: 700; font-size: 13.5px; padding: 8px 16px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stats { font-size: 13px; color: var(--sub); margin-left: auto; align-self: center; }
+  .stats b { color: var(--ink); }
+
+  .toolbar { display: flex; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  .toolbar input[type="search"] { flex: 1; min-width: 160px; font: inherit; border: 1.5px solid var(--line);
+    padding: 8px 11px; background: var(--card); }
+  .chip { border: 1.5px solid var(--accent); background: var(--tint); color: var(--accent); font: inherit;
+    font-size: 12.5px; font-weight: 700; padding: 5px 10px; cursor: pointer; }
+
+  /* ตาราง: เลื่อนข้างในกรอบตัวเอง (ทั้งหน้าไม่ล้นขวา — กติกา "จอไม่ล้น") */
+  .wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 1020px; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 0; text-align: left; vertical-align: middle; }
+  th { background: var(--head); color: var(--headink); font-size: 12.5px; padding: 8px 9px; white-space: nowrap;
+    position: sticky; top: 0; z-index: 2; }
+  td { background: #fff; }
+  tr.off td { background: #F4F5F7; color: var(--grey); }
+  td.ro { padding: 7px 9px; white-space: nowrap; color: var(--sub); }
+  td.no { font-weight: 700; color: var(--green); background: #EAF7EF; }
+  td input, td select, td .lz { font: inherit; font-size: 13.5px; color: var(--ink); width: 100%;
+    border: 0; background: transparent; padding: 7px 9px; }
+  td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
+  td input[type="date"] { min-width: 120px; }
+  td.late input[type="date"] { color: var(--red); font-weight: 700; }
+  td .lz { color: var(--grey); cursor: pointer; text-align: left; }
+  td select { appearance: auto; cursor: pointer; }
+  tr.newrow td { background: var(--new); }
+  tr.newrow .go { width: 100%; border: 0; background: var(--gold); color: #fff; font: inherit; font-weight: 800;
+    padding: 8px 6px; cursor: pointer; }
+  tr.newrow .go:disabled { opacity: .5; }
+  .cellsave { outline: 2px solid var(--green) !important; }
+
+  .empty { padding: 26px 12px; text-align: center; color: var(--grey); }
+  .fatal { text-align: center; color: var(--sub); padding: 30px 10px; }
+
+  /* ลูกค้า */
+  #tab-cust table { min-width: 420px; }
+  #tab-cust td { padding: 8px 10px; }
+  #tab-cust .see { border: 1.5px solid var(--accent); background: var(--card); color: var(--accent); font: inherit;
+    font-size: 12px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
+
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent);
+    padding: 5px max(14px, calc((100% - 1180px) / 2)) calc(5px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px;
+    font-weight: 700; padding: 3px 2px 4px; line-height: 1.2; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(66px + var(--safe-bottom)); z-index: 70;
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 10px 16px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; max-width: 86vw; }
+  .toast.on { opacity: 1; }
+  .toast.err { background: var(--red); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <img src="/brand/ui/happy.png" alt="" />
+  <div><h1>📋 ใบงานแบบตาราง</h1><p>พิมพ์แก้ในช่องได้เลย · แถวบนสุดคือเพิ่มงานใหม่ · เรื่องเงินอยู่หน้าม่วงจดเดิม</p></div>
+</div>
+
+<main>
+  <div id="fatal" class="fatal" hidden></div>
+
+  <section id="app" hidden>
+    <div class="tabs">
+      <button type="button" id="tabb-jobs" aria-selected="true">📋 ใบงาน</button>
+      <button type="button" id="tabb-cust" aria-selected="false">👤 ลูกค้า</button>
+      <span class="stats" id="stats"></span>
+    </div>
+
+    <div id="tab-jobs">
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="ค้นหา เลขงาน / ลูกค้า / ชื่องาน" />
+        <button type="button" class="chip" id="clear-cust" hidden></button>
+      </div>
+      <div class="wrap">
+        <table id="grid">
+          <thead>
+            <tr>
+              <th>เลขงาน</th><th>วันที่รับ</th><th>ลูกค้า</th><th>เบอร์</th><th>ชื่องาน</th>
+              <th>นัดส่ง</th><th>รับงานแบบ</th><th>สถานะ</th><th>หมายเหตุ</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="jobs-empty" hidden>ยังไม่มีงานในคิวค่ะ — พิมพ์ที่แถวสีครีมด้านบนแล้วกด "เพิ่ม" ได้เลย</div>
+    </div>
+
+    <div id="tab-cust" hidden>
+      <div class="wrap">
+        <table>
+          <thead><tr><th>ลูกค้า</th><th>จำนวนงาน</th><th></th></tr></thead>
+          <tbody id="cust-rows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="cust-empty" hidden>ยังไม่มีรายชื่อลูกค้า — รายชื่อจะมาเองจากงานที่จดค่ะ</div>
+    </div>
+  </section>
+</main>
+
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/price/"><span>🧮</span>คิดราคา</a>
+  <a class="on" href="/app/sheet/"><span>📋</span>ใบงาน</a>
+  <a href="/app/"><span>💜</span>ม่วงจดเต็ม</a>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script type="module">
+/* กติกาสถานะใช้ไฟล์กฎของเกมตรง ๆ — กฎเดียวทั้งระบบ เซิร์ฟเวอร์ตรวจซ้ำเสมอ */
+import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js';
+
+const $ = (s, el) => (el || document).querySelector(s);
+let token = null;
+
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast on' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = 'toast'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { Authorization: 'Bearer ' + token, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.message || body.error || 'เกิดข้อผิดพลาด');
+    err.status = res.status;
+    err.code = body.error;
+    throw err;
+  }
+  return res.json();
+}
+
+/* ── ข้อมูล ── */
+let jobs = []; // จาก /game/jobs (ไม่มีช่องเงินตั้งแต่ต้นทาง)
+const detail = new Map(); // id -> แถวเต็มจาก /jobs/:id (เบอร์/รับแบบ/หมายเหตุ โหลดเมื่อถูกแตะ)
+let customers = [];
+let custFilter = '';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const todayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // เวลาไทย
+const thDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
+
+function statSelect(j) {
+  const cur = j.status;
+  const nexts = TRANSITIONS[cur] || [];
+  const opts = [cur, ...nexts].map((id) => `<option value="${id}"${id === cur ? ' selected' : ''}>${STATUS[id]?.label || id}</option>`);
+  return `<select data-k="status">${opts.join('')}</select>`;
+}
+
+function rowHtml(j) {
+  const d = detail.get(j.id);
+  const off = j.status === 'picked_up' || j.status === 'canceled';
+  const late = j.due && j.due <= todayISO() && !off;
+  const lazy = (k, v, ph) => (d
+    ? (k === 'fulfillment'
+      ? `<select data-k="fulfillment"><option value=""${!v ? ' selected' : ''}>—</option><option value="pickup"${v === 'pickup' ? ' selected' : ''}>รับเอง</option><option value="delivery"${v === 'delivery' ? ' selected' : ''}>จัดส่ง</option></select>`
+      : `<input data-k="${k}" value="${esc(v || '')}" placeholder="${ph}" />`)
+    : `<button type="button" class="lz" data-hydrate>···</button>`);
+  return `
+    <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
+      <td class="ro no">${esc(j.no || '')}</td>
+      <td class="ro">${thDate(j.received)}</td>
+      <td><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
+      <td>${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
+      <td><input data-k="job_name" value="${esc(j.title)}" placeholder="ชื่องาน" /></td>
+      <td class="${late ? 'late' : ''}"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /></td>
+      <td>${lazy('fulfillment', d?.fulfillment)}</td>
+      <td>${statSelect(j)}</td>
+      <td>${lazy('note', d?.note, 'หมายเหตุ')}</td>
+    </tr>`;
+}
+
+const NEW_ROW = `
+  <tr class="newrow">
+    <td class="ro">ใหม่</td>
+    <td class="ro">วันนี้</td>
+    <td><input id="n-cust" placeholder="ลูกค้า" /></td>
+    <td><input id="n-phone" inputmode="tel" placeholder="เบอร์ (ถ้ามี)" /></td>
+    <td><input id="n-title" placeholder="ชื่องาน เช่น ป้ายไวนิลงานบวช" /></td>
+    <td><input id="n-due" type="date" /></td>
+    <td><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></td>
+    <td class="ro" colspan="1"><button type="button" class="go" id="n-add">＋ เพิ่ม</button></td>
+    <td class="ro"></td>
+  </tr>`;
+
+function visibleJobs() {
+  const q = $('#q').value.trim().toLowerCase();
+  return jobs.filter((j) => {
+    if (custFilter && j.customer !== custFilter) return false;
+    if (!q) return true;
+    return `${j.no} ${j.customer} ${j.title}`.toLowerCase().includes(q);
+  });
+}
+
+function paintStats() {
+  const open = jobs.filter((j) => j.status !== 'picked_up' && j.status !== 'canceled');
+  const ready = open.filter((j) => j.status === 'ready_for_pickup');
+  $('#stats').textContent = `ใบงาน ${jobs.length} ใบ · ยังทำอยู่ ${open.length - ready.length} · พร้อมรับ ${ready.length}`;
+}
+
+function paintJobs() {
+  const list = visibleJobs();
+  $('#rows').innerHTML = NEW_ROW + list.map(rowHtml).join('');
+  $('#jobs-empty').hidden = jobs.length > 0;
+  $('#clear-cust').hidden = !custFilter;
+  if (custFilter) $('#clear-cust').textContent = `👤 ${custFilter} ✕`;
+  paintStats();
+}
+
+function paintCustomers() {
+  const rowsEl = $('#cust-rows');
+  rowsEl.innerHTML = customers.map((c) => `
+    <tr><td>${esc(c.name)}</td><td>${c.jobCount ?? ''}</td>
+      <td><button type="button" class="see" data-name="${esc(c.name)}">ดูงาน →</button></td></tr>`).join('');
+  $('#cust-empty').hidden = customers.length > 0;
+}
+
+/* ── โหลด ── */
+async function loadJobs() {
+  const got = await api('/game/jobs');
+  jobs = got.jobs || [];
+  paintJobs();
+}
+async function loadCustomers() {
+  try {
+    const got = await api('/customers');
+    customers = got.customers || [];
+  } catch {
+    customers = [];
+  }
+  paintCustomers();
+}
+
+/* ── แก้ในช่อง: เปลี่ยนแล้วบันทึกเอง (ช่องเขียววับ = บันทึกแล้ว) ──
+ * ส่งเฉพาะช่องข้อมูลงานช่องเดียวที่แก้ — ไม่มีคีย์เงินออกจากหน้านี้เด็ดขาด */
+const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'due_date', 'fulfillment', 'note'];
+async function saveCell(id, key, value, el) {
+  if (!PATCH_KEYS.includes(key)) return;
+  const body = { [key]: value === '' ? null : value };
+  if (key === 'customer_name' || key === 'job_name') body[key] = String(value || '').trim() || null;
+  if (key === 'job_name' && !body[key]) return toast('ชื่องานว่างไม่ได้ค่ะ', true);
+  try {
+    await api('/jobs/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(body) });
+    el.classList.add('cellsave');
+    setTimeout(() => el.classList.remove('cellsave'), 700);
+    const j = jobs.find((x) => x.id === id);
+    if (j) {
+      if (key === 'customer_name') j.customer = body[key] || '';
+      if (key === 'job_name') j.title = body[key];
+      if (key === 'due_date') j.due = body[key] || '';
+    }
+    const d = detail.get(id);
+    if (d) d[key] = body[key];
+    paintStats();
+  } catch (err) {
+    toast(err.message || 'บันทึกไม่สำเร็จค่ะ', true);
+  }
+}
+
+async function moveStatus(id, to, selectEl, prev) {
+  try {
+    await api('/game/jobs/' + encodeURIComponent(id) + '/work', { method: 'POST', body: JSON.stringify({ to }) });
+    const j = jobs.find((x) => x.id === id);
+    if (j) j.status = to;
+    paintJobs();
+    toast(`→ ${STATUS[to]?.label || to} แล้วค่ะ`);
+  } catch (err) {
+    selectEl.value = prev;
+    toast(err.code === 'bad_transition' ? 'ข้ามขั้นแบบนั้นไม่ได้ค่ะ' : err.message, true);
+  }
+}
+
+async function hydrate(id) {
+  try {
+    const got = await api('/jobs/' + encodeURIComponent(id));
+    detail.set(id, got.job || got);
+    paintJobs();
+  } catch (err) {
+    toast(err.message || 'โหลดรายละเอียดไม่สำเร็จค่ะ', true);
+  }
+}
+
+/* ── เพิ่มงานจากแถวบนหัวตาราง (สัญญาเดียวกับใบจด: เงินเป็นเรื่องของหน้าม่วงจด) ── */
+async function addJob() {
+  const title = $('#n-title').value.trim();
+  const customer = $('#n-cust').value.trim();
+  if (!title) return toast('ใส่ชื่องานก่อนนะคะ', true);
+  const btn = $('#n-add');
+  btn.disabled = true;
+  try {
+    await api('/jobs', {
+      method: 'POST',
+      body: JSON.stringify({
+        jobName: title,
+        customerName: customer || null,
+        customerPhone: $('#n-phone').value.trim() || null,
+        dueDate: $('#n-due').value || null,
+        fulfillment: $('#n-ful').value || null,
+        jobDate: todayISO(),
+        items: [{ item_name: title, quantity: 1 }],
+        paidAmount: 0,
+        payMethod: null,
+        clientRef: 'sheet-' + crypto.randomUUID(),
+      }),
+    });
+    for (const i of ['n-cust', 'n-phone', 'n-title', 'n-due']) $('#' + i).value = '';
+    $('#n-ful').value = '';
+    await loadJobs();
+    toast('เพิ่มงานแล้วค่ะ 💜');
+  } catch (err) {
+    toast(err.message || 'เพิ่มงานไม่สำเร็จค่ะ', true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ── สายอีเวนต์ ── */
+$('#rows').addEventListener('click', (e) => {
+  if (e.target.id === 'n-add') return addJob();
+  if (e.target.matches('[data-hydrate]')) {
+    const id = e.target.closest('tr')?.dataset.id;
+    if (id) hydrate(id);
+  }
+});
+$('#rows').addEventListener('change', (e) => {
+  const tr = e.target.closest('tr');
+  const id = tr?.dataset.id;
+  const k = e.target.dataset.k;
+  if (!id || !k) return;
+  if (k === 'status') {
+    const j = jobs.find((x) => x.id === id);
+    return moveStatus(id, e.target.value, e.target, j?.status);
+  }
+  saveCell(id, k, e.target.value, e.target);
+});
+$('#rows').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.closest('.newrow')) addJob();
+  else if (e.key === 'Enter' && e.target.matches('input[data-k]')) e.target.blur();
+});
+$('#q').addEventListener('input', paintJobs);
+$('#clear-cust').addEventListener('click', () => { custFilter = ''; paintJobs(); });
+$('#cust-rows').addEventListener('click', (e) => {
+  const name = e.target.dataset?.name;
+  if (!name) return;
+  custFilter = name;
+  showTab('jobs');
+  paintJobs();
+});
+
+function showTab(which) {
+  $('#tab-jobs').hidden = which !== 'jobs';
+  $('#tab-cust').hidden = which !== 'cust';
+  $('#tabb-jobs').setAttribute('aria-selected', String(which === 'jobs'));
+  $('#tabb-cust').setAttribute('aria-selected', String(which === 'cust'));
+}
+$('#tabb-jobs').onclick = () => showTab('jobs');
+$('#tabb-cust').onclick = () => showTab('cust');
+
+/* ── เริ่ม: ล็อกอินไลน์ (ทางลัดเทสต์ ?e2e-token ใช้ในสโมคเท่านั้น —
+ * เซิร์ฟเวอร์ยังตรวจโทเคนจริงทุกคำขอ ของปลอมเจอ 401 เหมือนเดิม) ── */
+(async function start() {
+  try {
+    const e2e = new URLSearchParams(location.search).get('e2e-token');
+    if (e2e) {
+      token = e2e;
+    } else {
+      const cfg = await (await fetch('/api/config')).json();
+      if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');
+      await liff.init({ liffId: cfg.liffId });
+      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+      token = liff.getAccessToken();
+    }
+    $('#app').hidden = false;
+    await loadJobs();
+    loadCustomers();
+  } catch (err) {
+    const f = $('#fatal');
+    f.textContent = (err && err.message) || 'เปิดหน้านี้ไม่สำเร็จค่ะ';
+    f.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

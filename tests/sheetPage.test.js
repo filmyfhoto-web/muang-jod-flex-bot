@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolveMenuCommand } from '../src/utils/menuCommands.js';
+import { POSTBACK_ACTIONS } from '../src/utils/validation.js';
+
+/* ใบงานแบบตาราง /app/sheet — ร้านส่งภาพแท็บ "ใบงาน" ของระบบต้นแบบมาแล้วขอ
+ * (29 พ.ย. 69): "ระบบของม่วงกดเยอะซับซ้อนเกินไป อยากได้แค่ 2 หน้า
+ * คล้าย ๆ ไฟล์ excel ไม่ต้องซับซ้อน ไม่ต้องมีหลายหน้า"
+ *
+ * หลักที่ปักไว้:
+ *   1. ข้อมูลคือคิวจริงชุดเดียวกับทุกหน้า: อ่านจาก /game/jobs (ไม่มีช่องเงิน
+ *      ตั้งแต่ต้นทาง) เพิ่มงานด้วยสัญญาเดียวกับใบจด แก้ช่องด้วย PATCH ปกติ
+ *   2. เงินไม่อยู่บนหน้านี้: ช่องที่หน้าส่งได้มีแต่ข้อมูลงาน (PATCH_KEYS)
+ *      และตัวเลขสโมคยืนยันซ้ำว่าไม่มีคีย์เงินหลุดสักคำขอ (sheet-smoke.mjs)
+ *   3. สถานะเดินผ่านเส้นทางเกม (engine TRANSITIONS กฎเดียวทั้งระบบ
+ *      ตัวเลือกบนจอมีเฉพาะทางที่ไปได้ เซิร์ฟเวอร์ตรวจซ้ำเสมอ)
+ *   4. ตารางเลื่อนในกรอบตัวเอง — ทั้งหน้าไม่ล้นขวา (กติกา "จอไม่ล้น")
+ */
+
+const page = readFileSync(new URL('../public/liff/sheet/index.html', import.meta.url), 'utf8');
+
+test('ตารางใบงาน: คิวจริง ไม่มีเงิน และช่องที่แก้ได้ถูกจำกัดเป็นรายชื่อชัดเจน', () => {
+  assert.ok(page.includes("api('/game/jobs')"), 'อ่านคิวจากเส้นทางเกม (ไม่มีช่องเงินตั้งแต่ต้นทาง)');
+  assert.ok(page.includes("const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'due_date', 'fulfillment', 'note']"));
+  assert.ok(page.includes('if (!PATCH_KEYS.includes(key)) return;'));
+  for (const bad of ['paid_amount', 'payment_status', 'subtotal']) {
+    assert.ok(!page.includes(bad), `คีย์เงินต้องไม่อยู่ในหน้า: ${bad}`);
+  }
+  // เพิ่มงาน: สัญญาเดียวกับใบจด (เงินเป็นเรื่องของหน้าม่วงจดเดิม)
+  assert.ok(page.includes("clientRef: 'sheet-' + crypto.randomUUID()"));
+  assert.ok(page.includes('paidAmount: 0'));
+  assert.ok(page.includes('payMethod: null'));
+});
+
+test('ตารางใบงาน: สถานะใช้กฎของเกมไฟล์เดียวกัน และตัวเลือกมีเฉพาะทางที่ไปได้', () => {
+  assert.ok(page.includes("import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js'"));
+  assert.ok(page.includes('const nexts = TRANSITIONS[cur] || []'));
+  assert.ok(page.includes("api('/game/jobs/' + encodeURIComponent(id) + '/work'"));
+  assert.ok(page.includes("err.code === 'bad_transition'"), 'ข้ามขั้นถูกปัดพร้อมคำอธิบาย ไม่พังเงียบ');
+});
+
+test('ตารางใบงาน: ครบตามภาพต้นแบบ — แถวเพิ่มบนหัว แก้ในช่อง แถวรายละเอียดโหลดทีหลัง แท็บลูกค้า', () => {
+  for (const id of ['rows', 'q', 'stats', 'n-cust', 'n-phone', 'n-title', 'n-due', 'n-ful', 'n-add',
+    'tabb-jobs', 'tabb-cust', 'cust-rows', 'clear-cust']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('data-hydrate'), 'เบอร์/รับแบบ/หมายเหตุ โหลดเมื่อถูกแตะ (คิวโหลดไว)');
+  assert.ok(page.includes('.wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; }'),
+    'ตารางเลื่อนในกรอบตัวเอง');
+  assert.ok(page.includes('overflow-x: clip'), 'ทั้งหน้าไม่ล้นขวา');
+  assert.ok(page.includes('เรื่องเงินอยู่หน้าม่วงจดเดิม'), 'บอกบนหน้าตรง ๆ ว่าเงินไม่อยู่ที่นี่');
+  // ทางลัดเทสต์ ?e2e-token เป็นของสโมคเท่านั้น — เซิร์ฟเวอร์ยังตรวจโทเคนจริงทุกคำขอ
+  assert.ok(page.includes("get('e2e-token')"));
+});
+
+test('ตารางใบงาน: ทางเข้า open_sheet ครบวงจร (ปุ่ม/คำพิมพ์/handler)', () => {
+  assert.ok(POSTBACK_ACTIONS.includes('open_sheet'));
+  for (const t of ['ตารางงาน', 'ใบงานตาราง', 'ตารางใบงาน']) assert.equal(resolveMenuCommand(t), 'open_sheet', t);
+  const links = readFileSync(new URL('../src/actions/webLinks.js', import.meta.url), 'utf8');
+  assert.ok(links.includes('export async function openSheet'));
+  assert.ok(links.includes("liffPage('sheet')"));
+  const handler = readFileSync(new URL('../src/handlers/postbackHandler.js', import.meta.url), 'utf8');
+  assert.match(handler, /case 'open_sheet':\n\s*return openSheet\(ctx\);/);
+});
