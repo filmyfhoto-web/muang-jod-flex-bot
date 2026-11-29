@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — คิดราคาด่วน</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* คิดราคาด่วน (ร้านขอ 29 พ.ย. 69 พร้อมภาพตัวอย่างระบบคิดราคาต่อ ตร.ม.):
+     "อยากเพิ่มปุ่มคิดเงินให้ลูกค้าทันที อยากได้ระบบประมาณนี้ จำลองให้ดูหน่อย"
+     — หน้าเครื่องคิดราคาหน้าเคาน์เตอร์: เลือกสินค้า ใส่กว้าง-สูง จำนวน งานเก็บ
+     แล้วราคาเด้งทันที + ข้อความพร้อมส่งไลน์ + มุมกำไรของร้าน (ไม่โชว์ลูกค้า)
+
+     เป็นระบบจำลองทั้งหน้า: เรทราคา/ต้นทุน/งานเก็บ แก้ได้ในหัวข้อตั้งค่าล่างสุด
+     และเก็บไว้ในเครื่องนี้ (localStorage) — ไม่แตะคิวงาน/บัญชีจริงของม่วงจด
+     ปุ่ม "จดเป็นงาน" พาไปฟอร์มจดปกติ คนเป็นผู้ยืนยันก่อนบันทึกเสมอ */
+  :root {
+    color-scheme: light;
+    --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --tint: #E8ECF5;
+    --line: #E2E6EE; --ink: #1F2B45; --sub: #5E6E8C; --grey: #7E8CA3;
+    --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5;
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif;
+    padding-bottom: calc(64px + var(--safe-bottom)); overflow-x: clip; }
+  main { max-width: 430px; margin: 0 auto; padding: 0 12px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px; max-width: 430px; margin: 0 auto; }
+  .bar img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+  .bar h1 { margin: 0; font-size: 16.5px; }
+  .bar p { margin: 0; font-size: 11.5px; color: var(--grey); }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 13px 14px; margin-bottom: 11px; }
+  .card h2 { margin: 0 0 9px; font-size: 13.5px; color: var(--sub); font-weight: 700; }
+  label.fl { display: block; font-size: 12.5px; color: var(--sub); margin: 8px 0 3px; }
+  input, select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--line);
+    padding: 9px 11px; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: var(--gold); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* ป้ายราคาใหญ่ — ให้อ่านข้ามเคาน์เตอร์ได้ */
+  .total { background: #FDF3F6; border: 2px solid #D5527C; padding: 14px; text-align: center; }
+  .total .n { font-size: 40px; font-weight: 800; color: #B3284F; line-height: 1.1; }
+  .total .n small { font-size: 20px; font-weight: 700; }
+  .bk { margin-top: 9px; font-size: 13.5px; color: var(--sub); }
+  .bk b { color: var(--ink); }
+  .bk div { padding: 1px 0; }
+
+  .msg { background: #E7F4EC; border: 1.5px solid var(--green); padding: 10px 12px; font-size: 14px; }
+  .btns { display: flex; gap: 7px; margin-top: 9px; }
+  .btns button, .btns a { flex: 1; text-align: center; border: 1.5px solid var(--accent); background: var(--card);
+    color: var(--accent); font: inherit; font-weight: 700; font-size: 13.5px; padding: 10px 6px; cursor: pointer;
+    text-decoration: none; }
+  .btns .main { background: var(--gold); border-color: var(--gold); color: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: right; }
+  th { background: #FBEFF3; color: #8A2C4C; font-weight: 700; }
+  td:first-child, th:first-child { text-align: left; }
+  tbody tr:nth-child(odd) td { background: #FCFDF7; }
+
+  /* มุมของร้าน — ไม่ใช่หน้าที่หันให้ลูกค้าดู */
+  .shop { background: #F0FAF4; border: 1px solid #BFE3CC; }
+  .shop .row { display: flex; justify-content: space-between; padding: 2.5px 0; font-size: 13.5px; }
+  .shop .row b { font-size: 14.5px; }
+  .ok { color: var(--green); font-weight: 700; }
+  .bad { color: var(--red); font-weight: 700; }
+
+  details { border: 1px dashed var(--line); padding: 9px 12px; margin-bottom: 11px; background: var(--card); }
+  summary { font-size: 13.5px; font-weight: 700; color: var(--sub); cursor: pointer; }
+  .setrow { display: grid; grid-template-columns: 1.3fr .7fr .7fr auto; gap: 6px; margin-top: 6px; }
+  .setrow.a2 { grid-template-columns: 1.3fr .7fr .9fr auto; }
+  .sdel { border: 1.5px solid var(--line); background: var(--card); color: var(--red); font: inherit; cursor: pointer; padding: 0 10px; }
+  .sadd { border: 1.5px dashed var(--line); background: none; color: var(--sub); font: inherit; font-weight: 700;
+    padding: 8px; width: 100%; cursor: pointer; margin-top: 7px; }
+  .shint { font-size: 12px; color: var(--grey); margin-top: 6px; }
+  .savebar { display: flex; gap: 7px; margin-top: 9px; }
+  .savebar button { flex: 1; border: 1.5px solid var(--accent); background: var(--accent); color: #fff; font: inherit;
+    font-weight: 700; padding: 9px 6px; cursor: pointer; }
+  .savebar .ghost { background: var(--card); color: var(--red); border-color: var(--line); }
+
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent);
+    padding: 5px max(14px, calc((100% - 430px) / 2)) calc(5px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px;
+    font-weight: 700; padding: 3px 2px 4px; line-height: 1.2; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(70px + var(--safe-bottom)); z-index: 70;
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 10px 16px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; max-width: 86vw; }
+  .toast.on { opacity: 1; }
+  @media (min-width: 820px) {
+    main, .bar { max-width: 740px; }
+    .appbar { padding-left: max(14px, calc((100% - 740px) / 2)); padding-right: max(14px, calc((100% - 740px) / 2)); }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <img src="/brand/ui/happy.png" alt="" />
+  <div><h1>🧮 คิดราคาด่วน</h1><p>พิมพ์ขนาดแล้วราคาขึ้นทันที · ระบบจำลอง เรทแก้ได้ล่างสุด</p></div>
+</div>
+
+<main>
+  <div class="card">
+    <h2>งานของลูกค้า</h2>
+    <label class="fl" for="p-product">สินค้า</label>
+    <select id="p-product"></select>
+    <div class="grid3">
+      <div><label class="fl" for="p-w">กว้าง</label><input id="p-w" type="number" inputmode="decimal" min="0" step="0.01" value="300" /></div>
+      <div><label class="fl" for="p-h">สูง</label><input id="p-h" type="number" inputmode="decimal" min="0" step="0.01" value="100" /></div>
+      <div><label class="fl" for="p-unit">หน่วย</label>
+        <select id="p-unit"><option value="cm">ซม.</option><option value="m">ม.</option><option value="in">นิ้ว</option></select></div>
+    </div>
+    <div class="grid3">
+      <div><label class="fl" for="p-qty">จำนวน (ชิ้น)</label><input id="p-qty" type="number" inputmode="numeric" min="1" step="1" value="1" /></div>
+      <div><label class="fl" for="p-rush">งานด่วน</label><select id="p-rush"></select></div>
+      <div><label class="fl" for="p-design">ค่าออกแบบ ฿</label><input id="p-design" type="number" inputmode="decimal" min="0" step="1" placeholder="0" /></div>
+    </div>
+    <div class="grid2">
+      <div><label class="fl" for="p-addon1">งานเก็บ 1</label><select id="p-addon1"></select></div>
+      <div><label class="fl" for="p-addon2">งานเก็บ 2</label><select id="p-addon2"></select></div>
+    </div>
+  </div>
+
+  <div class="card total">
+    <div class="n">ราคา <span id="out-total">0</span> <small>บาท</small></div>
+    <div class="bk" id="out-break"></div>
+  </div>
+
+  <div class="card">
+    <h2>ข้อความส่ง LINE ให้ลูกค้า</h2>
+    <div class="msg" id="out-line"></div>
+    <div class="btns">
+      <button type="button" id="btn-copy">📋 คัดลอกข้อความ</button>
+      <a class="main" id="btn-jot">✏️ จดเป็นงานเข้าม่วงจด</a>
+    </div>
+  </div>
+
+  <div class="card shop">
+    <h2>สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)</h2>
+    <div id="shop-rows"></div>
+    <div class="shint">กำไรคิดจาก "ต้นทุน/ตร.ม." ของสินค้าในตั้งค่า · การวางม้วนคิดจากหน้ากว้างม้วน + เผื่อขอบ</div>
+  </div>
+
+  <div class="card">
+    <h2>ราคาไซซ์ยอดนิยม (ซม. · ชิ้นเดียว ไม่รวมงานเก็บ)</h2>
+    <table id="pop-table">
+      <thead><tr><th>ขนาด</th><th>ตร.ม.</th><th>ราคา ฿</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <details id="set-box">
+    <summary>⚙️ ตั้งค่าเรทราคา (เก็บไว้ในเครื่องนี้)</summary>
+    <label class="fl">สินค้า · เรทขาย ฿/ตร.ม. · ต้นทุน ฿/ตร.ม. (เว้นว่างได้)</label>
+    <div id="set-products"></div>
+    <button type="button" class="sadd" id="add-product">＋ เพิ่มสินค้า</button>
+
+    <label class="fl" style="margin-top:12px">งานเก็บ · ราคา ฿ · คิดต่อ</label>
+    <div id="set-addons"></div>
+    <button type="button" class="sadd" id="add-addon">＋ เพิ่มงานเก็บ</button>
+
+    <div class="grid3" style="margin-top:12px">
+      <div><label class="fl" for="set-round">ปัดขึ้นทีละ ฿</label><input id="set-round" type="number" min="1" step="1" /></div>
+      <div><label class="fl" for="set-min">ขั้นต่ำ/ชิ้น ฿</label><input id="set-min" type="number" min="0" step="1" /></div>
+      <div><label class="fl" for="set-rush">ด่วน +%</label><input id="set-rush" type="number" min="0" step="1" /></div>
+    </div>
+    <div class="grid3">
+      <div><label class="fl" for="set-roll">หน้ากว้างม้วน ซม.</label><input id="set-roll" type="number" min="10" step="1" /></div>
+      <div><label class="fl" for="set-margin">เผื่อขอบ ซม.</label><input id="set-margin" type="number" min="0" step="1" /></div>
+      <div><label class="fl" for="set-days">ราคายืน (วัน)</label><input id="set-days" type="number" min="1" step="1" /></div>
+    </div>
+    <div class="savebar">
+      <button type="button" id="set-save">บันทึกตั้งค่า</button>
+      <button type="button" class="ghost" id="set-reset">รีเซ็ตค่าตั้งต้น</button>
+    </div>
+    <div class="shint">ตัวเลขชุดแรกเป็นค่าตั้งต้นให้ลองเล่น — แก้เป็นเรทจริงของร้านแล้วกดบันทึกได้เลยค่ะ</div>
+  </details>
+</main>
+
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/jot/"><span>✏️</span>จด</a>
+  <a href="/app/"><span>📋</span>งาน &amp; เงิน</a>
+  <a class="on" href="/app/price/"><span>🧮</span>คิดราคา</a>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, el) => (el || document).querySelector(s);
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast on';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = 'toast'), 2400);
+}
+
+/* ── ตั้งค่า (ของจำลอง แก้ได้ เก็บเฉพาะเครื่องนี้) ─────────────────────── */
+const KEY = 'mj-price-v1';
+const DEFAULTS = {
+  products: [
+    { name: 'ไวนิลธรรมดา', rate: 150, cost: 95 },
+    { name: 'ไวนิลเงา', rate: 200, cost: 120 },
+    { name: 'สติ๊กเกอร์ PVC', rate: 250, cost: 150 },
+    { name: 'สติ๊กเกอร์ซีทรู', rate: 350, cost: 210 },
+    { name: 'โฟมบอร์ด 3 มม.', rate: 450, cost: 280 },
+    { name: 'โฟมบอร์ด 5 มม.', rate: 550, cost: 340 },
+  ],
+  addons: [
+    { name: 'ตอกตาไก่', price: 0, per: 'piece' },
+    { name: 'เจาะรู + พับขอบ', price: 20, per: 'piece' },
+    { name: 'เย็บขอบ', price: 30, per: 'piece' },
+    { name: 'ติดตั้งหน้างาน', price: 300, per: 'job' },
+  ],
+  rushPct: 20,
+  roundTo: 10,
+  minPerPiece: 100,
+  rollW: 320,
+  rollMargin: 5,
+  quoteDays: 15,
+};
+let S = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const got = JSON.parse(raw);
+      if (Array.isArray(got.products) && got.products.length) return { ...DEFAULTS, ...got };
+    }
+  } catch {}
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+}
+
+/* ── คณิตราคา (กติกาเดียวกับภาพตัวอย่างของร้าน) ──────────────────────────
+ * ตร.ม. = (กว้าง×สูง) แปลงเป็นเมตรก่อน · ราคา/ชิ้น = ตร.ม.×เรท + งานเก็บ
+ * รายชิ้น แล้วกันขั้นต่ำ/ชิ้น และปัดขึ้นทีละ 10 (108 → 110 แบบในภาพ)
+ * รวม = ราคา/ชิ้น×จำนวน + งานเก็บเหมางาน แล้วบวกงานด่วน% ก่อนปัดอีกรอบ
+ * ค่าออกแบบบวกท้ายสุดตรง ๆ (ไม่โดนคูณด่วน) */
+const toM = { cm: 0.01, m: 1, in: 0.0254 };
+const r2 = (n) => Math.round(n * 100) / 100;
+const roundUp = (n, step) => Math.ceil((n - 1e-9) / step) * step;
+
+function calc(inp) {
+  const p = S.products[inp.product] || S.products[0];
+  const wM = inp.w * toM[inp.unit];
+  const hM = inp.h * toM[inp.unit];
+  const sqm = r2(wM * hM);
+  const addons = [inp.addon1, inp.addon2].filter((i) => i >= 0).map((i) => S.addons[i]).filter(Boolean);
+  const perPieceAddon = addons.filter((a) => a.per === 'piece').reduce((s, a) => s + a.price, 0);
+  const perJobAddon = addons.filter((a) => a.per === 'job').reduce((s, a) => s + a.price, 0);
+  const perPiece = roundUp(Math.max(sqm * p.rate + perPieceAddon, S.minPerPiece), S.roundTo);
+  let total = perPiece * inp.qty + perJobAddon;
+  const rushAdd = inp.rush ? roundUp(total * (S.rushPct / 100), S.roundTo) : 0;
+  total += rushAdd;
+  const design = inp.design > 0 ? Math.round(inp.design) : 0;
+  total += design;
+  // มุมของร้าน: ต้นทุน + การวางบนม้วน (คิดหยาบ ๆ พอวางแผน ไม่ใช่โปรแกรมจัดวาง)
+  const cost = p.cost != null && p.cost !== '' ? r2(sqm * Number(p.cost) * inp.qty) : null;
+  // ลองวางทั้งสองทาง (ตั้ง/นอน) แล้วเลือกทางที่กินม้วนน้อยกว่า
+  const wCm = wM * 100;
+  const hCm = hM * 100;
+  const ways = [];
+  const fitA = Math.floor(S.rollW / (wCm + S.rollMargin));
+  if (fitA >= 1) ways.push({ fit: fitA, meters: r2((Math.ceil(inp.qty / fitA) * (hCm + S.rollMargin)) / 100) });
+  const fitB = Math.floor(S.rollW / (hCm + S.rollMargin));
+  if (fitB >= 1) ways.push({ fit: fitB, meters: r2((Math.ceil(inp.qty / fitB) * (wCm + S.rollMargin)) / 100) });
+  const best = ways.sort((a, b) => a.meters - b.meters)[0] || null;
+  const fit = best ? best.fit : 0;
+  const meters = best ? best.meters : null;
+  return { p, sqm, perPiece, perJobAddon, rushAdd, design, total, addons, cost, fit, meters,
+    profit: cost == null ? null : r2(total - cost) };
+}
+
+const baht = (n) => Number(n).toLocaleString('th-TH');
+
+function readInput() {
+  return {
+    product: Number($('#p-product').value) || 0,
+    w: Number($('#p-w').value) || 0,
+    h: Number($('#p-h').value) || 0,
+    unit: $('#p-unit').value,
+    qty: Math.max(1, Math.floor(Number($('#p-qty').value) || 1)),
+    addon1: $('#p-addon1').value === '' ? -1 : Number($('#p-addon1').value),
+    addon2: $('#p-addon2').value === '' ? -1 : Number($('#p-addon2').value),
+    rush: $('#p-rush').value === '1',
+    design: Number($('#p-design').value) || 0,
+  };
+}
+
+function unitLabel(u) { return u === 'cm' ? 'ซม.' : u === 'm' ? 'ม.' : 'นิ้ว'; }
+
+function paint() {
+  const inp = readInput();
+  if (!inp.w || !inp.h) { $('#out-total').textContent = '—'; return; }
+  const c = calc(inp);
+  $('#out-total').textContent = baht(c.total);
+  const lines = [
+    `ราคาต่อชิ้น <b>${baht(c.perPiece)} บาท</b> (จำนวน ${inp.qty} ชิ้น)`,
+    `พื้นที่ <b>${c.sqm.toFixed(2)} ตร.ม./ชิ้น</b> · คิดเรท ${baht(c.p.rate)} บาท/ตร.ม.`,
+    c.addons.length
+      ? `งานเก็บ: ${c.addons.map((a) => `${a.name}${a.price ? ` ${baht(a.price)}฿${a.per === 'piece' ? '/ชิ้น' : '/งาน'}` : ' (ฟรี)'}`).join(' · ')}`
+      : 'ไม่มีงานเก็บ',
+    c.rushAdd ? `งานด่วน +${S.rushPct}% = ${baht(c.rushAdd)} บาท` : '',
+    c.design ? `ค่าออกแบบ ${baht(c.design)} บาท` : '',
+  ].filter(Boolean);
+  $('#out-break').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
+
+  const addonTxt = c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : '';
+  const rushTxt = c.rushAdd ? ' (งานด่วน)' : '';
+  $('#out-line').textContent =
+    `${c.p.name} ${inp.w}×${inp.h} ${unitLabel(inp.unit)} × ${inp.qty}${addonTxt}${rushTxt} = ${baht(c.total)} บาท ` +
+    `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
+
+  const jot = new URL('/app/jot/', location.origin);
+  jot.searchParams.set('quick', '1');
+  jot.searchParams.set('name', c.p.name);
+  $('#btn-jot').href = jot.pathname + '?' + jot.searchParams.toString();
+
+  const sh = [];
+  if (c.fit) sh.push(['วางได้ (ชิ้น/แถว)', String(c.fit)]);
+  if (c.meters != null) sh.push(['ใช้ม้วนประมาณ (ม.)', c.meters.toFixed(2)]);
+  if (c.cost != null) {
+    sh.push(['ต้นทุนรายการ ฿', baht(c.cost)]);
+    sh.push(['กำไร ฿', baht(c.profit)]);
+    sh.push(['กำไร %', `${c.total ? Math.round((c.profit / c.total) * 1000) / 10 : 0}%`]);
+    sh.push(['สถานะ', c.profit >= 0 ? '<span class="ok">✓ ไม่ต่ำกว่าทุน</span>' : '<span class="bad">✗ ต่ำกว่าทุน!</span>']);
+  } else {
+    sh.push(['ต้นทุน', 'ยังไม่ได้ใส่ (ตั้งค่าล่างสุด)']);
+  }
+  $('#shop-rows').innerHTML = sh.map(([k, v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('');
+
+  const tb = $('#pop-table tbody');
+  tb.innerHTML = '';
+  for (const [w, h] of [[60, 120], [80, 200], [100, 200], [100, 300], [120, 240], [150, 300]]) {
+    const one = calc({ product: inp.product, w, h, unit: 'cm', qty: 1, addon1: -1, addon2: -1, rush: false, design: 0 });
+    tb.insertAdjacentHTML('beforeend',
+      `<tr><td>${w}×${h}</td><td>${one.sqm.toFixed(2)}</td><td>${baht(one.perPiece)}</td></tr>`);
+  }
+}
+
+/* ── เติมตัวเลือก + ฟอร์มตั้งค่า ── */
+function fillSelects(keep) {
+  const prod = $('#p-product');
+  const was = keep ? prod.value : '0';
+  prod.innerHTML = S.products.map((p, i) => `<option value="${i}">${p.name} · ${baht(p.rate)}฿/ตร.ม.</option>`).join('');
+  prod.value = S.products[was] ? was : '0';
+  for (const id of ['p-addon1', 'p-addon2']) {
+    const el = $('#' + id);
+    const w2 = keep ? el.value : '';
+    el.innerHTML = '<option value="">— ไม่มี —</option>' +
+      S.addons.map((a, i) => `<option value="${i}">${a.name}${a.price ? ` +${baht(a.price)}฿${a.per === 'piece' ? '/ชิ้น' : ''}` : ' (ฟรี)'}</option>`).join('');
+    el.value = S.addons[w2] ? w2 : '';
+  }
+  $('#p-rush').innerHTML = `<option value="">ไม่ด่วน</option><option value="1">ด่วน +${S.rushPct}%</option>`;
+  // เปิดหน้ามาครั้งแรกเท่านั้นที่ตั้งงานเก็บ 1 = ตอกตาไก่ (ฟรี) เหมือนภาพตัวอย่าง
+  if (!keep && S.addons[0]) $('#p-addon1').value = '0';
+}
+
+function paintSettings() {
+  $('#set-products').innerHTML = '';
+  S.products.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'setrow';
+    d.innerHTML = `<input class="sp-name" value="" /><input class="sp-rate" type="number" min="0" />
+      <input class="sp-cost" type="number" min="0" placeholder="ต้นทุน" /><button type="button" class="sdel">✕</button>`;
+    d.querySelector('.sp-name').value = p.name;
+    d.querySelector('.sp-rate').value = p.rate;
+    if (p.cost != null) d.querySelector('.sp-cost').value = p.cost;
+    d.querySelector('.sdel').onclick = () => { S.products.splice(i, 1); if (!S.products.length) S.products.push({ name: 'สินค้า', rate: 100, cost: null }); paintSettings(); };
+    $('#set-products').appendChild(d);
+  });
+  $('#set-addons').innerHTML = '';
+  S.addons.forEach((a, i) => {
+    const d = document.createElement('div');
+    d.className = 'setrow a2';
+    d.innerHTML = `<input class="sa-name" value="" /><input class="sa-price" type="number" min="0" />
+      <select class="sa-per"><option value="piece">ต่อชิ้น</option><option value="job">เหมางาน</option></select>
+      <button type="button" class="sdel">✕</button>`;
+    d.querySelector('.sa-name').value = a.name;
+    d.querySelector('.sa-price').value = a.price;
+    d.querySelector('.sa-per').value = a.per;
+    d.querySelector('.sdel').onclick = () => { S.addons.splice(i, 1); paintSettings(); };
+    $('#set-addons').appendChild(d);
+  });
+  $('#set-round').value = S.roundTo;
+  $('#set-min').value = S.minPerPiece;
+  $('#set-rush').value = S.rushPct;
+  $('#set-roll').value = S.rollW;
+  $('#set-margin').value = S.rollMargin;
+  $('#set-days').value = S.quoteDays;
+}
+
+function collectSettings() {
+  S.products = Array.from(document.querySelectorAll('#set-products .setrow')).map((r) => ({
+    name: $('.sp-name', r).value.trim() || 'สินค้า',
+    rate: Math.max(0, Number($('.sp-rate', r).value) || 0),
+    cost: $('.sp-cost', r).value === '' ? null : Math.max(0, Number($('.sp-cost', r).value) || 0),
+  })).filter((p) => p.name);
+  S.addons = Array.from(document.querySelectorAll('#set-addons .setrow')).map((r) => ({
+    name: $('.sa-name', r).value.trim() || 'งานเก็บ',
+    price: Math.max(0, Number($('.sa-price', r).value) || 0),
+    per: $('.sa-per', r).value === 'job' ? 'job' : 'piece',
+  })).filter((a) => a.name);
+  S.roundTo = Math.max(1, Number($('#set-round').value) || 10);
+  S.minPerPiece = Math.max(0, Number($('#set-min').value) || 0);
+  S.rushPct = Math.max(0, Number($('#set-rush').value) || 0);
+  S.rollW = Math.max(10, Number($('#set-roll').value) || 320);
+  S.rollMargin = Math.max(0, Number($('#set-margin').value) || 0);
+  S.quoteDays = Math.max(1, Number($('#set-days').value) || 15);
+}
+
+$('#add-product').onclick = () => { collectSettings(); S.products.push({ name: 'สินค้าใหม่', rate: 100, cost: null }); paintSettings(); };
+$('#add-addon').onclick = () => { collectSettings(); S.addons.push({ name: 'งานเก็บใหม่', price: 0, per: 'piece' }); paintSettings(); };
+$('#set-save').onclick = () => { collectSettings(); persist(); fillSelects(true); paint(); toast('บันทึกเรทแล้วค่ะ (เครื่องนี้) 💜'); };
+$('#set-reset').onclick = () => {
+  if (!confirm('กลับไปใช้ค่าตั้งต้นทั้งหมดเลยนะคะ?')) return;
+  S = JSON.parse(JSON.stringify(DEFAULTS));
+  persist(); paintSettings(); fillSelects(false); paint();
+};
+
+$('#btn-copy').onclick = async () => {
+  const text = $('#out-line').textContent;
+  try { await navigator.clipboard.writeText(text); toast('คัดลอกแล้ว ส่งให้ลูกค้าได้เลยค่ะ'); }
+  catch { prompt('คัดลอกข้อความนี้ได้เลยค่ะ', text); }
+};
+
+document.body.addEventListener('input', (e) => {
+  if (e.target.closest('#set-box')) return; // ตั้งค่า มีผลเมื่อกดบันทึก
+  paint();
+});
+document.body.addEventListener('change', (e) => {
+  if (e.target.closest('#set-box')) return;
+  paint();
+});
+
+fillSelects(false);
+paintSettings();
+paint();
+</script>
+</body>
+</html>

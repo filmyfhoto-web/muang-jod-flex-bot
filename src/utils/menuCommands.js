@@ -31,6 +31,10 @@ const COMMANDS = new Map([
   ['ขอราคาคู่ค้า', 'open_quote'],
   ['ใบขอราคา', 'open_quote'],
   ['ขอราคา', 'open_quote'],
+  // หน้าคิดราคาด่วนให้ลูกค้า (ระบบจำลอง /app/price — ร้านขอ 29 พ.ย. 69)
+  ['คิดราคา', 'open_price'],
+  ['คิดเงิน', 'open_price'],
+  ['เครื่องคิดราคา', 'open_price'],
   // The small captions printed under a button. A menu whose buttons send text
   // can be built to send either line, and a shop reading the artwork may type
   // the caption rather than the heading.
