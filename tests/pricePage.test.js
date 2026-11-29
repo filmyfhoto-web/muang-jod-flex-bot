@@ -78,6 +78,10 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   assert.ok(!page.includes('เรท ${baht(c.p.rate)} บาท/ตร.ม. →'), 'เรทห้ามโผล่บนรูปลูกค้า');
   assert.ok(page.includes("'ร้านนัฐภรณ์ เชียงกลาง'"));
   assert.ok(page.includes('เอกสารนี้เป็นการเสนอราคาก่อนจัดทำงานเท่านั้น ไม่ใช่เอกสารที่ออกจริง'));
+  // "งานด่วน" ไม่ขึ้นบนรูป/ข้อความให้ลูกค้า (ร้านสั่ง 29 พ.ย. 69) — ค่าด่วนรวมในยอดเงียบ ๆ
+  // (บนจอของร้านยังแจกแจง "งานด่วน +% = ..." ใน out-break ตามเดิม)
+  assert.ok(!page.includes('งานด่วน +${S.rushPct}% = ${baht(c.rushAdd)} บาท`]'), 'บรรทัดด่วนบนรูปต้องหาย');
+  assert.ok(!page.includes("' (งานด่วน)'"), 'วงเล็บด่วนในข้อความไลน์ต้องหาย');
   for (const id of ['btn-img', 'imgview', 'iv-img', 'iv-share', 'iv-dl', 'iv-close']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
