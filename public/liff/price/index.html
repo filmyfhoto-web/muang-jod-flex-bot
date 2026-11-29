@@ -101,13 +101,14 @@
      — ฟอร์มอยู่ซ้าย ราคากับของที่เหลือเรียงฝั่งขวา เห็นราคาตลอดโดยไม่ต้องเลื่อน */
   @media (min-width: 980px) {
     main, .bar { max-width: 1120px; }
-    main { display: grid; grid-template-columns: 430px 1fr; gap: 12px; align-items: start; }
+    /* ร้านขอสลับข้าง (29 พ.ย. 69): ราคาอยู่ซ้าย ฟอร์มกรอกอยู่ขวามือ */
+    main { display: grid; grid-template-columns: 1fr 430px; gap: 12px; align-items: start; }
     .card, details { margin-bottom: 0; }
-    #card-form { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 10px; }
-    #card-total { grid-column: 2; grid-row: 1; }
-    #card-msg { grid-column: 2; grid-row: 2; }
-    #card-shop { grid-column: 2; grid-row: 3; }
-    #card-pop { grid-column: 2; grid-row: 4; }
+    #card-form { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 10px; }
+    #card-total { grid-column: 1; grid-row: 1; }
+    #card-msg { grid-column: 1; grid-row: 2; }
+    #card-shop { grid-column: 1; grid-row: 3; }
+    #card-pop { grid-column: 1; grid-row: 4; }
     #set-box { grid-column: 1 / -1; grid-row: 5; }
     .total .n { font-size: 52px; }
     .appbar { padding-left: max(14px, calc((100% - 1120px) / 2)); padding-right: max(14px, calc((100% - 1120px) / 2)); }

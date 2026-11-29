@@ -52,7 +52,10 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   for (const id of ['card-form', 'card-total', 'card-msg', 'card-shop', 'card-pop']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
-  assert.ok(page.includes('#card-form { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 10px; }'));
+  // ร้านขอสลับข้าง (29 พ.ย. 69): ราคาอยู่ซ้าย ฟอร์มกรอกอยู่ขวามือ (sticky)
+  assert.ok(page.includes('grid-template-columns: 1fr 430px'));
+  assert.ok(page.includes('#card-form { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 10px; }'));
+  assert.ok(page.includes('#card-total { grid-column: 1; grid-row: 1; }'));
   assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
   assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
   // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
