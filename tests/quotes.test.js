@@ -308,6 +308,15 @@ test('ใบขอราคา: ทางเข้าครบ — ปุ่ม/
   assert.ok(page.includes('line.me/R/share?text='), 'ปุ่มส่งลิงก์เข้าไลน์');
   assert.ok(page.includes('หน้านี้สำหรับเจ้าของร้านค่ะ'));
 
+  // แถวรายการแบ่งช่องเหมือนฟอร์มหน้าคิดราคา แต่พิมพ์เองทุกช่อง (ร้านขอ 29 พ.ย. 69
+  // "แบ่งช่องเหมือนไฟล์ที่แนบ แต่เนื้อหาข้อความใช้แบบพิมพ์เอง") — ช่องแยก
+  // กว้าง/สูง/หน่วย จำนวน/หน่วยนับ งานเก็บ 1-2 และตอนส่งประกอบกลับเป็นสัญญา items เดิม
+  for (const c of ['r-name', 'r-w', 'r-h', 'r-su', 'r-qty', 'r-unit', 'r-f1', 'r-f2']) {
+    assert.ok(page.includes(`class="${c}"`), c);
+  }
+  assert.ok(!page.includes('<select'), 'ทุกช่องพิมพ์เอง — ไม่มีดรอปดาวน์บังคับเลือก');
+  assert.ok(page.includes('`${w}×${h}`'), 'กว้าง×สูง ประกอบเป็น size ช่องเดิมตอนส่ง');
+
   const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   assert.ok(server.includes("app.use('/q', quotePageRouter)"));
 });
