@@ -142,7 +142,8 @@ test('dashboardFlex: empty day says so and omits the dashboard button without LI
 });
 
 test('the dashboard card goes out on its own, without a URL under it', () => {
-  // The card already carries a "📊 เปิดแดชบอร์ด" button to the same place.
+  // The card already carries a "📋 เปิดตารางงาน" button to the same place
+  // (เดิม "เปิดแดชบอร์ด" — หน้าแดชบอร์ดเกษียณ 29 พ.ย. 69 ลิงก์เด้งเข้าตาราง).
   // A raw link under it only bought a link preview nobody asked for.
   const action = readFileSync(new URL('../src/actions/dashboard.js', import.meta.url), 'utf8');
   assert.ok(!action.includes('เปิดแดชบอร์ดเต็มจอ'), 'the link message is back');

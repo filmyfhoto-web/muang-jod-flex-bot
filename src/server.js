@@ -51,6 +51,21 @@ app.use(
     setHeaders: (res) => res.set('Cache-Control', 'no-cache'),
   })
 );
+/* หน้าเก่าเกษียณทั้งชุด (ร้านสั่ง 29 พ.ย. 69: "ย้ายไปใช้ระบบใหม่ ลบพวกนี้
+ * ทิ้งได้เลยค่ะ") — ปิดทางเข้าที่นี่: ลิงก์เก่าในแชต/ไอคอนที่เคยติดหน้าจอ
+ * เด้งเข้าระบบใหม่แทนที่จะแตก 404 · จดด่วน /app/jot (แผ่นฟอร์มที่เด้งจากปุ่ม
+ * ในแชต ไม่ใช่หน้าในเมนู) กับ /app/categories (เปิดจากคำสั่ง "จัดหมวด")
+ * ยังเสิร์ฟตามเดิม */
+const RETIRED = {
+  '': 'sheet/', book: 'sheet/?tab=cust', ledger: 'sheet/',
+  pos: 'sheet/', note: 'sheet/', orders: 'sheet/',
+};
+app.use('/app', (req, res, next) => {
+  const seg = (req.path.split('/').filter(Boolean)[0] || '').replace(/\.html$/, '');
+  const dest = RETIRED[seg === 'index' ? '' : seg];
+  if (dest !== undefined) return res.redirect(302, '/app/' + dest);
+  next();
+});
 app.use(
   '/app',
   express.static('public/liff', {

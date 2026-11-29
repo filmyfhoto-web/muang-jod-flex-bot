@@ -2,7 +2,7 @@
   "name": "ม่วงจดให้",
   "short_name": "ม่วงจด",
   "description": "จดงาน เก็บเงิน ปริ้นใบเสร็จ — ร้านนัฐภรณ์",
-  "start_url": "/app/jot/",
+  "start_url": "/app/sheet/",
   "scope": "/app/",
   "display": "standalone",
   "background_color": "#f5f6f8",
