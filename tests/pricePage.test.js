@@ -47,6 +47,12 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
     assert.ok(page.includes(`id="${id}"`), id);
   }
   assert.ok(page.includes('ราคาไซซ์ยอดนิยม'));
+  // จอคอม (ร้านถาม 29 พ.ย. 69): จัดสองคอลัมน์แบบภาพต้นแบบ — ฟอร์มซ้าย ราคาขวา
+  assert.ok(page.includes('@media (min-width: 980px)'));
+  for (const id of ['card-form', 'card-total', 'card-msg', 'card-shop', 'card-pop']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('#card-form { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 10px; }'));
   assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
   assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
   // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
