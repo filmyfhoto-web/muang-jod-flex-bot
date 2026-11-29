@@ -35,6 +35,10 @@ const COMMANDS = new Map([
   ['คิดราคา', 'open_price'],
   ['คิดเงิน', 'open_price'],
   ['เครื่องคิดราคา', 'open_price'],
+  // หน้าใบงานแบบตาราง excel (/app/sheet — ร้านขอ 29 พ.ย. 69 "แค่ 2 หน้า ไม่ซับซ้อน")
+  ['ตารางงาน', 'open_sheet'],
+  ['ใบงานตาราง', 'open_sheet'],
+  ['ตารางใบงาน', 'open_sheet'],
   // The small captions printed under a button. A menu whose buttons send text
   // can be built to send either line, and a shop reading the artwork may type
   // the caption rather than the heading.
