@@ -49,6 +49,13 @@ test('ตารางใบงาน: ครบตามภาพต้นแบ
   assert.ok(page.includes('.wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; }'),
     'ตารางเลื่อนในกรอบตัวเอง');
   assert.ok(page.includes('overflow-x: clip'), 'ทั้งหน้าไม่ล้นขวา');
+  // มือถือ (ร้านขอ 29 พ.ย. 69: "ปรับให้พอดีกับมือถือ" พร้อมภาพจอล้น):
+  // ตารางเก้าคอลัมน์พับเป็นการ์ดแนวตั้งครบทุกช่อง ไม่ต้องเลื่อนข้าง —
+  // จอกว้าง ≥740px ยังเป็นตารางแบบ excel เดิม
+  assert.ok(page.includes('@media (max-width: 739px)'));
+  assert.ok(page.includes('#grid thead { display: none; }'));
+  assert.ok(page.includes('#grid tr { display: grid; grid-template-columns: 1fr 1fr;'));
+  assert.ok(page.includes('content: attr(data-l)'), 'การ์ดมือถือมีป้ายชื่อช่องของตัวเอง');
   // (29 พ.ย. 69 หน้าม่วงจดเดิมเกษียณ — ข้อความชี้ไปที่แชตแทน แต่ใจความเดิม:
   //  เงินไม่อยู่บนหน้านี้)
   assert.ok(page.includes('เรื่องเงินจดกับม่วงในแชต'), 'บอกบนหน้าตรง ๆ ว่าเงินไม่อยู่ที่นี่');
