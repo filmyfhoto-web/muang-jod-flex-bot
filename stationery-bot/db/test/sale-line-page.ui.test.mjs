@@ -136,8 +136,10 @@ test('no heartbeat from the bot: the page says LINE is not connected, shows the 
   await page.goto(`${shell.url}/#saleorders`);
   await page.waitForSelector('#so_items .so-row');
   assert.deepEqual(await chips(), ['LINE OA: ยังไม่ได้เชื่อมต่อ', 'Facebook: ยังไม่ได้เชื่อมต่อ']);
-  assert.deepEqual(await page.locator('#so_tabs .so-tab').allInnerTexts(), ['ทั้งหมด (3)', 'รอตอบ (2)', 'กำลังสั่งงาน (0)', 'เสร็จแล้ว (0)'], 'opens on "รอตอบ": the two LINE chats with something unread');
-  assert.equal(await page.locator('#so_tabs .so-tab.alert', { hasText: 'รอตอบ' }).count(), 1, 'the "รอตอบ" tab is highlighted while something is unread');
+  const tabs139 = await page.locator('#so_tabs .so-tab').allInnerTexts();
+  assert.deepEqual(tabs139.map((t) => t.replace(/ \(\d+\)$/, '')), ['ทั้งหมด', 'ยังไม่ได้อ่าน', 'รอตอบ', 'รอเสนอราคา', 'รอลูกค้ายืนยัน', 'รอชำระเงิน', 'ปิดการขายแล้ว', 'ติดตามภายหลัง'], 'eight filters, in the order of the spec');
+  assert.deepEqual(tabs139.slice(0, 3), ['ทั้งหมด (3)', 'ยังไม่ได้อ่าน (2)', 'รอตอบ (2)'], 'opens on "ยังไม่ได้อ่าน": the two LINE chats with something unread, and both wait for a reply');
+  assert.equal(await page.locator('#so_tabs .so-tab.alert', { hasText: 'ยังไม่ได้อ่าน' }).count(), 1, 'the "ยังไม่ได้อ่าน" tab is highlighted while something is unread');
   assert.equal(await page.locator('#so_items .so-row').count(), 2);
   await page.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
   assert.equal(await page.locator('#so_items .so-row').count(), 3);
@@ -225,7 +227,9 @@ test('what the customer writes appears by itself; typing, focus and the place be
   assert.match(await first.innerText(), /คุณใหม่/, 'the newest conversation is on top');
   const rowB = page.locator('#so_items .so-row', { hasText: 'ครูสมศรี' });
   assert.equal(await rowB.locator('.so-unread').innerText(), '2');
-  assert.deepEqual(await page.locator('#so_tabs .so-tab').allInnerTexts(), ['ทั้งหมด (4)', 'รอตอบ (2)', 'กำลังสั่งงาน (0)', 'เสร็จแล้ว (0)']);
+  const tabs228 = await page.locator('#so_tabs .so-tab').allInnerTexts();
+  assert.equal(tabs228.length, 8);
+  assert.deepEqual(tabs228.slice(0, 2), ['ทั้งหมด (4)', 'ยังไม่ได้อ่าน (2)']);
 
   // reading older messages: a new message does not pull the screen to the bottom; at the bottom it follows
   for (let i = 1; i <= 40; i++) await customer(UC, 'คุณเอ', { body: `ข้อความที่ ${i} ของคุณเอ` });

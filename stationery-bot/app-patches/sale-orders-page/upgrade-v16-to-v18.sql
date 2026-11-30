@@ -1,4 +1,4 @@
--- อัปเกรดหน้าจากรุ่น 16 เป็นรุ่น 18 ในขั้นเดียว (รวมรุ่น 17 และ 18 ผลเหมือนรันทีละไฟล์): ข้อความที่ตอบลูกค้าทาง LINE ขึ้นในแชตทันทีในสถานะ "รอส่ง" · บนมือถือ ช่องพิมพ์ไม่ถูกคีย์บอร์ดบัง และชื่อลูกค้าในหัวแชตมีที่แสดง · คำอธิบายเรื่อง OA Manager บอกปุ่มที่ถูกต้อง · ตัวอ่านรายการจากแชตรับชื่อสินค้าที่ลงท้ายด้วยตัวเลข · ไม่เปลี่ยนข้อมูลใบสั่งงาน ไม่แก้บอท และไม่ส่งข้อความเข้า LINE เอง
+-- อัปเกรดหน้าจากรุ่น 16 เป็นรุ่น 18 ในขั้นเดียว (รวมรุ่น 17 และ 18 ผลเหมือนรันทีละไฟล์): ข้อความที่ตอบลูกค้าทาง LINE ขึ้นในแชตทันทีในสถานะ "รอส่ง" · บนมือถือ ช่องพิมพ์ไม่ถูกคีย์บอร์ดบัง และชื่อลูกค้าในหัวแชตมีที่แสดง · คำอธิบายเรื่อง OA Manager บอกปุ่มที่ถูกต้อง · ตัวอ่านรายการจากแชตรับชื่อสินค้าที่ลงท้ายด้วยตัวเลข · รายชื่อแชตมีตัวกรองตามสเปค (ยังไม่ได้อ่าน รอตอบ รอเสนอราคา รอลูกค้ายืนยัน รอชำระเงิน ปิดการขายแล้ว ติดตามภายหลัง) · ไม่เปลี่ยนข้อมูลใบสั่งงาน ไม่แก้บอท และไม่ส่งข้อความเข้า LINE เอง
 -- · เปลี่ยนเฉพาะคอลัมน์ code (กับ updated_at) ของแถว saleorders · enabled และ seq ไม่เปลี่ยน · โมดูลอื่นไม่ถูกแตะ
 -- · ทำเฉพาะเมื่อโค้ดที่เก็บอยู่ตรงกับ v16 ทุกไบต์ (md5 f1c2063ce020ce5c0b5dfadb216663b1) — ถ้ามีคนแก้ไว้ จะไม่ทับและแจ้งเตือน · รันซ้ำได้
 do $do$
@@ -8,7 +8,7 @@ begin
   if c is null then
     raise exception 'saleorders: not installed; use apply.sql';
   end if;
-  if md5(c) = '36b6167986ffb92063f0d0a90249a602' then
+  if md5(c) = '87f58aa1750c507efc4c483850adde55' then
     raise notice 'saleorders: already v18, nothing changed';
     return;
   end if;
@@ -97,7 +97,12 @@ begin
   const OKTYPE=/^(image\/(png|jpeg|webp|gif)|application\/pdf)$/
   const ordsOf=t=>S.idx[t.id]||[]
   const hasOpen=t=>ordsOf(t).some(o=>isOpenJob(o.job_status))
-  const TABS=[['all','ทั้งหมด',()=>true],['unread','รอตอบ',t=>t.unread>0],['working','กำลังสั่งงาน',t=>hasOpen(t)||['quote','confirm','work'].includes(t.stage)],['done','เสร็จแล้ว',t=>['done','closed'].includes(t.stage)||(ordsOf(t).length>0&&!hasOpen(t))]]
+  // รอตอบ = ลูกค้าเป็นคนทักล่าสุด: เวลาข้อความขาเข้าล่าสุดของลูกค้า (sale_line_links.last_in_at) ตรงกับเวลาที่แชตมีกิจกรรมล่าสุด (last_at)
+  // ทั้งสองถูกอัปเดตจากข้อความขาเข้าชุดเดียวกัน และคำตอบของทีมทำให้ last_at ใหม่กว่า · แชตที่ไม่ได้มาจาก LINE ไม่อยู่ในกลุ่มนี้
+  const waitingReply=t=>{const l=(S.links||{})[t.id];return !!(l&&l.last_in_at&&t.last_at&&Math.abs(Date.parse(l.last_in_at)-Date.parse(t.last_at))<1000)}
+  // แปดกลุ่มตามสเปค: ยังไม่ได้อ่าน (ข้อความที่ยังไม่ได้เปิดดู) · รอตอบ (ลูกค้าทักล่าสุด) · รอเสนอราคา/รอลูกค้ายืนยัน (ขั้นของแชต)
+  // รอชำระเงิน = มีออเดอร์ที่ยังเปิดอยู่และยังชำระไม่ครบ (รวมมัดจำ/บางส่วน/ลงบัญชี) · ปิดการขายแล้ว = ขั้นปิดการขาย หรือออเดอร์ทั้งหมดปิดแล้ว · ติดตามภายหลัง = ป้าย "ตอบกลับภายหลัง"
+  const TABS=[['all','ทั้งหมด',()=>true],['unread','ยังไม่ได้อ่าน',t=>t.unread>0],['waiting','รอตอบ',waitingReply],['quote','รอเสนอราคา',t=>t.stage==='quote'],['confirm','รอลูกค้ายืนยัน',t=>t.stage==='confirm'],['pay','รอชำระเงิน',t=>ordsOf(t).some(o=>isOpenJob(o.job_status)&&o.pay_status!=='paid')],['done','ปิดการขายแล้ว',t=>t.stage==='done'||(ordsOf(t).length>0&&!hasOpen(t))],['later','ติดตามภายหลัง',t=>t.tag==='later']]
 
   const S={tab:'unread',q:'',sel:'',mode:'list',list:[],idx:{},msgs:[],cust:null,ords:[],ord:null,stores:[],schools:[],
     listLoading:false,msgsLoading:false,ordLoading:false,errList:'',errMsgs:'',errOrd:'',localOut:[],

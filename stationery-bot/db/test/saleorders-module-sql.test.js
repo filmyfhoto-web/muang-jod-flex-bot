@@ -1272,6 +1272,14 @@ test('upgrade-v16-to-v18.sql refuses a page that is neither v16 nor v18, and nev
   }
 });
 
+test('v18: the chat list has the eight filters of the spec, and "รอตอบ" means the customer spoke last (the link’s last inbound time is the chat’s last activity)', () => {
+  for (const label of ['ยังไม่ได้อ่าน', 'รอตอบ', 'รอเสนอราคา', 'รอลูกค้ายืนยัน', 'รอชำระเงิน', 'ปิดการขายแล้ว', 'ติดตามภายหลัง']) {
+    assert.ok(code.includes(`'${label}'`), `the filter ${label} is in the list`);
+  }
+  assert.match(code, /const waitingReply=t=>\{const l=\(S\.links\|\|\{\}\)\[t\.id\];return !!\(l&&l\.last_in_at&&t\.last_at&&Math\.abs\(Date\.parse\(l\.last_in_at\)-Date\.parse\(t\.last_at\)\)<1000\)\}/, 'the waiting test compares the two times with a second of tolerance');
+  assert.match(code, /\['pay','รอชำระเงิน',t=>ordsOf\(t\)\.some\(o=>isOpenJob\(o\.job_status\)&&o\.pay_status!=='paid'\)\]/, 'a chat counts as waiting for payment while an open order is not paid in full');
+});
+
 test('v18: a name in a list may end in digits; the page has the same rule as the bot, and a phone number is not a quantity', () => {
   assert.match(code, /tailUnitSpaced: new RegExp\(/, 'the page reads "name qty unit" when the name ends in digits');
   assert.match(code, /!\/\\d\{6,\}\/\.test\(nm\)/, 'a run of 6 digits or more is a phone number');

@@ -163,11 +163,12 @@ test('the list shows the chats from the database with real counts, the menu entr
   await page.goto(`${shell.url}/#saleorders`);
   await page.waitForSelector('#so_items .so-row');
   assert.deepEqual(await page.evaluate(() => [typeof window.ROUTES, typeof window.VIEWS, typeof window.sb]), ['undefined', 'undefined', 'undefined'], 'as in the live shell, ROUTES / VIEWS / sb are const (not window properties) — and the page still works');
-  assert.equal(await page.locator('#so_tabs .so-tab.on').innerText(), 'รอตอบ (4)', 'the page opens on "รอตอบ" by default (v15), not "ทั้งหมด"');
+  assert.equal(await page.locator('#so_tabs .so-tab.on').innerText(), 'ยังไม่ได้อ่าน (4)', 'the page opens on "ยังไม่ได้อ่าน" by default, not "ทั้งหมด"');
   assert.match((await page.locator('#so_tabs .so-tab.on').getAttribute('class')) || '', /\balert\b/, 'and it is highlighted while there is something to answer');
   assert.equal(await page.locator('#so_items .so-row').count(), 4);
   const tabs = await page.locator('#so_tabs .so-tab').allInnerTexts();
-  assert.deepEqual(tabs, ['ทั้งหมด (7)', 'รอตอบ (4)', 'กำลังสั่งงาน (1)', 'เสร็จแล้ว (1)']);
+  assert.deepEqual(tabs.map((t) => t.replace(/ \(\d+\)$/, '')), ['ทั้งหมด', 'ยังไม่ได้อ่าน', 'รอตอบ', 'รอเสนอราคา', 'รอลูกค้ายืนยัน', 'รอชำระเงิน', 'ปิดการขายแล้ว', 'ติดตามภายหลัง']);
+  assert.deepEqual(tabs.slice(0, 2), ['ทั้งหมด (7)', 'ยังไม่ได้อ่าน (4)']);
   assert.deepEqual(await page.locator('.so-chan .so-chip').allInnerTexts(), ['LINE OA: ยังไม่ได้เชื่อมต่อ', 'Facebook: ยังไม่ได้เชื่อมต่อ']);
   assert.deepEqual(await page.locator('#nav a').allInnerTexts(), ['หน้าหลัก', 'แชทขายสินค้า', 'แชตและออเดอร์', 'ออเดอร์ทั้งหมด'], 'the page sits next to the old chat page, which stays');
   await page.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
@@ -175,7 +176,7 @@ test('the list shows the chats from the database with real counts, the menu entr
   await page.locator('#so_q').fill('วัดใหม่');
   assert.equal(await page.locator('#so_items .so-row').count(), 1);
   await page.locator('#so_q').fill('');
-  await page.locator('#so_tabs .so-tab', { hasText: 'รอตอบ' }).click();
+  await page.locator('#so_tabs .so-tab', { hasText: 'ยังไม่ได้อ่าน' }).click();
   assert.equal(await page.locator('#so_items .so-row').count(), 4);
   await page.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
   assert.deepEqual(pageErrors, []);
@@ -256,7 +257,7 @@ test('saving, even with a double click, makes one order whose totals the server 
   assert.equal(await page.locator('#so_ord [data-a="summary"]').isDisabled(), false);
   assert.match(await page.locator('[data-sum="hint"]').innerText(), /ยอดตรวจและบันทึกฝั่งเซิร์ฟเวอร์แล้ว/);
   assert.equal(await page.locator('#so_ord .so-dirty').count(), 0);
-  assert.match(await page.locator('#so_tabs').innerText(), /กำลังสั่งงาน \(2\)/, 'the open order counts in the tab');
+  assert.match(await page.locator('#so_tabs').innerText(), /รอชำระเงิน \([1-9]\d*\)/, 'the open order that is not paid yet counts in the "รอชำระเงิน" tab');
   await page.locator('#so_items .so-row', { hasText: 'โรงเรียนบ้านตัวอย่าง' }).locator('.so-chip', { hasText: 'รอดำเนินการ' }).waitFor();
   await shot(page, 'desktop-1-order-saved');
   if (await page.locator('#so_ord [data-a="itemsedit"]').count()) {
@@ -420,7 +421,7 @@ test('on a phone: three tabs (รายชื่อแชต / แชต / อ�
     assert.deepEqual(await p.locator('#so_mtabs button').allInnerTexts(), ['รายชื่อแชต', 'แชต', 'ออเดอร์']);
     assert.deepEqual(await noSideways(), []);
     await shot(p, 'phone-1-list');
-    // earlier tests already answered this chat, so it has dropped off the default "รอตอบ" tab — switch to "ทั้งหมด" to find it by name
+    // earlier tests already answered this chat, so it has dropped off the default "ยังไม่ได้อ่าน" tab — switch to "ทั้งหมด" to find it by name
     await p.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
     await p.locator('#so_items .so-row', { hasText: 'โรงเรียนบ้านตัวอย่าง' }).click();
     await p.waitForSelector('#so_chat .so-m');
@@ -479,7 +480,7 @@ test('quick-reply popup (v11/v15) shows the five job-flow messages behind one ic
   // (page.goto to the same URL+hash is a same-document no-op in this SPA; reload() forces an actual fresh load)
   await page.reload();
   await page.waitForSelector('#so_items .so-row');
-  // this chat has already been answered by earlier tests, so it is off the default "รอตอบ" tab after the reload
+  // this chat has already been answered by earlier tests, so it is off the default "ยังไม่ได้อ่าน" tab after the reload
   await page.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
   await openRow('โรงเรียนบ้านตัวอย่าง');
   await until(async () => (await chatTitle()) === 'โรงเรียนบ้านตัวอย่าง', 'the chat');
@@ -675,13 +676,13 @@ test('a LINE chat with no customer yet is linked automatically, in the backgroun
   assert.doesNotMatch(cardText, /ยังไม่ผูกกับลูกค้าในระบบ/);
 });
 
-test('the "รอตอบ" tab (v15) loses its warm highlight once nothing is left unanswered', skipIt, async () => {
+test('the "ยังไม่ได้อ่าน" tab loses its warm highlight once nothing is left unread', skipIt, async () => {
   // every seeded chat with unread > 0 (T1, T2, T3, T7) has been opened by an earlier test in this file, clearing it
   await until(async () => (await one('select count(*)::int n from sale_threads where unread > 0')).n === 0, 'every chat answered');
   await page.reload();
   await page.waitForSelector('#so_tabs .so-tab.on');
-  const tab = page.locator('#so_tabs .so-tab', { hasText: 'รอตอบ' });
-  assert.equal(await tab.innerText(), 'รอตอบ (0)');
+  const tab = page.locator('#so_tabs .so-tab', { hasText: 'ยังไม่ได้อ่าน' });
+  assert.equal(await tab.innerText(), 'ยังไม่ได้อ่าน (0)');
   assert.doesNotMatch((await tab.getAttribute('class')) || '', /\balert\b/, 'nothing to warn about, so no warm highlight');
 });
 
