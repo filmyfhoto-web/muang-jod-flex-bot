@@ -66,10 +66,13 @@ app.use('/app', (req, res, next) => {
    * พอแดชบอร์ดเกษียณ 302 ด้านล่างเคยกลืน state จนทุกลิงก์เด้งเข้าตาราง
    * (ร้านเจอ 30 พ.ย. 69: "เข้าแล้วเด้ง") — เซิร์ฟเวอร์พาไปหน้าที่ขอเองตรงนี้
    * รับเฉพาะเส้นทางภายใน /app รูปทรงปกติ กันเด้งออกนอกบ้าน */
-  const state = req.query['liff.state'];
-  if (typeof state === 'string' && /^\/[A-Za-z0-9_\-./]*(\?[^#]*)?$/.test(state)
-    && !state.startsWith('//') && !state.includes('..')) {
-    return res.redirect(302, '/app' + state);
+  const raw = req.query['liff.state'];
+  if (typeof raw === 'string' && raw) {
+    // บางทาง state มาแบบไม่มี / นำหน้า — เติมให้ก่อนตรวจรูปทรง
+    const state = raw.startsWith('/') ? raw : '/' + raw;
+    if (/^\/[A-Za-z0-9_\-./]*(\?[^#]*)?$/.test(state) && !state.startsWith('//') && !state.includes('..')) {
+      return res.redirect(302, '/app' + state);
+    }
   }
   const seg = (req.path.split('/').filter(Boolean)[0] || '').replace(/\.html$/, '');
   const dest = RETIRED[seg === 'index' ? '' : seg];
