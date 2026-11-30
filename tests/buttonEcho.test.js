@@ -57,8 +57,9 @@ test('menu buttons that only open a page go straight there', () => {
   assert.match(by('ตั้งค่า').uri, /\?tab=settings$/);
   assert.match(by('งานค้าง').uri, /\?tab=pending$/);
   assert.match(by('รายการล่าสุด\/แก้ไข').uri, /\?tab=today$/);
-  // หมวดงานเคยตอบการ์ดรายชื่อหมวดมาให้กดอีกที — หน้าคั่นที่ร้านไม่เอา
-  assert.match(by('หมวดงาน').uri, /\?tab=category$/);
+  // ช่องเดิมของหมวดงานเป็นปุ่มคิดเงินด่วนแล้ว (30 พ.ย. 69 "เอาปุ่มคิดเงินด่วน
+  // ไว้แทนหมวดงาน") — ยังเปิด "หน้า" ตรง ๆ ตามปรัชญาเดิม ไม่มีการ์ดคั่น
+  assert.match(by('คิดเงินด่วน').uri, /\/price$/);
 
   // These start a conversation — wait for a photo, pick a customer, attach a
   // slip — so there is no page for a link to open.

@@ -68,8 +68,8 @@
       },
       "action": {
         "type": "postback",
-        "label": "หมวดงาน",
-        "data": "action=pick_category"
+        "label": "คิดเงินด่วน",
+        "data": "action=open_price"
       }
     },
     {
