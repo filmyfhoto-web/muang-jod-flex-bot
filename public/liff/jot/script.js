@@ -1480,8 +1480,15 @@ function whenText(ts) {
      * ข้ามหน้าล็อกอินของ LINE — ในแอปไลน์/โหมดด่วนทับแชตยังใช้ LIFF ตามเดิม */
     let pairedSess = null;
     try { pairedSess = localStorage.getItem('mj-sess'); } catch {}
-    if (pairedSess && !/\bLine\//i.test(navigator.userAgent)) {
+    const outsideLine = !/\bLine\//i.test(navigator.userAgent);
+    if (pairedSess && outsideLine) {
       token = pairedSess;
+    } else if (outsideLine) {
+      /* นอกไลน์แต่ยังไม่จับคู่ — ห้ามวิ่งไปหน้าล็อกอินของ LINE เด็ดขาด
+       * (ร้านเจอ access.line.me เด้งค้าง 30 พ.ย. 69 "มันยังขึ้น") ส่งไป
+       * จับคู่เลข 6 หลักที่หน้าใบงาน เสร็จแล้วเด้งกลับมาหน้านี้เอง */
+      location.replace('/app/sheet/?back=' + encodeURIComponent('/app/jot/' + location.search));
+      return;
     } else {
       if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID');
       await liff.init({ liffId: cfg.liffId });

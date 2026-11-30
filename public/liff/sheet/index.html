@@ -308,6 +308,13 @@ async function pairFlow() {
         if (body.status === 'ok' && body.session) {
           sessSet(body.session);
           $('#pair').hidden = true;
+          /* หน้าที่ส่งมาจับคู่ (จด/ขอราคา แนบ ?back=) — จับคู่เสร็จพากลับที่เดิม
+           * รับเฉพาะเส้นทางภายใน /app เท่านั้น กันเด้งออกนอกบ้าน */
+          const back = new URLSearchParams(location.search).get('back') || '';
+          if (back.startsWith('/app/') && !back.includes('//') && !back.includes('..')) {
+            location.replace(back);
+            return new Promise(() => {});
+          }
           return body.session;
         }
       }
