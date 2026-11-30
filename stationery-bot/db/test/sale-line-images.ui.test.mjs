@@ -1,5 +1,5 @@
 // "แชตและออเดอร์" version 19 in a browser: a staff picture for a LINE customer, and any other file as a download link.
-// The page (saleorders.module.v19.js) runs in the stand-in shell; supabase-js talks to a real PostgreSQL (002 + 003 + 012) through the
+// The page (saleorders.module.v20.js) runs in the stand-in shell; supabase-js talks to a real PostgreSQL (002 + 003 + 012) through the
 // PostgREST stand-in, which also keeps the storage objects. The bot's side is played by the test (the same functions the bot calls).
 // Covers: nothing is uploaded or queued before the staff confirms; a picture goes out as two JPEG files and one picture message, shows as
 // waiting, and reads "ส่งถึง LINE แล้ว" only after the bot reports LINE's answer; a PDF goes out as a link in words.
@@ -16,7 +16,7 @@ import { startPgRest, staffJwt } from '../helpers/pg-rest.js';
 import { playwright, staffSession, routeOffline, PROJECT_REF } from '../helpers/back-office.js';
 import { serveMiniShell } from '../helpers/mini-shell.js';
 
-const MODULE = process.env.SALE_IMAGES_MODULE || fileURLToPath(new URL('../../app-patches/sale-orders-page/saleorders.module.v19.js', import.meta.url));
+const MODULE = process.env.SALE_IMAGES_MODULE || fileURLToPath(new URL('../../app-patches/sale-orders-page/saleorders.module.v20.js', import.meta.url));
 const SHOTS = process.env.SALE_ORDERS_SHOTS || join(tmpdir(), 'sale-orders-shots');
 const SERVICE = 'svc-service-key';
 const EMAIL = 'ying@natta.test';
@@ -202,13 +202,21 @@ test('on a phone with the keyboard up: the reply box stays clear of the keyboard
     await p.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
     await p.locator('#so_items .so-row', { hasText: 'คุณปู' }).click();
     await p.waitForSelector('#so_msgs .so-m');
+    // the keyboard comes up, but the phone still reports the whole screen as visible (what the owner's iPhone did): the reply box must
+    // still sit above a keyboard that starts at 430px, and the latest messages too
+    await p.locator('#so_txt').click();
+    const kbOn0 = await p.evaluate(() => document.getElementById('so_root').classList.contains('kb'));
+    assert.equal(kbOn0, true, 'the keyboard is known while the reply box has focus');
+    const box0 = await p.locator('#so_txt').boundingBox();
+    const msgs0 = await p.locator('#so_msgs').boundingBox();
+    assert.ok(box0.y + box0.height <= 430 - 40, `with the whole screen reported as visible, the reply box still ends above a keyboard that starts at 430px (it ends at ${Math.round(box0.y + box0.height)}px)`);
+    assert.ok(box0.y < 150, `and it sits at the top of the screen while typing (its top is at ${Math.round(box0.y)}px)`);
+    assert.ok(msgs0.y + msgs0.height <= 430, `and the latest messages end above the keyboard (they end at ${Math.round(msgs0.y + msgs0.height)}px)`);
+    // the visible part shrinks as well, where the phone reports it
     await p.evaluate(() => {
       window.__shrinkInner = true;
     });
-    await p.locator('#so_txt').click();
     await keyboard(430);
-    const kbOn = await p.evaluate(() => document.getElementById('so_root').classList.contains('kb'));
-    assert.equal(kbOn, true, 'the keyboard is known while the reply box has focus, even when the window height shrinks with it');
     const box = await p.locator('#so_txt').boundingBox();
     assert.ok(box.y + box.height <= 430 - 40, `the reply box ends at least 40px above the bottom of the visible part (ends at ${Math.round(box.y + box.height)}px of 430px)`);
     assert.equal(await p.locator('#so_root .so-lnote').isVisible(), false, 'the banner steps aside while typing');
@@ -218,7 +226,7 @@ test('on a phone with the keyboard up: the reply box stays clear of the keyboard
       return m.scrollHeight - m.scrollTop - m.clientHeight;
     });
     assert.ok(gap <= 4, `the newest message is in view when the keyboard comes up (${gap}px below it)`);
-    await p.screenshot({ path: join(SHOTS, 'phone-keyboard-v19.png') });
+    await p.screenshot({ path: join(SHOTS, 'phone-keyboard-v20.png') });
     await p.evaluate(() => {
       if (document.activeElement) document.activeElement.blur();
       window.__shrinkInner = false;
