@@ -157,3 +157,78 @@ test('a PDF in a LINE chat goes out as a download link in words, and its file is
   assert.equal(pg.storage.get(key).contentType, 'application/pdf');
   assert.deepEqual(pageErrors, []);
 });
+
+test('on a phone with the keyboard up: the reply box stays clear of the keyboard and its toolbar, the banner and tabs step aside, the newest message is in view, and all of it comes back when the keyboard goes', skipIt, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  try {
+    await routeOffline(ctx, pg.url);
+    await ctx.addInitScript(
+      ({ key, session }) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(session));
+        } catch (_) {
+          /* about:blank has no storage */
+        }
+      },
+      { key: `sb-${PROJECT_REF}-auth-token`, session: staffSession(staffJwt(STAFF, EMAIL), STAFF, EMAIL) },
+    );
+    // a stand-in for an iPhone keyboard: the visible part shrinks (visualViewport); on some iPhones innerHeight shrinks with it too
+    await ctx.addInitScript(() => {
+      const vv = new EventTarget();
+      Object.assign(vv, { offsetTop: 0, pageTop: 0, pageLeft: 0, scale: 1 });
+      Object.defineProperty(vv, 'height', { get: () => window.__visible ?? 844 });
+      Object.defineProperty(vv, 'width', { get: () => window.innerWidth });
+      window.__vv = vv;
+      try {
+        Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => window.__vv });
+      } catch (_) {
+        /* the stand-in is not needed where the property cannot be replaced */
+      }
+      try {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => (window.__shrinkInner ? window.__visible ?? 844 : 844) });
+      } catch (_) {
+        /* the window height cannot be replaced here: the focus alone must tell the keyboard is up */
+      }
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => pageErrors.push(String(e.message || e)));
+    const keyboard = (visible) =>
+      p.evaluate((v) => {
+        window.__visible = v;
+        window.__vv.dispatchEvent(new Event('resize'));
+      }, visible);
+    await p.goto(`${shell.url}/#saleorders`);
+    await p.waitForSelector('#so_tabs .so-tab');
+    await p.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
+    await p.locator('#so_items .so-row', { hasText: 'คุณปู' }).click();
+    await p.waitForSelector('#so_msgs .so-m');
+    await p.evaluate(() => {
+      window.__shrinkInner = true;
+    });
+    await p.locator('#so_txt').click();
+    await keyboard(430);
+    const kbOn = await p.evaluate(() => document.getElementById('so_root').classList.contains('kb'));
+    assert.equal(kbOn, true, 'the keyboard is known while the reply box has focus, even when the window height shrinks with it');
+    const box = await p.locator('#so_txt').boundingBox();
+    assert.ok(box.y + box.height <= 430 - 40, `the reply box ends at least 40px above the bottom of the visible part (ends at ${Math.round(box.y + box.height)}px of 430px)`);
+    assert.equal(await p.locator('#so_root .so-lnote').isVisible(), false, 'the banner steps aside while typing');
+    assert.equal(await p.locator('#so_mtabs').isVisible(), false, 'the tabs step aside while typing');
+    const gap = await p.evaluate(() => {
+      const m = document.getElementById('so_msgs');
+      return m.scrollHeight - m.scrollTop - m.clientHeight;
+    });
+    assert.ok(gap <= 4, `the newest message is in view when the keyboard comes up (${gap}px below it)`);
+    await p.screenshot({ path: join(SHOTS, 'phone-keyboard-v19.png') });
+    await p.evaluate(() => {
+      if (document.activeElement) document.activeElement.blur();
+      window.__shrinkInner = false;
+    });
+    await keyboard(null);
+    await until(async () => !(await p.evaluate(() => document.getElementById('so_root').classList.contains('kb'))), 'the keyboard goes');
+    assert.equal(await p.locator('#so_root .so-lnote').isVisible(), true, 'the banner comes back when the keyboard goes');
+    assert.equal(await p.locator('#so_mtabs').isVisible(), true, 'the tabs come back when the keyboard goes');
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await ctx.close();
+  }
+});

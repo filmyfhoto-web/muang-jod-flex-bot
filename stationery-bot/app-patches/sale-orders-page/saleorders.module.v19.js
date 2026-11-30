@@ -361,6 +361,9 @@
   #so_root .so-comp textarea,#so_root .so-srch input{font-size:16px}
   #so_root .so-lnote{font-size:11px;padding:5px 12px}
   #so_root.kb .so-tagrow,#so_root.kb .so-honest,#so_root.kb .so-mtabs,#so_root.kb .so-lnote{display:none}
+  /* ขณะพิมพ์: ช่องพิมพ์อยู่สูงกว่าแถบเครื่องมือของคีย์บอร์ด (iPhone ซ้อนแถบนี้ทับก้นหน้าจอ) และหัวแชตกระชับลง */
+  #so_root.kb .so-comp{padding-bottom:48px}
+  #so_root.kb .so-ch{min-height:0;padding:8px 14px}
   #so_root .so-ch{padding:12px 14px}
   #so_root .so-msgs{padding:14px}
   #so_root .so-tb thead{display:none}
@@ -406,6 +409,9 @@
     root.addEventListener('input',onInput)
     root.addEventListener('change',onChange)
     root.addEventListener('keydown',onKey)
+    // คีย์บอร์ดขึ้นลงตามการโฟกัสช่องพิมพ์ในหน้านี้ (มือถือ)
+    root.addEventListener('focusin',fitPhoneView)
+    root.addEventListener('focusout',()=>setTimeout(fitPhoneView,80))
     // รูปโปรไฟล์ LINE โหลดไม่ได้ (ลิงก์หมดอายุ/ถูกบล็อก): เอารูปออก ตัวอักษรย่อด้านล่างยังอยู่ (error ไม่ bubble จึงดักตอน capture)
     root.addEventListener('error',e=>{const el=e.target;if(el&&el.tagName==='IMG'&&el.closest&&el.closest('.so-av'))el.remove()},true)
   }
@@ -419,7 +425,16 @@
     const phone=!!(window.matchMedia&&window.matchMedia('(max-width:900px)').matches)
     if(!vv||!phone||(S.mode!=='chat'&&S.mode!=='order')){cols.style.top='';cols.style.height='';root.classList.remove('kb');return}
     cols.style.top=Math.round(vv.offsetTop)+'px';cols.style.height=Math.round(vv.height)+'px'
-    root.classList.toggle('kb',window.innerHeight-vv.height>120)
+    // คีย์บอร์ดขึ้นเมื่อช่องพิมพ์ในหน้านี้ถูกโฟกัส: iPhone บางรุ่นย่อ innerHeight ตามคีย์บอร์ดด้วย จึงเทียบความสูงอย่างเดียวไม่พอ
+    const ae=document.activeElement
+    const typing=!!(ae&&root.contains(ae)&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'))
+    const was=root.classList.contains('kb')
+    const on=typing||window.innerHeight-vv.height>120
+    root.classList.toggle('kb',on)
+    // ขณะพิมพ์ให้เห็นข้อความล่าสุดเหนือช่องพิมพ์เสมอ: เมื่อคีย์บอร์ดขึ้น หรือความสูงที่มองเห็นเปลี่ยน (ตำแหน่งเลื่อนเดิมจะทำให้ข้อความใหม่ตกต่ำกว่าช่องพิมพ์)
+    const h=Math.round(vv.height),prevH=Number(root.dataset.vh||0)
+    root.dataset.vh=String(h)
+    if(on&&(!was||h!==prevH)){const ms=$('so_msgs');if(ms)ms.scrollTop=ms.scrollHeight}
   }
   if(window.visualViewport){window.visualViewport.addEventListener('resize',fitPhoneView);window.visualViewport.addEventListener('scroll',fitPhoneView)}
   function setMode(m){S.mode=m;applyMode()}

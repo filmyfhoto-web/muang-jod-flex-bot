@@ -1,10 +1,11 @@
--- อัปเกรดหน้า "แชตและออเดอร์" จากรุ่น 18 เป็นรุ่น 19 ในไฟล์เดียว (ฐานข้อมูลกับหน้า อยู่ในรายการเดียวกัน ขั้นใดพลาดจะย้อนทั้งหมด)
--- รุ่น 19 = ส่งรูปถึงลูกค้า LINE เป็นรูปภาพในแชต และส่งไฟล์อื่น (PDF ฯลฯ) เป็นลิงก์ดาวน์โหลดใช้ได้ 7 วัน
+-- อัปเกรดหน้า "แชตและออเดอร์" เป็นรุ่น 19 ในไฟล์เดียว (ฐานข้อมูลกับหน้าอยู่ในรายการเดียวกัน ขั้นใดพลาดจะย้อนทั้งหมด)
+-- รุ่น 19 = ส่งรูปถึงลูกค้า LINE เป็นรูปภาพในแชต · ไฟล์อื่น (PDF ฯลฯ) เป็นลิงก์ดาวน์โหลดใช้ได้ 7 วัน · บนมือถือ ช่องพิมพ์อยู่เหนือคีย์บอร์ด
+-- · รันได้ทั้งจากรุ่น 18 และจากรุ่น 19 ฉบับแรกที่ส่งก่อนหน้า · ไฟล์นี้ใช้แทนไฟล์ก่อนหน้าได้เลย
 -- · ต้องมี db/migrations/003 ติดตั้งแล้ว · ก่อนรันตรวจ: select md5(code) as md5, enabled, seq from app_modules where name = 'saleorders';
---   ต้องได้ 17f5b93e417e561999a0bbcbfec37b2a (รุ่น 18) · ถ้าได้ค่าอื่น หยุดแล้วส่งผลนั้นมาให้ตรวจก่อน
--- · หลังรัน ต้องได้ ac81c05a6ccf5a9ce61684451d6705e6 · enabled เป็น true · seq ไม่เปลี่ยน
--- · รูปจะออกไปถึงลูกค้าจริงก็ต่อเมื่อบอทรุ่นที่รองรับรูปขึ้น Render แล้ว (บอทรุ่นเดิมไม่หยิบรูป รูปจะหมดเวลาเป็น "ไม่ได้ส่ง")
--- · ทำซ้ำได้ · ไม่ทับหน้าที่ถูกแก้ไขไว้ · ย้อนหน้าด้วย downgrade-v19-to-v18.sql
+--   ต้องได้ 17f5b93e417e561999a0bbcbfec37b2a (รุ่น 18) หรือ ac81c05a6ccf5a9ce61684451d6705e6 (รุ่น 19 ฉบับแรก) · ค่าอื่นให้หยุดแล้วส่งผลนั้นมาให้ตรวจก่อน
+-- · หลังรัน ต้องได้ eed91089c21b41ba40b37dd2cbf350d3 · enabled เป็น true · seq ไม่เปลี่ยน
+-- · รูปจะออกถึงลูกค้าจริงก็ต่อเมื่อบอทรุ่นที่รองรับรูปขึ้น Render แล้ว (บอทรุ่นเดิมไม่หยิบรูป รูปจะหมดเวลาเป็น "ไม่ได้ส่ง")
+-- · ทำซ้ำได้ · ไม่ทับหน้าที่ถูกแก้ไขไว้ · ย้อนด้วย downgrade-v19-to-v18.sql
 begin;
 
 -- ขั้นที่ 1: ฐานข้อมูลสำหรับส่งรูป (migration 012 · ทำซ้ำได้)
@@ -172,7 +173,7 @@ revoke all on function public.sale_line_send_image(uuid, text, text, text, text,
 grant execute on function public.sale_line_send_image(uuid, text, text, text, text, text) to authenticated, service_role;
 
 
--- ขั้นที่ 2: หน้า "แชตและออเดอร์" รุ่น 19 (ทำเฉพาะเมื่อหน้าเป็นรุ่น 18 ทุกไบต์)
+-- ขั้นที่ 2: หน้า "แชตและออเดอร์" รุ่น 19 (ทำเฉพาะเมื่อหน้าเป็นรุ่น 18 หรือรุ่น 19 ฉบับแรกทุกไบต์)
 do $do$
 declare c text;
 begin
@@ -180,11 +181,11 @@ begin
   if c is null then
     raise exception 'saleorders: not installed; use apply.sql';
   end if;
-  if md5(c) = 'ac81c05a6ccf5a9ce61684451d6705e6' then
+  if md5(c) = 'eed91089c21b41ba40b37dd2cbf350d3' then
     raise notice 'saleorders: already v19, nothing changed';
     return;
   end if;
-  if md5(c) <> '17f5b93e417e561999a0bbcbfec37b2a' then
+  if md5(c) not in ('17f5b93e417e561999a0bbcbfec37b2a', 'ac81c05a6ccf5a9ce61684451d6705e6') then
     raise exception 'saleorders: the stored code is neither v18 nor v19 (it was changed); not overwritten';
   end if;
   update app_modules set code = $so$/* NATTA GROUP · แชตและออเดอร์ (โมดูล saleorders · ตามภาพตัวอย่างของเจ้าของ 3 พ.ย. 2569)
@@ -550,6 +551,9 @@ begin
   #so_root .so-comp textarea,#so_root .so-srch input{font-size:16px}
   #so_root .so-lnote{font-size:11px;padding:5px 12px}
   #so_root.kb .so-tagrow,#so_root.kb .so-honest,#so_root.kb .so-mtabs,#so_root.kb .so-lnote{display:none}
+  /* ขณะพิมพ์: ช่องพิมพ์อยู่สูงกว่าแถบเครื่องมือของคีย์บอร์ด (iPhone ซ้อนแถบนี้ทับก้นหน้าจอ) และหัวแชตกระชับลง */
+  #so_root.kb .so-comp{padding-bottom:48px}
+  #so_root.kb .so-ch{min-height:0;padding:8px 14px}
   #so_root .so-ch{padding:12px 14px}
   #so_root .so-msgs{padding:14px}
   #so_root .so-tb thead{display:none}
@@ -595,6 +599,9 @@ begin
     root.addEventListener('input',onInput)
     root.addEventListener('change',onChange)
     root.addEventListener('keydown',onKey)
+    // คีย์บอร์ดขึ้นลงตามการโฟกัสช่องพิมพ์ในหน้านี้ (มือถือ)
+    root.addEventListener('focusin',fitPhoneView)
+    root.addEventListener('focusout',()=>setTimeout(fitPhoneView,80))
     // รูปโปรไฟล์ LINE โหลดไม่ได้ (ลิงก์หมดอายุ/ถูกบล็อก): เอารูปออก ตัวอักษรย่อด้านล่างยังอยู่ (error ไม่ bubble จึงดักตอน capture)
     root.addEventListener('error',e=>{const el=e.target;if(el&&el.tagName==='IMG'&&el.closest&&el.closest('.so-av'))el.remove()},true)
   }
@@ -608,7 +615,16 @@ begin
     const phone=!!(window.matchMedia&&window.matchMedia('(max-width:900px)').matches)
     if(!vv||!phone||(S.mode!=='chat'&&S.mode!=='order')){cols.style.top='';cols.style.height='';root.classList.remove('kb');return}
     cols.style.top=Math.round(vv.offsetTop)+'px';cols.style.height=Math.round(vv.height)+'px'
-    root.classList.toggle('kb',window.innerHeight-vv.height>120)
+    // คีย์บอร์ดขึ้นเมื่อช่องพิมพ์ในหน้านี้ถูกโฟกัส: iPhone บางรุ่นย่อ innerHeight ตามคีย์บอร์ดด้วย จึงเทียบความสูงอย่างเดียวไม่พอ
+    const ae=document.activeElement
+    const typing=!!(ae&&root.contains(ae)&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'))
+    const was=root.classList.contains('kb')
+    const on=typing||window.innerHeight-vv.height>120
+    root.classList.toggle('kb',on)
+    // ขณะพิมพ์ให้เห็นข้อความล่าสุดเหนือช่องพิมพ์เสมอ: เมื่อคีย์บอร์ดขึ้น หรือความสูงที่มองเห็นเปลี่ยน (ตำแหน่งเลื่อนเดิมจะทำให้ข้อความใหม่ตกต่ำกว่าช่องพิมพ์)
+    const h=Math.round(vv.height),prevH=Number(root.dataset.vh||0)
+    root.dataset.vh=String(h)
+    if(on&&(!was||h!==prevH)){const ms=$('so_msgs');if(ms)ms.scrollTop=ms.scrollHeight}
   }
   if(window.visualViewport){window.visualViewport.addEventListener('resize',fitPhoneView);window.visualViewport.addEventListener('scroll',fitPhoneView)}
   function setMode(m){S.mode=m;applyMode()}

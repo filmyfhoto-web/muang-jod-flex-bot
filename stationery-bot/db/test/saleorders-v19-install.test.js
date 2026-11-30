@@ -11,6 +11,7 @@ const DIR = new URL('../../app-patches/sale-orders-page/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8');
 const v18 = read('saleorders.module.js');
 const v19 = read('saleorders.module.v19.js');
+const v19First = read('saleorders.module.v19-first.js');
 const upgrade = read('upgrade-v18-to-v19.sql');
 const downgrade = read('downgrade-v19-to-v18.sql');
 const migration012 = readFileSync(new URL('../../db/migrations/012_sale_line_images.sql', import.meta.url), 'utf8');
@@ -33,7 +34,7 @@ after(async () => {
 });
 
 test('the committed files are the ones the generator gives, and version 18 is the file the production page runs', () => {
-  const built = buildV19({ v18, v19, migration012 });
+  const built = buildV19({ v18, v19First, v19, migration012 });
   assert.equal(upgrade, built.upgrade, 'upgrade-v18-to-v19.sql matches make-sql-v19.mjs');
   assert.equal(downgrade, built.downgrade, 'downgrade-v19-to-v18.sql matches make-sql-v19.mjs');
   assert.equal(md5Of(v18), V18, 'saleorders.module.js is still version 18 (md5 17f5…)');
@@ -79,5 +80,19 @@ test('an edited page is never overwritten, and the database step is rolled back 
     assert.deepEqual(cols, [], 'the picture column was rolled back with the refused page step');
   } finally {
     await edited.close();
+  }
+});
+
+test('a page that has the first version 19 is upgraded to the current version 19 as well', async () => {
+  const first = await productionAt18();
+  try {
+    await first.query("update app_modules set code = $1 where name = 'saleorders'", [v19First]);
+    await first.exec(upgrade);
+    const r = await rowOf(first);
+    assert.equal(r.m, V19);
+    assert.equal(r.enabled, true);
+    assert.equal(r.seq, 66);
+  } finally {
+    await first.close();
   }
 });

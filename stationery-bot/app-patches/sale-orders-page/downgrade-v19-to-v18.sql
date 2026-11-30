@@ -1,5 +1,5 @@
 -- ย้อนหน้า "แชตและออเดอร์" จากรุ่น 19 กลับเป็นรุ่น 18 ตรงทุกไบต์ (md5 17f5b93e417e561999a0bbcbfec37b2a)
--- · ทำเฉพาะเมื่อหน้าที่เก็บอยู่ตรงกับรุ่น 19 ทุกไบต์ (md5 ac81c05a6ccf5a9ce61684451d6705e6) — ถ้ามีคนแก้ไว้ จะไม่ทับและแจ้งเตือน · รันซ้ำได้
+-- · ทำเฉพาะเมื่อหน้าที่เก็บอยู่เป็นรุ่น 19 ทุกไบต์ (md5 eed91089c21b41ba40b37dd2cbf350d3 หรือ ac81c05a6ccf5a9ce61684451d6705e6) — ถ้ามีคนแก้ไว้ จะไม่ทับและแจ้งเตือน · รันซ้ำได้
 -- · ฟังก์ชันส่งรูปในฐานข้อมูลทิ้งไว้ได้ ไม่กระทบหน้ารุ่น 18 (ถ้าต้องเอาออกจริง ใช้ 012_sale_line_images.reverse.sql)
 begin;
 do $do$
@@ -13,8 +13,8 @@ begin
     raise notice 'saleorders: already v18, nothing changed';
     return;
   end if;
-  if md5(c) <> 'ac81c05a6ccf5a9ce61684451d6705e6' then
-    raise exception 'saleorders: the stored code is neither v19 nor v18 (it was changed); not overwritten';
+  if md5(c) not in ('eed91089c21b41ba40b37dd2cbf350d3', 'ac81c05a6ccf5a9ce61684451d6705e6') then
+    raise exception 'saleorders: the stored code is not v19 (it was changed); not overwritten';
   end if;
   update app_modules set code = $so$/* NATTA GROUP · แชตและออเดอร์ (โมดูล saleorders · ตามภาพตัวอย่างของเจ้าของ 3 พ.ย. 2569)
    ซ้าย: แชตลูกค้า (sale_threads) · กลาง: ห้องแชต (sale_msgs + ไฟล์ใน bucket sale-order-files) · ขวา: ใบสั่งงาน/คำสั่งซื้อ (sale_orders)
