@@ -79,7 +79,9 @@ export const MENU_MIRROR = [
   { label: '🕘 ล่าสุด/แก้ไข', action: 'recent_jobs' },
   { label: '📎 แนบสลิป', action: 'attach_evidence' },
   { label: '💰 งานค้าง', action: 'pending_payment' },
-  { label: '📂 หมวดงาน', action: 'pick_category' },
+  // 30 พ.ย. 69 "เอาปุ่มคิดเงินด่วนไว้แทนหมวดงาน" — กระจกตามริชเมนู
+  // (หมวดงานยังพิมพ์เรียกได้: "หมวดงาน/เลือกหมวด")
+  { label: '🧮 คิดเงินด่วน', action: 'open_price' },
   { label: '🧾 ออกใบเสร็จ', action: 'create_bill' },
   { label: '🤝 ขอราคา', action: 'open_quote' }, // กระจกการ์ดขอราคาคู่ค้าบนริชเมนู (29 พ.ย. 69)
   { label: '🎮 เกมร้าน 8-BIT', action: 'open_game' },

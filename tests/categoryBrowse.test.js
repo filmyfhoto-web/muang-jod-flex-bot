@@ -77,10 +77,15 @@ test('the page has somewhere to put them, and says whose they are', () => {
 // ไม่ได้เหรอ ถ้าเรียงหมวดงานเป็น 2 แถวได้ไหม ไม่ต้องยาวลงมา" — ปุ่มบนริชเมนูเคย
 // ให้บอตตอบการ์ดรายชื่อหมวดมาในแชต แล้วต้องกดในการ์ดอีกทีถึงจะเปิดหน้าได้
 
-test('the menu button opens the category page itself, not a card about it', () => {
+test('the menu slot opens its page itself, not a card about it', () => {
+  /* ช่องนี้เคยเป็นปุ่มหมวดงาน (page: 'category') — 30 พ.ย. 69 ร้านสั่ง
+   * "เอาปุ่มคิดเงินด่วนไว้แทนหมวดงานค่ะ" ปุ่มใหม่ยังถือปรัชญาเดิมของช่อง:
+   * เปิด "หน้า" ตรง ๆ ไม่ใช่ postback ที่ต้องรอการ์ดจากบอตแล้วกดอีกที
+   * (หมวดงานยังพิมพ์เรียกได้ และหน้า ?tab=category ด้านล่างยังอยู่ครบ) */
   const menu = readFileSync(new URL('../scripts/create-rich-menu.js', import.meta.url), 'utf8');
-  const button = menu.slice(menu.indexOf("label: 'หมวดงาน'"), menu.indexOf("label: 'ออกใบเสร็จ'"));
-  assert.match(button, /page: 'category'/, 'หมวดงาน ยังเป็น postback ที่ต้องรอบอตตอบกลับ');
+  const button = menu.slice(menu.indexOf("label: 'คิดเงินด่วน'"), menu.indexOf("label: 'ออกใบเสร็จ'"));
+  assert.match(button, /page: 'price'/, 'คิดเงินด่วน ยังเป็น postback ที่ต้องรอบอตตอบกลับ');
+  assert.match(button, /action=open_price/);
 });
 
 test('the category page opens on the categories themselves, two to a row', () => {
