@@ -101,7 +101,49 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
           log.error?.('[salechat] send', job.id, e.message);
         }
       }
-      return { jobs: jobs.length, sent };
+      // pictures from the page have their own queue (migration 012): a failure to take them never holds back the text above
+      let pictures = [];
+      try {
+        pictures = await store.claimMedia(Math.min(limit, 3));
+      } catch (e) {
+        log.error?.('[salechat] pictures not taken:', e.message);
+      }
+      for (const job of pictures) {
+        try {
+          if (!enabledFor(cfg, job.line_user_id)) {
+            await store.finish(job.id, 'failed', 'โหมดทดลอง: ลูกค้าคนนี้ไม่อยู่ในรายชื่อทดสอบ จึงไม่ได้ส่ง');
+            continue;
+          }
+          const token = tokenFor(job.channel_key);
+          if (!token) {
+            await store.finish(job.id, 'failed', 'ไม่พบโทเคนของช่อง LINE นี้ จึงไม่ได้ส่ง');
+            continue;
+          }
+          let messages;
+          try {
+            // LINE fetches both pictures from these links once, when it sends them
+            messages = [{ type: 'image', originalContentUrl: await store.signedLink(job.media_path), previewImageUrl: await store.signedLink(job.preview_path) }];
+          } catch (e) {
+            // never sent as words: the picture is tried again (same retry key) and, if it still cannot be made, reported as not sent
+            await store.finish(job.id, 'retry', `ยังไม่ได้ลิงก์ของรูปจากระบบ (${e.message})`);
+            continue;
+          }
+          const answer = await push(job.line_user_id, messages, token, job.retry_key);
+          const c = classifyPush(answer);
+          await store.finish(job.id, c.result, c.error ?? null, c.requestId ?? null);
+          if (c.result === 'sent') {
+            sent++;
+            try {
+              onSent(job);
+            } catch {
+              /* a hook never undoes a delivery */
+            }
+          }
+        } catch (e) {
+          log.error?.('[salechat] picture', job.id, e.message);
+        }
+      }
+      return { jobs: jobs.length + pictures.length, sent };
     } finally {
       running = false;
     }

@@ -23,6 +23,8 @@ export const migration007 = () => file('migrations/007_sale_thread_assignee.sql'
 export const reverse007 = () => file('migrations/007_sale_thread_assignee.reverse.sql');
 export const migration008 = () => file('migrations/008_sale_thread_autolink.sql');
 export const reverse008 = () => file('migrations/008_sale_thread_autolink.reverse.sql');
+export const migration012 = () => file('migrations/012_sale_line_images.sql');
+export const reverse012 = () => file('migrations/012_sale_line_images.reverse.sql');
 export const migration010 = () => file('migrations/010_line_webhook_log.sql');
 export const reverse010 = () => file('migrations/010_line_webhook_log.reverse.sql');
 

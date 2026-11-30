@@ -28,6 +28,17 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
     async claim(limit = 5, staleSecs = 90) {
       return must(await db.rpc('sale_line_claim', { p_limit: limit, p_stale_secs: staleSecs }), 'claim') ?? [];
     },
+    // pictures from the page (migration 012): their own queue, so the text claim above never takes one
+    // → [{ id, thread_id, channel_key, line_user_id, body, retry_key, attempts, expires_at, media_path, preview_path }]
+    async claimMedia(limit = 3, staleSecs = 90) {
+      return must(await db.rpc('sale_line_claim_media', { p_limit: limit, p_stale_secs: staleSecs }), 'claim pictures') ?? [];
+    },
+    // a short-lived link LINE fetches the picture from, once, when it sends it (the bucket itself is private)
+    async signedLink(path, secs = 3600) {
+      const r = await db.storage.from(bucket).createSignedUrl(path, secs);
+      if (r.error || !r.data?.signedUrl) throw new Error(`picture link: ${r.error?.message ?? 'no link'}`);
+      return r.data.signedUrl;
+    },
     // result: 'sent' | 'failed' | 'retry'
     async finish(id, result, error = null, requestId = null) {
       return must(await db.rpc('sale_line_finish', { p_id: id, p_result: result, p_error: error, p_request_id: requestId }), 'finish');
