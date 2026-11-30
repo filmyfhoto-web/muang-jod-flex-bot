@@ -74,6 +74,24 @@ app.use('/app', (req, res, next) => {
     // บางทาง state มาแบบไม่มี / นำหน้า — เติมให้ก่อนตรวจรูปทรง
     const state = raw.startsWith('/') ? raw : '/' + raw;
     if (/^\/[A-Za-z0-9_\-./]*(\?[^#]*)?$/.test(state) && !state.startsWith('//') && !state.includes('..')) {
+      /* ในแอปไลน์: SDK ของ LIFF ต้องเป็นคนพาไปหน้าปลายทางเอง (liff.init บน
+       * หน้า endpoint) — ถ้าเซิร์ฟเวอร์ชิง 302 แทน liff.init บนหน้าปลายทาง
+       * จะค้างหมุนไม่จบ (ร้านเจอ 30 พ.ย. 69 "ในมือถือหมุนๆๆๆตลอด") จึงเสิร์ฟ
+       * หน้าสะพานเล็ก ๆ ให้ SDK ทำงานตามพิธีของมัน · นอกแอปไลน์ไม่มี SDK
+       * มาช่วย — 302 ฝั่งเซิร์ฟเวอร์ตรงไปเลยเหมือนเดิม */
+      if (/\bLine\//i.test(String(req.get('user-agent') || ''))) {
+        res.set('Cache-Control', 'no-store');
+        const dest = JSON.stringify('/app' + state).replace(/</g, '\\u003c');
+        return res.type('html').send('<!doctype html><html lang="th"><meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+          '<title>ม่วงจดให้</title>' +
+          '<body style="font-family:sans-serif;color:#5E6E8C;text-align:center;padding-top:40vh;margin:0">กำลังเปิดหน้า…' +
+          '<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"><\/script>' +
+          '<script>fetch("/api/config").then(function(r){return r.json()})' +
+          '.then(function(c){return liff.init({liffId:c.liffId})})' +
+          '.then(function(){location.replace(' + dest + ')})' +
+          '.catch(function(){location.replace(' + dest + ')});<\/script>');
+      }
       return bounce('/app' + state);
     }
   }
