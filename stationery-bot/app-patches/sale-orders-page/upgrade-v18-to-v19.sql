@@ -17,16 +17,21 @@ begin;
 -- · sale_line_claim_media (ใหม่) หยิบเฉพาะรูป และคืน media_path / preview_path ให้บอทสร้างลิงก์ชั่วคราวแล้วส่งเป็นรูปภาพ
 -- · sale_line_send_image (ใหม่) เข้าคิวรูป · รับเฉพาะไฟล์ในโฟลเดอร์ของแชตนั้น (chat/<รหัสแชต>/…) และเฉพาะแชตที่มาจาก LINE OA
 -- · sale_line_finish และ _sale_line_mirror ใช้ร่วมกับข้อความเดิม (แยกตามรหัสแถว) · ไม่แก้ตาราง sale_msgs ที่มีอยู่
--- · ทำซ้ำได้ (if not exists / create or replace / drop … if exists) · ย้อนกลับ: 012_sale_line_images.reverse.sql
+-- · ทำซ้ำได้ (ตรวจก่อนสร้างทุกอย่าง: if not exists / create or replace) · ย้อนกลับ: 012_sale_line_images.reverse.sql
 
 alter table public.sale_line_out add column if not exists kind text not null default 'text';
 alter table public.sale_line_out add column if not exists media_path text;
 alter table public.sale_line_out add column if not exists preview_path text;
-alter table public.sale_line_out drop constraint if exists sale_line_out_media_chk;
-alter table public.sale_line_out add constraint sale_line_out_media_chk check (
-  (kind = 'text' and media_path is null and preview_path is null)
-  or (kind = 'image' and media_path is not null and preview_path is not null)
-);
+-- เพิ่มกติกาของคอลัมน์ใหม่ครั้งเดียว (ตรวจก่อนว่ามีแล้วหรือยัง จึงไม่ต้องใช้คำสั่งลบ)
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.sale_line_out'::regclass and conname = 'sale_line_out_media_chk') then
+    alter table public.sale_line_out add constraint sale_line_out_media_chk check (
+      (kind = 'text' and media_path is null and preview_path is null)
+      or (kind = 'image' and media_path is not null and preview_path is not null)
+    );
+  end if;
+end $$;
 
 -- บอท: หยิบข้อความที่รอส่ง (เหมือนเดิมทุกอย่าง เพิ่มเพียงว่าไม่หยิบรูป)
 create or replace function public.sale_line_claim(p_limit integer default 5, p_stale_secs integer default 90)
