@@ -227,6 +227,14 @@ test('on a phone with the keyboard up: the reply box stays clear of the keyboard
     });
     assert.ok(gap <= 4, `the newest message is in view when the keyboard comes up (${gap}px below it)`);
     await p.screenshot({ path: join(SHOTS, 'phone-keyboard-v20.png') });
+    // the quick-reply menu opens under the reply box while the reply box keeps the focus, and stays above the keyboard
+    await p.evaluate(() => document.querySelector('#so_root .so-ic[data-a="qamenu"]').click());
+    await p.waitForSelector('#so_root .so-qamenu');
+    const menu = await p.locator('#so_root .so-qamenu').boundingBox();
+    assert.ok(menu.y >= box.y + box.height - 2 && menu.y + menu.height <= 430, `the quick-reply menu opens under the reply box and above the keyboard (it spans ${Math.round(menu.y)}–${Math.round(menu.y + menu.height)}px)`);
+    assert.equal(await p.evaluate(() => document.getElementById('so_root').classList.contains('kb')), true, 'the keyboard layout stays while the menu is open');
+    await p.evaluate(() => document.querySelector('#so_root .so-ic[data-a="qamenu"]').click());
+    await p.waitForSelector('#so_root .so-qamenu', { state: 'detached' });
     await p.evaluate(() => {
       if (document.activeElement) document.activeElement.blur();
       window.__shrinkInner = false;
