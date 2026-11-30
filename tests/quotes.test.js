@@ -287,6 +287,9 @@ test('ใบขอราคา หน้า /q: ไม่ติดดัชน�
       assert.ok(html.includes(id), id);
     }
     assert.ok(html.includes('กรอกยอดรวมเอง') || html.includes('ยอดที่พิมพ์เอง'));
+    // ราคาที่ร้านใส่ไว้ล่วงหน้า ต้องโชว์ในช่องและถูกรวมยอดตั้งแต่เปิดหน้า
+    assert.ok(html.includes('it.price != null'));
+    assert.ok(html.includes('recompute();'));
     const miss = await fetch(`${base}/q/${'0'.repeat(48)}`);
     assert.equal(miss.status, 404);
     assert.ok((await miss.text()).includes('ไม่พบใบขอราคานี้'));
@@ -311,9 +314,12 @@ test('ใบขอราคา: ทางเข้าครบ — ปุ่ม/
   // แถวรายการแบ่งช่องเหมือนฟอร์มหน้าคิดราคา แต่พิมพ์เองทุกช่อง (ร้านขอ 29 พ.ย. 69
   // "แบ่งช่องเหมือนไฟล์ที่แนบ แต่เนื้อหาข้อความใช้แบบพิมพ์เอง") — ช่องแยก
   // กว้าง/สูง/หน่วย จำนวน/หน่วยนับ งานเก็บ 1-2 และตอนส่งประกอบกลับเป็นสัญญา items เดิม
-  for (const c of ['r-name', 'r-w', 'r-h', 'r-su', 'r-qty', 'r-unit', 'r-f1', 'r-f2']) {
+  // r-price: ราคาที่ร้านรู้แล้วใส่เองได้ (30 พ.ย. 69 "ขอมีที่ใส่ราคาให้เราหน่อย
+  // เผื่อบางอันเรารู้ราคาแล้ว") — เว้นว่างคือของคู่ค้าเหมือนเดิม
+  for (const c of ['r-name', 'r-w', 'r-h', 'r-su', 'r-qty', 'r-unit', 'r-f1', 'r-f2', 'r-price']) {
     assert.ok(page.includes(`class="${c}"`), c);
   }
+  assert.ok(page.includes('price: v(\'.r-price\')'), 'ราคาที่ใส่ต้องไปกับรายการ');
   assert.ok(!page.includes('<select'), 'ทุกช่องพิมพ์เอง — ไม่มีดรอปดาวน์บังคับเลือก');
   assert.ok(page.includes('`${w}×${h}`'), 'กว้าง×สูง ประกอบเป็น size ช่องเดิมตอนส่ง');
 
