@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — ร้านนัฐภรณ์</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* หน้ารวมทุกแอป (ร้านขอ 30 พ.ย. 69: "สร้างแอพเพื่อเข้าได้ทั้งหมดได้ไหม
+     จะได้เข้าได้ทุกหน้าในแอพเดียว") — ไอคอนแอปที่ติดหน้าจอเปิดมาที่นี่
+     แตะแผ่นไหนก็เข้าหน้านั้น · หน้านี้ไม่แตะ API ไม่ต้องล็อกอิน
+     (หน้าปลายทางล็อกอินไลน์เองครั้งแรกครั้งเดียว) */
+  :root {
+    color-scheme: light;
+    --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --tint: #E8ECF5;
+    --line: #E2E6EE; --ink: #1F2B45; --sub: #5E6E8C; --grey: #7E8CA3;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5;
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif; }
+  .wrap { max-width: 430px; margin: 0 auto; padding: 22px 14px calc(24px + var(--safe-bottom)); }
+  .head { text-align: center; }
+  .head img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+  .head h1 { margin: 8px 0 0; font-size: 21px; }
+  .head p { margin: 2px 0 0; font-size: 12.5px; color: var(--grey); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  a.tile { background: var(--card); border: 1px solid var(--line); padding: 16px 8px 13px;
+    text-align: center; text-decoration: none; color: var(--ink); }
+  a.tile:active { background: var(--tint); }
+  .tile .e { display: block; font-size: 34px; line-height: 1; }
+  .tile b { display: block; margin-top: 8px; font-size: 14.5px; }
+  .tile i { font-style: normal; display: block; font-size: 11px; color: var(--grey); margin-top: 2px; line-height: 1.35; }
+  .install { background: var(--tint); border: 1.5px solid var(--accent); padding: 12px 13px;
+    margin-top: 18px; font-size: 13px; line-height: 1.65; }
+  .install b { font-size: 13.5px; }
+  #a2hs { border: 0; background: var(--gold); color: #fff; font: inherit; font-weight: 800;
+    padding: 9px 14px; cursor: pointer; margin-top: 4px; }
+  .foot { text-align: center; color: var(--grey); font-size: 11.5px; margin-top: 16px; }
+  /* เปิดจากไอคอนแอปแล้ว = ไม่ต้องสอนติดตั้งซ้ำ */
+  @media (display-mode: standalone) { .install { display: none; } }
+  @media (min-width: 820px) {
+    .wrap { max-width: 680px; }
+    .tiles { grid-template-columns: 1fr 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <img src="/brand/ui/happy.png" alt="" />
+    <h1>ม่วงจดให้ 🐶</h1>
+    <p>ร้านนัฐภรณ์ เชียงกลาง · นัฐภรณ์คัลเลอร์แล็บ — ทุกหน้าในแอปเดียว</p>
+  </div>
+
+  <div class="tiles">
+    <a class="tile" href="/app/jot/"><span class="e">✏️</span><b>จดงาน</b><i>ฟอร์มจดเต็มระบบเดิม</i></a>
+    <a class="tile" href="/app/sheet/"><span class="e">📋</span><b>ใบงานตาราง</b><i>รวมใบจด + แดชบอร์ดงานเงิน</i></a>
+    <a class="tile" href="/app/price/"><span class="e">🧮</span><b>คิดราคา</b><i>บอกราคาลูกค้าทันที</i></a>
+    <a class="tile" href="/app/quote/"><span class="e">🧾</span><b>ขอราคาคู่ค้า</b><i>ส่งลิงก์ให้คู่ค้ากรอกราคา</i></a>
+    <a class="tile" href="/app/game/"><span class="e">🎮</span><b>เกมร้าน 8-BIT</b><i>บอร์ดคิวงานจริง ทีมใช้ได้</i></a>
+    <a class="tile" href="/sign/"><span class="e">🪧</span><b>จำลองป้าย 3 มิติ</b><i>วางป้ายบนหน้าร้านลูกค้า</i></a>
+  </div>
+
+  <div class="install">
+    <b>📲 ติดเป็นแอปบนหน้าจอ — ครั้งเดียวจบ</b><br />
+    iPhone/iPad: เปิดหน้านี้ใน <b>Safari</b> → ปุ่มแชร์ → <b>"เพิ่มลงหน้าจอโฮม"</b><br />
+    Android: <button type="button" id="a2hs" hidden>ติดตั้งแอปเลย</button><span id="a2hs-alt">เปิดใน Chrome → เมนู ⋮ → <b>"ติดตั้งแอป"</b></span>
+  </div>
+
+  <div class="foot">แตะรูปม่วงที่หัวหน้าไหนก็กลับมาหน้ารวมนี้ได้ค่ะ 💜</div>
+</div>
+
+<script>
+  // ปุ่มติดตั้งของ Android: โผล่เฉพาะเมื่อเบราว์เซอร์บอกเองว่าติดตั้งได้
+  // (iOS กับเบราว์เซอร์ใน LINE ไม่ยิงอีเวนต์นี้ — ข้อความสอนวิธีถึงยังอยู่)
+  let installEvent = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e;
+    document.getElementById('a2hs').hidden = false;
+    document.getElementById('a2hs-alt').hidden = true;
+  });
+  document.getElementById('a2hs').onclick = () => installEvent && installEvent.prompt();
+</script>
+</body>
+</html>

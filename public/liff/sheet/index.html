@@ -34,6 +34,7 @@
   main { max-width: 1180px; margin: 0 auto; padding: 0 12px; }
   .bar { display: flex; align-items: center; gap: 10px; padding: 12px 12px 8px; max-width: 1180px; margin: 0 auto; }
   .bar img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--tint); }
+  .bar .homelink { line-height: 0; } /* แตะรูปม่วง = กลับหน้ารวมทุกแอป */
   .bar h1 { margin: 0; font-size: 16px; }
   .bar p { margin: 0; font-size: 11.5px; color: var(--grey); }
 
@@ -155,7 +156,7 @@
 </head>
 <body>
 <div class="bar">
-  <img src="/brand/ui/happy.png" alt="" />
+  <a class="homelink" href="/app/home/" aria-label="หน้ารวมทุกแอป"><img src="/brand/ui/happy.png" alt="" /></a>
   <div><h1>📋 ใบงานแบบตาราง</h1><p>พิมพ์แก้ในช่องได้เลย · แถวบนสุดคือเพิ่มงานใหม่ · เรื่องเงินจดกับม่วงในแชต</p></div>
 </div>
 
