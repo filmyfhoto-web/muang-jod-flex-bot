@@ -22,7 +22,9 @@ const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8'
 
 test('เว็บแอป: manifest เปิดมาที่ตารางงาน (ระบบใหม่) และไอคอนมีไฟล์จริง', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
-  assert.equal(m.start_url, '/app/sheet/'); // เดิม /app/jot/ — ร้านย้ายระบบ 29 พ.ย. 69
+  // 30 พ.ย. 69 "สร้างแอพเพื่อเข้าได้ทั้งหมด...ทุกหน้าในแอพเดียว" — ไอคอนแอป
+  // เปิดมาที่หน้ารวม (เดิม /app/jot/ → /app/sheet/ ตอนย้ายระบบ → /app/home/)
+  assert.equal(m.start_url, '/app/home/');
   assert.equal(m.scope, '/app/');
   assert.equal(m.display, 'standalone');
   assert.equal(m.name, 'ม่วงจดให้');
@@ -65,11 +67,31 @@ test('เว็บแอป: สี่หน้าผูกกันเป็น
     for (const old of ['href="/app/"', '/app/book/', '/app/ledger/', '/app/pos/', '/app/note/', '/app/orders/']) {
       assert.ok(!html.includes(old), `${file} ยังชี้หน้าเกษียณ ${old}`);
     }
+    // แตะรูปม่วงที่หัวหน้า = กลับหน้ารวมทุกแอป (30 พ.ย. 69)
+    assert.ok(html.includes('class="homelink" href="/app/home/"'), `${file} ไม่มีปุ่มกลับหน้ารวม`);
   }
   // สมุดลูกค้าเดิมเด้งมาที่แท็บลูกค้า — หน้าตารางต้องรับ deep link นั้นจริง
   const sheet = read('sheet/index.html');
   assert.ok(sheet.includes("qp.get('cust')"), 'กรองเจ้าจากลิงก์ ?cust=');
   assert.ok(sheet.includes("qp.get('tab') === 'cust'"), 'เปิดแท็บลูกค้าจาก ?tab=cust');
+});
+
+test('หน้ารวมทุกแอป (/app/home): แผ่นครบหกหน้า ไม่แตะ API และสอนติดตั้งเป็นแอป', () => {
+  /* ร้านขอ (30 พ.ย. 69): "สร้างแอพเพื่อเข้าได้ทั้งหมดได้ไหม จะได้เข้าได้
+   * ทุกหน้าในแอพเดียว" — หน้ารวมเป็นหน้าแรกของแอปติดหน้าจอ แตะแผ่นเข้าหน้า */
+  const home = read('home/index.html');
+  for (const href of ['/app/jot/', '/app/sheet/', '/app/price/', '/app/quote/', '/app/game/', '/sign/']) {
+    assert.ok(home.includes(`href="${href}"`), `หน้ารวมขาดแผ่น ${href}`);
+  }
+  // หน้ารวมเป็นหน้าสถิตล้วน: ไม่มี API ไม่มี LIFF — เปิดได้ทันทีไม่ต้องล็อกอิน
+  assert.ok(!home.includes("fetch('/api"), 'หน้ารวมต้องไม่แตะ API');
+  assert.ok(!home.includes('static.line-scdn.net'), 'หน้ารวมไม่ต้องโหลด LIFF');
+  assert.ok(home.includes('href="/app/manifest.webmanifest"'));
+  // สอนติดตั้ง: iPhone บอกทางแชร์ · Android มีปุ่มเมื่อเบราว์เซอร์อนุญาต
+  // และเปิดจากไอคอนแอปแล้วกล่องสอนต้องหาย (display-mode: standalone)
+  assert.ok(home.includes('เพิ่มลงหน้าจอโฮม'));
+  assert.ok(home.includes("addEventListener('beforeinstallprompt'"));
+  assert.ok(home.includes('@media (display-mode: standalone) { .install { display: none; } }'));
 });
 
 /* ร้านย้ำ: "อยากสร้างเป็นแอพออกมาค่ะ แต่ก็สามารถทำงานใน ม่วงจดในไลน์ได้" —
