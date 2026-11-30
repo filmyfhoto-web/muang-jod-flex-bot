@@ -1284,3 +1284,10 @@ test('v18: a name in a list may end in digits; the page has the same rule as the
   assert.match(code, /tailUnitSpaced: new RegExp\(/, 'the page reads "name qty unit" when the name ends in digits');
   assert.match(code, /!\/\\d\{6,\}\/\.test\(nm\)/, 'a run of 6 digits or more is a phone number');
 });
+
+test('v18: the chat loads the newest 400 messages of a thread, oldest first, in all three places that read them (a long chat no longer hides new replies)', () => {
+  assert.match(code, /async function fetchMsgs\(id\)\{\s*const r=await q\(\(\)=>sb\.from\('sale_msgs'\)\.select\('\*'\)\.eq\('thread_id',id\)\.order\('created_at',\{ascending:false\}\)\.limit\(400\)\)/, 'the helper asks for the newest 400 first');
+  assert.match(code, /r\.data=r\.data\.slice\(\)\.reverse\(\)/, 'and turns them oldest first for the screen');
+  assert.equal(code.includes("ascending:true}).limit(400)"), false, 'nothing reads the first 400 any more');
+  assert.equal(code.split('fetchMsgs(id)').length - 1, 4, 'the helper and its three callers (reload, open, refresh)');
+});

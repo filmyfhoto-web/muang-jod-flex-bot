@@ -740,3 +740,23 @@ test('the chat shows the summary card when the list can be read; its button open
   await page.waitForSelector('#so_modal input[data-pf="name"]');
   assert.deepEqual(await page.locator('#so_modal input[data-pf="name"]').evaluateAll((els) => els.map((e) => e.value)), ['กระดาษ A4 คละสี', 'ปากกาเจล สีน้ำเงิน'], 'the review lists what the chat said');
 });
+
+test('a long chat: the newest 400 messages are on screen, oldest first; a new reply is never hidden behind the first 400', skipIt, async () => {
+  const LONG = T(8);
+  await db.query(`insert into sale_threads (id, title, source, stage, unread, last_text, last_at) values ($1, 'แชตยาวทดสอบ', 'manual', 'talk', 0, 'ข้อความที่ 460', now())`, [LONG]);
+  await db.query(`insert into sale_msgs (thread_id, dir, kind, body, created_at) select $1::uuid, 'in', 'text', 'ข้อความที่ ' || g, now() - make_interval(secs => 500 - g) from generate_series(1, 460) g`, [LONG]);
+  // a fresh load (about:blank first, so it is not a same-page hash change): the list is read again, and "ทั้งหมด" shows the long chat whatever the earlier tests left unread
+  await page.goto('about:blank');
+  await page.goto(`${shell.url}/#saleorders`);
+  await page.waitForSelector('#so_tabs .so-tab');
+  await page.locator('#so_tabs .so-tab', { hasText: 'ทั้งหมด' }).click();
+  await page.locator('#so_items .so-row', { hasText: 'แชตยาวทดสอบ' }).waitFor({ timeout: 15000 });
+  await openRow('แชตยาวทดสอบ');
+  await until(async () => (await chatTitle()) === 'แชตยาวทดสอบ', 'the long chat');
+  await until(async () => (await page.locator('#so_msgs .so-bub').count()) === 400, 'the newest 400 messages');
+  const bodies = await page.locator('#so_msgs .so-bub').allInnerTexts();
+  assert.equal(bodies[0], 'ข้อความที่ 61', 'the first one on screen is the 61st: the oldest of the newest 400');
+  assert.equal(bodies.at(-1), 'ข้อความที่ 460', 'the newest message is last');
+  assert.equal(bodies.includes('ข้อความที่ 60'), false, 'the older messages are not read');
+  assert.deepEqual(pageErrors, []);
+});

@@ -8,7 +8,7 @@ begin
   if c is null then
     raise exception 'saleorders: not installed; use apply.sql';
   end if;
-  if md5(c) = '87f58aa1750c507efc4c483850adde55' then
+  if md5(c) = '17f5b93e417e561999a0bbcbfec37b2a' then
     raise notice 'saleorders: already v18, nothing changed';
     return;
   end if;
@@ -881,8 +881,15 @@ begin
     }
   }
 
+  // ข้อความของแชต: ดึง 400 ข้อความ "ล่าสุด" แล้วเรียงจากเก่าไปใหม่ — เดิมดึง 400 ข้อความแรก ทำให้ข้อความใหม่ของทีมหายจากแชตที่ยาว
+  async function fetchMsgs(id){
+    const r=await q(()=>sb.from('sale_msgs').select('*').eq('thread_id',id).order('created_at',{ascending:false}).limit(400))
+    if(!errMsg(r)&&Array.isArray(r.data))r.data=r.data.slice().reverse()
+    return r
+  }
+
   async function reloadMsgs(id){
-    const m=await q(()=>sb.from('sale_msgs').select('*').eq('thread_id',id).order('created_at',{ascending:true}).limit(400))
+    const m=await fetchMsgs(id)
     if(S.sel!==id)return
     if(!errMsg(m)){S.msgs=m.data||[];S.errMsgs=''}
     paintChat()
@@ -907,7 +914,7 @@ begin
     const t=S.list.find(x=>x.id===id)
     if(t&&t.unread>0){q(()=>sb.from('sale_threads').update({unread:0}).eq('id',id)).then(r=>{if(!errMsg(r)){t.unread=0;paintList();paintMTabs()}})}
     const [m,c,o,cs]=await Promise.all([
-      q(()=>sb.from('sale_msgs').select('*').eq('thread_id',id).order('created_at',{ascending:true}).limit(400)),
+      fetchMsgs(id),
       t&&t.customer_id?q(()=>sb.from('customers').select('id,name,phone,line_name,address,tax_id').eq('id',t.customer_id).limit(1)):Promise.resolve({data:[]}),
       q(()=>sb.from('sale_orders').select('*').eq('thread_id',id).order('updated_at',{ascending:false}).limit(30)),
       // การ์ดลูกค้า: ยอดซื้อรวม/จำนวนงาน/งานกำลังทำ นับจากออเดอร์ทุกใบของลูกค้ารายนี้ (ทุกแชต ไม่ใช่แค่แชตนี้) — เงียบถ้าพลาด การ์ดแค่โชว์ "-" ไม่บล็อกหน้า
@@ -1691,7 +1698,7 @@ begin
     if(errMsg(r)||S.sel!==id)return
     const stamp=id+'|'+((r.data&&r.data[0]&&r.data[0].updated_at)||'')
     if(S.openStamp===stamp)return
-    const m=await q(()=>sb.from('sale_msgs').select('*').eq('thread_id',id).order('created_at',{ascending:true}).limit(400))
+    const m=await fetchMsgs(id)
     if(errMsg(m)||S.sel!==id)return
     S.openStamp=stamp
     const rows=m.data||[]

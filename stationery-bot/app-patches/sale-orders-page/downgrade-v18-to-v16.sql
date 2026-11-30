@@ -1,6 +1,6 @@
 -- ย้อนหน้า v18 กลับเป็น v16 ในขั้นเดียว ตรงทุกไบต์ (md5 f1c2063ce020ce5c0b5dfadb216663b1)
 -- · เปลี่ยนเฉพาะคอลัมน์ code (กับ updated_at) ของแถว saleorders · enabled และ seq ไม่เปลี่ยน · โมดูลอื่นไม่ถูกแตะ
--- · ทำเฉพาะเมื่อโค้ดที่เก็บอยู่ตรงกับ v18 ทุกไบต์ (md5 87f58aa1750c507efc4c483850adde55) — ถ้ามีคนแก้ไว้ จะไม่ทับและแจ้งเตือน · รันซ้ำได้
+-- · ทำเฉพาะเมื่อโค้ดที่เก็บอยู่ตรงกับ v18 ทุกไบต์ (md5 17f5b93e417e561999a0bbcbfec37b2a) — ถ้ามีคนแก้ไว้ จะไม่ทับและแจ้งเตือน · รันซ้ำได้
 do $do$
 declare c text;
 begin
@@ -12,7 +12,7 @@ begin
     raise notice 'saleorders: already v16, nothing changed';
     return;
   end if;
-  if md5(c) <> '87f58aa1750c507efc4c483850adde55' then
+  if md5(c) <> '17f5b93e417e561999a0bbcbfec37b2a' then
     raise exception 'saleorders: the stored code is neither v18 nor v16 (it was changed); not overwritten';
   end if;
   update app_modules set code = $so$/* NATTA GROUP · แชตและออเดอร์ (โมดูล saleorders · ตามภาพตัวอย่างของเจ้าของ 3 พ.ย. 2569)
