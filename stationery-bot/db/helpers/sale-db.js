@@ -27,6 +27,8 @@ export const migration012 = () => file('migrations/012_sale_line_images.sql');
 export const reverse012 = () => file('migrations/012_sale_line_images.reverse.sql');
 export const migration010 = () => file('migrations/010_line_webhook_log.sql');
 export const reverse010 = () => file('migrations/010_line_webhook_log.reverse.sql');
+export const migration013 = () => file('migrations/013_sale_line_unsend.sql');
+export const reverse013 = () => file('migrations/013_sale_line_unsend.reverse.sql');
 
 export const PRODUCTION_EXTRAS = `
 alter table public.schools add column if not exists price_special boolean not null default false;

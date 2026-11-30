@@ -7,7 +7,7 @@
 // It records and sends nothing unless saleChat.mode (shop.json / SALECHAT_MODE) is pilot or on; with a database key present it reports the mode (off included) once a minute.
 import { createSerial } from '../serial.js';
 import { createSaleChatStore } from './store.js';
-import { createSaleChatIngest } from './ingest.js';
+import { createSaleChatIngest, transient } from './ingest.js';
 import { createSaleOutbox } from './outbox.js';
 import { createTeamCards } from './team.js';
 import { enabledFor } from '../chatorders.js';
@@ -55,12 +55,35 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     if (lastErr.delete(what)) log.log?.(`[salechat] ${what}: working again`);
   };
 
+  // a database that does not answer for a moment: a note is asked again the way a message is (ingest.js), and given up only after that
+  const unsendWaits = retries ?? [1000, 5000, 15000];
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function withRetry(fn) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fn();
+      } catch (e) {
+        if (attempt >= unsendWaits.length || !transient(e)) throw e;
+        await pause(unsendWaits[attempt]);
+      }
+    }
+  }
+
   // fire and forget: never awaited by the webhook, never throws
   function record(channelKey, ev, token) {
     const who = ev?.source?.userId;
     if (!who) return;
     const mode = cfg().mode;
     if (mode !== 'on' && mode !== 'pilot') return;
+    if (ev.type === 'unsend') {
+      // the customer took a message back (LINE's unsend event): a note under that message in their chat (migration 013); the message stays
+      const mid = String(ev.unsend?.messageId ?? '');
+      if (!mid || !enabledFor(cfg(), who)) return;
+      serial
+        .run(`${channelKey}:${who}`, () => withRetry(() => store.unsend({ channel_key: channelKey, line_message_id: mid })))
+        .catch((e) => log.error?.('[salechat] unsend not saved:', e.message));
+      return;
+    }
     serial
       .run(`${channelKey}:${who}`, () => ingest.handle({ channelKey, token, ev }))
       .catch((e) => log.error?.('[salechat] message not saved:', e.message));

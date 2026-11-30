@@ -43,7 +43,7 @@ export function describeMessage(message = {}) {
 }
 
 // a failure that retrying cannot fix (the database refused the data) is not retried; no answer / a server error is
-const transient = (e) => !e?.code || /^(5|08|53|57|XX)/.test(String(e.code));
+export const transient = (e) => !e?.code || /^(5|08|53|57|XX)/.test(String(e.code));
 
 // store → createSaleChatStore · lineApi → { profile(userId, token), content(messageId, token) } · getConfig() → the current saleChat settings
 // retries → how long to wait before each new try when the database does not answer

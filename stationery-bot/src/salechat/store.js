@@ -21,6 +21,11 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
     async ingest(payload) {
       return must(await db.rpc('sale_line_ingest', { p: payload }), 'ingest');
     },
+    // a customer took a message back (LINE's unsend event): a note under that message in their chat (migration 013); the message stays
+    // → { matched, duplicate, msg_id }
+    async unsend(payload) {
+      return must(await db.rpc('sale_line_unsend', { p: payload }), 'unsend');
+    },
     async putMedia(path, bytes, contentType) {
       must(await db.storage.from(bucket).upload(path, bytes, { contentType, upsert: false }), 'save picture');
     },
