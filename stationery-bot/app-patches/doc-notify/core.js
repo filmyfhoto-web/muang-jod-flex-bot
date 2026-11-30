@@ -1,7 +1,7 @@
 // NATTA GROUP · doc-notify — แจ้งแอดมินเข้า LINE เมื่อครูสั่งเอกสารจากลิงก์ครู (project_docs.origin = 'web')
 // ลอจิกล้วน ๆ (ใช้ได้ทั้ง Deno และ Node) · deps = { store, fetch }
 //   store.getSecret(name)  → ค่าใน app_secrets หรือ null
-//   store.getStaffIds()    → รหัส LINE ของผู้รับ (รายการ line_notify เดียวกับการ์ดออเดอร์หน้าเว็บ)
+//   store.getStaffIds()    → รหัส LINE ของผู้รับ (รายการ doc_notify_staff เท่านั้น แยกจากการ์ดออเดอร์หน้าเว็บ)
 //   store.getDoc(id)       → แถวใน project_docs หรือ null
 // ผู้รับ 1 คน = 1 ข้อความจากโควตา LINE · LINE รับผู้รับได้ไม่เกิน 500 คนต่อการเรียก ระบบแบ่งให้เอง
 // ทำงานเฉพาะเมื่อมีคีย์ push_hook_key ตรงกับฐานข้อมูลเท่านั้น (เรียกจากทริกเกอร์ 011 ไม่ได้จากภายนอก)
