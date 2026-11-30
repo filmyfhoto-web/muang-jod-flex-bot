@@ -4,7 +4,7 @@
 -- · ไม่แก้ตาราง คอลัมน์ นโยบาย หรือฟังก์ชันเดิม · ไม่แตะออเดอร์ (orders) ใบจัดของ หรือสต็อก
 -- · ยิงไปที่ Edge Function doc-notify (ลอจิกอยู่ที่ app-patches/doc-notify) ด้วยกุญแจ push_hook_key ที่อยู่ใน app_secrets
 -- · ถ้าส่งแจ้งเตือนไม่สำเร็จ หรือยังไม่มีกุญแจ การบันทึกใบของครูจะยังสำเร็จเสมอ (ไม่ทำให้ใบหาย)
--- · รันซ้ำได้ (drop ... if exists) · ย้อนกลับ: 011_doc_order_line_notify.reverse.sql
+-- · รันซ้ำได้ (create or replace) · ย้อนกลับ: 011_doc_order_line_notify.reverse.sql
 --
 -- ก่อนรัน: ต้องมี app_secrets (key, value) และ push_hook_key อยู่แล้ว · ต้องเปิด pg_net (ใช้อยู่แล้วกับ 009)
 
@@ -40,7 +40,6 @@ exception when others then
 end
 $fn$;
 
-drop trigger if exists project_docs_line_notify on public.project_docs;
-create trigger project_docs_line_notify
+create or replace trigger project_docs_line_notify
   after insert on public.project_docs
   for each row execute function public.doc_order_line_notify();
