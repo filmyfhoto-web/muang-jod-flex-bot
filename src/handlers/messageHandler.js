@@ -40,6 +40,7 @@ import { statusBySpeech } from '../actions/statusSpeak.js';
 import { parseQuickEdit } from '../utils/quickEdit.js';
 import { quickEditAsk } from '../actions/quickEdit.js';
 import { addCategoryFromChat } from '../actions/manageCategories.js';
+import { claimPair } from '../services/pairService.js';
 
 const DEFAULT_REPLY =
   'สวัสดีค่ะ 💜 ม่วงจดพร้อมช่วยจดงานให้แล้วค่ะ\n' +
@@ -169,6 +170,21 @@ export async function handleTextMessage(event, profile) {
   const menuAction = resolveMenuCommand(text);
   if (menuAction) {
     return handlePostback({ ...event, postback: { data: `action=${menuAction}` } }, profile);
+  }
+
+  /* "จับคู่ 123456" — จับคู่คอมกับม่วง (30 พ.ย. 69 "เด้งเข้าไลน์ตลอด"):
+   * หน้าเว็บบนคอมโชว์เลข 6 หลัก ร้านพิมพ์ส่งมาที่นี่ คอมก็เข้าระบบเองโดย
+   * ไม่ต้องผ่านหน้าล็อกอินของ LINE — คนพิมพ์ผ่านด่านผู้ใช้ของม่วงมาแล้ว
+   * (เจ้าของหรือสมาชิกทีม) สิทธิ์บนเว็บเท่ากับตัวเขาเองเป๊ะ */
+  const pairAsk = /^จับคู่\s*(\d{6})$/.exec(text.trim());
+  if (pairAsk) {
+    const ok = claimPair(pairAsk[1], profile.line_user_id || event.source?.userId);
+    return reply(replyToken, {
+      type: 'text',
+      text: ok
+        ? 'จับคู่คอมสำเร็จแล้วค่ะ 💻✅ กลับไปดูหน้าจอคอมได้เลย ม่วงเปิดประตูให้แล้วนะคะ 💜'
+        : 'เลขจับคู่ไม่ถูกหรือหมดเวลาแล้วค่ะ 🙏 กดขอเลขใหม่บนหน้าจอคอม แล้วพิมพ์ "จับคู่" ตามด้วยเลข 6 หลักส่งมาอีกทีนะคะ',
+    });
   }
 
   // "เพิ่มหมวด 🥤 แก้วสกรีน" — เพิ่มหมวดงานใหม่ของร้านจากแชตได้เลย

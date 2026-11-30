@@ -302,11 +302,19 @@ async function loadList() {
 
 (async function start() {
   try {
-    const cfg = await (await fetch('/api/config')).json();
-    if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');
-    await liff.init({ liffId: cfg.liffId });
-    if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
-    token = liff.getAccessToken();
+    /* คอมที่จับคู่กับม่วงไว้แล้ว (เซสชัน mj-sess จากหน้าใบงาน 30 พ.ย. 69)
+     * ข้ามหน้าล็อกอินของ LINE ไปเลย — ในแอปไลน์ยังใช้ LIFF ตามเดิม */
+    let sess = null;
+    try { sess = localStorage.getItem('mj-sess'); } catch {}
+    if (sess && !/\bLine\//i.test(navigator.userAgent)) {
+      token = sess;
+    } else {
+      const cfg = await (await fetch('/api/config')).json();
+      if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');
+      await liff.init({ liffId: cfg.liffId });
+      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+      token = liff.getAccessToken();
+    }
     $('#app').hidden = false;
     addRow();
     await loadList();
