@@ -106,7 +106,7 @@
       <label class="fl" for="note">โน้ตถึงคู่ค้า (ถ้ามี)</label>
       <textarea id="note" placeholder="เช่น ขอราคาด่วนภายในวันนี้ / งานต้องเสร็จศุกร์นี้" maxlength="500"></textarea>
 
-      <label class="fl">รายละเอียดงาน (ช่องราคาเว้นไว้ให้คู่ค้ากรอก)</label>
+      <label class="fl">รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)</label>
       <div id="rows"></div>
       <button type="button" class="addrow" id="add">＋ เพิ่มรายการ</button>
       <button type="button" class="go" id="create">สร้างลิงก์ขอราคา</button>
@@ -180,9 +180,10 @@ function addRow() {
       <div><span class="sl">สูง</span><input class="r-h" inputmode="decimal" placeholder="เช่น 100" maxlength="20" /></div>
       <div><span class="sl">หน่วย</span><input class="r-su" placeholder="ซม. / ม." maxlength="20" list="mu" /></div>
     </div>
-    <div class="g2">
+    <div class="g3">
       <div><span class="sl">จำนวน</span><input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="เช่น 2" /></div>
       <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน / ชิ้น" maxlength="40" list="units" /></div>
+      <div><span class="sl">ราคา/หน่วย (ถ้ารู้)</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="เว้นได้" /></div>
     </div>
     <div class="g2">
       <div><span class="sl">งานเก็บ 1 (ถ้ามี)</span><input class="r-f1" placeholder="เช่น ตอกตาไก่ 4 มุม" maxlength="120" /></div>
@@ -203,6 +204,9 @@ function collectItems() {
       size: dim + (dim && mu ? ` ${mu}` : ''),
       qty: v('.r-qty'),
       unit: v('.r-unit'),
+      // ราคาที่ร้านรู้แล้ว (30 พ.ย. 69 "เผื่อบางอันเรารู้ราคาแล้ว") — เว้นว่าง
+      // คือของคู่ค้า หน้าคู่ค้าจะโชว์เลขที่ใส่ไว้และรวมยอดให้ตั้งแต่เปิด
+      price: v('.r-price'),
     };
   });
 }
