@@ -306,8 +306,14 @@ async function loadList() {
      * ข้ามหน้าล็อกอินของ LINE ไปเลย — ในแอปไลน์ยังใช้ LIFF ตามเดิม */
     let sess = null;
     try { sess = localStorage.getItem('mj-sess'); } catch {}
-    if (sess && !/\bLine\//i.test(navigator.userAgent)) {
+    const outsideLine = !/\bLine\//i.test(navigator.userAgent);
+    if (sess && outsideLine) {
       token = sess;
+    } else if (outsideLine) {
+      // นอกไลน์แต่ยังไม่จับคู่ — ไปจับคู่เลขที่หน้าใบงาน (ห้ามแตะหน้าล็อกอิน
+      // LINE บนคอม — 30 พ.ย. 69) เสร็จแล้วระบบเด้งกลับมาหน้านี้เอง
+      location.replace('/app/sheet/?back=' + encodeURIComponent('/app/quote/'));
+      return;
     } else {
       const cfg = await (await fetch('/api/config')).json();
       if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');

@@ -151,14 +151,19 @@ test('สายไฟครบ: คำสั่งแชต "จับคู่"
   assert.ok(api.includes("token.startsWith('sess_') ? resolveSession(token)"));
 
   // สามหน้าที่ล็อกอิน: นอกแอปไลน์ใช้เซสชันคอม mj-sess — ในไลน์ยัง LIFF เดิม
+  // และนอกไลน์ที่ยังไม่จับคู่ ต้องไปหน้าจับคู่ ไม่ใช่หน้าล็อกอินของ LINE
+  // (ร้านเจอ access.line.me ค้างในแอปคอม 30 พ.ย. 69 "มันยังขึ้น")
   for (const f of ['../public/liff/quote/index.html', '../public/liff/jot/script.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     assert.ok(src.includes("localStorage.getItem('mj-sess')"), f);
     assert.ok(src.includes('Line\\//i.test(navigator.userAgent)'), f);
+    assert.ok(src.includes("location.replace('/app/sheet/?back="), f + ': นอกไลน์ไม่จับคู่ต้องไปหน้าจับคู่');
   }
   const sheet = readFileSync(new URL('../public/liff/sheet/index.html', import.meta.url), 'utf8');
   for (const needle of ['id="pair"', 'id="pair-code"', 'id="pair-again"', "fetch('/api/pair/start'",
     "'/api/pair/poll?t='", "startsWith('sess_')", 'pairFlow()']) {
     assert.ok(sheet.includes(needle), needle);
   }
+  // จับคู่เสร็จเด้งกลับหน้าที่ส่งมา (?back=) — รับเฉพาะเส้นทางภายใน /app
+  assert.ok(sheet.includes("back.startsWith('/app/') && !back.includes('//') && !back.includes('..')"));
 });
