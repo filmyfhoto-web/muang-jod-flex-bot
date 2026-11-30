@@ -1266,7 +1266,8 @@ $('#btn-reset').onclick = () => {
 };
 $('#btn-close').onclick = () => {
   if (window.liff && liff.isInClient && liff.isInClient()) liff.closeWindow();
-  else history.length > 1 ? history.back() : (location.href = '/app/');
+  // ทางออกสำรองไปหน้าใบงานตาราง (หน้า /app/ เดิมเกษียณ 29-30 พ.ย. 69)
+  else history.length > 1 ? history.back() : (location.href = '/app/sheet/');
 };
 
 $('#qb-save').onclick = save;
@@ -1337,8 +1338,8 @@ $('#d-receipt').onclick = async () => {
 
 $('#d-bill').onclick = () => {
   if (!doneJob) return;
-  // กุญแจบัญชีลูกค้า = ชื่อที่ตัดช่องว่าง/จุด/ขีด (custKey เทียบเท่า accountKey ฝั่งเซิร์ฟเวอร์)
-  location.href = '/app/book/?key=' + encodeURIComponent(custKey(doneJob.customer_name || ''));
+  // สมุดลูกค้าเดิมเกษียณ (30 พ.ย. 69) — เปิดตารางใบงานกรองชื่อเจ้านี้แทน
+  location.href = '/app/sheet/?cust=' + encodeURIComponent(doneJob.customer_name || '');
 };
 
 $('#d-again').onclick = () => {

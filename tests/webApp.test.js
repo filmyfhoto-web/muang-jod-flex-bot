@@ -46,21 +46,25 @@ test('เว็บแอป: หน้าเก่าปิดทางเข้
   assert.ok(block.includes("replace(/\\.html$/, '')"));
 });
 
-test('เว็บแอป: สามหน้าใหม่ผูกกันเป็นแถบเดียว คิดราคา·ใบงาน·ขอราคา และไม่ชี้กลับหน้าเก่า', () => {
-  const pages = { 'price/index.html': '/app/price/', 'sheet/index.html': '/app/sheet/', 'quote/index.html': '/app/quote/' };
+test('เว็บแอป: สี่หน้าผูกกันเป็นแถบเดียว จด·ใบงาน·คิดราคา·ขอราคา และไม่ชี้กลับหน้าเกษียณ', () => {
+  /* 30 พ.ย. 69 ร้านขอหน้าจดระบบเดิมกลับเข้าชุด ("ขอหน้าจดงานระบบเดิมได้ไหมคะ
+   * แต่ใบงานตารางให้เป็นอีกหน้าเป็นรวมใบจดงาน") — แถบล่างจึงเป็นสี่แท็บ
+   * และกฎ "ห้ามมีแท็บจด" ของวันก่อนหน้าถูกยกเลิก */
+  const pages = {
+    'jot/index.html': '/app/jot/', 'sheet/index.html': '/app/sheet/',
+    'price/index.html': '/app/price/', 'quote/index.html': '/app/quote/',
+  };
   for (const [file, self] of Object.entries(pages)) {
     const html = read(file);
-    for (const href of ['/app/price/', '/app/sheet/', '/app/quote/']) {
-      assert.ok(html.includes(`href="${href}"`), `${file} ขาดลิงก์ ${href}`);
-    }
-    assert.ok(html.includes(`class="on" href="${self}"`), `${file} แท็บตัวเองต้องติดสว่าง`);
-    // ห้ามชี้หน้าเกษียณ — จดด่วน (/app/jot) ไม่นับ: ยังมีชีวิตเป็นแผ่นฟอร์ม
-    // (หน้าคิดราคามีปุ่ม "ไปจดเป็นงาน" ส่งเข้าฟอร์มนั้นโดยตั้งใจ)
-    for (const old of ['href="/app/"', '/app/book/', '/app/ledger/', '/app/pos/', '/app/note/', '/app/orders/']) {
-      assert.ok(!html.includes(old), `${file} ยังชี้หน้าเก่า ${old}`);
-    }
     const nav = html.slice(html.indexOf('<nav class="appbar"'), html.indexOf('</nav>'));
-    assert.ok(!nav.includes('/app/jot/'), `${file} แถบล่างต้องไม่มีแท็บจด (ฟอร์มจดด่วนเด้งจากแชต ไม่ใช่แท็บ)`);
+    for (const href of Object.values(pages)) {
+      assert.ok(nav.includes(`href="${href}"`), `${file} ขาดแท็บ ${href}`);
+    }
+    assert.ok(new RegExp(`class="on"[^>]*href="${self}"|href="${self}" class="on"`).test(nav),
+      `${file} แท็บตัวเองต้องติดสว่าง`);
+    for (const old of ['href="/app/"', '/app/book/', '/app/ledger/', '/app/pos/', '/app/note/', '/app/orders/']) {
+      assert.ok(!html.includes(old), `${file} ยังชี้หน้าเกษียณ ${old}`);
+    }
   }
   // สมุดลูกค้าเดิมเด้งมาที่แท็บลูกค้า — หน้าตารางต้องรับ deep link นั้นจริง
   const sheet = read('sheet/index.html');

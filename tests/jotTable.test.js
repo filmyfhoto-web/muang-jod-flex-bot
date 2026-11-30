@@ -62,8 +62,9 @@ test('บันทึกแล้วมี ใบแจ้งยอด/ใบเ
   assert.match(js, /\/api\/jobs\/' \+ encodeURIComponent\(doneJob\.id\) \+ '\/receipt'/);
   assert.match(js, /liff\.openWindow\(\{ url, external: false \}\)/);
 
-  // ใบแจ้งยอด: สมุดของเจ้านี้ ด้วยกุญแจแบบเดียวกับ accountKey ฝั่งเซิร์ฟเวอร์
-  assert.match(js, /'\/app\/book\/\?key=' \+ encodeURIComponent\(custKey\(doneJob\.customer_name/);
+  // งานของเจ้านี้: สมุดลูกค้าเดิมเกษียณ (30 พ.ย. 69) — ปุ่มพาไปตารางใบงาน
+  // กรองชื่อเจ้านั้นแทน (?cust= ของหน้า /app/sheet)
+  assert.match(js, /'\/app\/sheet\/\?cust=' \+ encodeURIComponent\(doneJob\.customer_name/);
   // ไม่มีชื่อลูกค้า = ไม่มีเจ้าให้เปิดสมุด ปุ่มต้องหาย ไม่ใช่พาไปหน้าว่าง
   assert.match(js, /\$\('#d-bill'\)\.hidden = !String\(job\.customer_name/);
 });

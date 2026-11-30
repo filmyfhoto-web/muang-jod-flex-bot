@@ -37,6 +37,19 @@
   .bar h1 { margin: 0; font-size: 16px; }
   .bar p { margin: 0; font-size: 11.5px; color: var(--grey); }
 
+  /* แดชบอร์ดหัวหน้า (ร้านขอ 30 พ.ย. 69: "มีแดชบอร์ดบอกรวมงานเงิน") — ตัวเลขเงิน
+     อ่านอย่างเดียวจาก /ledger ที่เซิร์ฟเวอร์คิด (แหล่งเดียวกับใบลงบัญชี)
+     หน้านี้ไม่คำนวณเงินเองและแก้เงินไม่ได้เหมือนเดิม (V2 §4)
+     สมาชิกทีมไม่เห็นแผ่นเงิน (เจ้าของเท่านั้น — เจอ 403 คือซ่อน) */
+  .dash { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 9px; }
+  .dash .dc { background: var(--card); border: 1px solid var(--line); padding: 9px 11px 10px; }
+  .dash .dc span { display: block; font-size: 11.5px; color: var(--sub); }
+  .dash .dc b { display: block; font-size: 18px; margin-top: 1px; white-space: nowrap; }
+  .dash .dc .u { display: block; width: 26px; height: 3px; margin-top: 5px; }
+  .dash .u.blue { background: var(--accent); }
+  .dash .u.green { background: var(--green); }
+  .dash .u.gold { background: var(--gold); }
+
   .tabs { display: flex; gap: 6px; margin-bottom: 9px; }
   .tabs button { border: 1.5px solid var(--line); background: var(--card); color: var(--sub); font: inherit;
     font-weight: 700; font-size: 13.5px; padding: 8px 16px; cursor: pointer; }
@@ -150,6 +163,11 @@
   <div id="fatal" class="fatal" hidden></div>
 
   <section id="app" hidden>
+    <div class="dash">
+      <div class="dc"><span>งานในมือ</span><b id="d-open">—</b><i class="u blue"></i></div>
+      <div class="dc money" hidden><span>เงินเข้าวันนี้</span><b id="d-got">—</b><i class="u green"></i></div>
+      <div class="dc money" hidden><span>รอเก็บทั้งหมด</span><b id="d-owe">—</b><i class="u gold"></i></div>
+    </div>
     <div class="tabs">
       <button type="button" id="tabb-jobs" aria-selected="true">📋 ใบงาน</button>
       <button type="button" id="tabb-cust" aria-selected="false">👤 ลูกค้า</button>
@@ -188,8 +206,9 @@
 </main>
 
 <nav class="appbar" aria-label="เมนูหลัก">
-  <a href="/app/price/"><span>🧮</span>คิดราคา</a>
+  <a href="/app/jot/"><span>✏️</span>จด</a>
   <a class="on" href="/app/sheet/"><span>📋</span>ใบงาน</a>
+  <a href="/app/price/"><span>🧮</span>คิดราคา</a>
   <a href="/app/quote/"><span>🧾</span>ขอราคา</a>
 </nav>
 
@@ -292,6 +311,23 @@ function paintStats() {
   const open = jobs.filter((j) => j.status !== 'picked_up' && j.status !== 'canceled');
   const ready = open.filter((j) => j.status === 'ready_for_pickup');
   $('#stats').textContent = `ใบงาน ${jobs.length} ใบ · ยังทำอยู่ ${open.length - ready.length} · พร้อมรับ ${ready.length}`;
+  $('#d-open').textContent = `${open.length} งาน`;
+}
+
+/* ── แดชบอร์ดรวมงาน+เงิน (ร้านขอ 30 พ.ย. 69) — เงินอ่านอย่างเดียวจาก /ledger
+ * ที่เซิร์ฟเวอร์คิด (แหล่งเดียวกับใบลงบัญชี — หน้านี้ไม่คำนวณเงินเอง V2 §4)
+ * สมาชิกทีมเจอ 403 = แผ่นเงินสองใบไม่โชว์เลย (เรื่องเงินเป็นของเจ้าของ) ── */
+const thb = (n) => '฿' + Number(n || 0).toLocaleString('th-TH');
+async function loadLedger() {
+  try {
+    const led = await api('/ledger');
+    $('#d-got').textContent = thb(led.total);
+    $('#d-owe').textContent = thb(led.carry?.owed);
+  } catch (err) {
+    if (err.status === 403) return; // สมาชิกทีม — เงินไม่ใช่ของหน้านี้
+    // โหลดพังขีดไว้ ไม่เดาตัวเลขเงิน
+  }
+  for (const el of document.querySelectorAll('.dash .money')) el.hidden = false;
 }
 
 function paintJobs() {
@@ -474,6 +510,7 @@ $('#tabb-cust').onclick = () => showTab('cust');
     if (qp.get('tab') === 'cust') showTab('cust');
     await loadJobs();
     loadCustomers();
+    loadLedger();
   } catch (err) {
     const f = $('#fatal');
     f.textContent = (err && err.message) || 'เปิดหน้านี้ไม่สำเร็จค่ะ';
