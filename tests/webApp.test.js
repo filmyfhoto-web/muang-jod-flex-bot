@@ -41,6 +41,10 @@ test('เว็บแอป: หน้าเก่าปิดทางเข้
     assert.ok(block.includes(key), key);
   }
   assert.ok(block.includes('res.redirect(302'), 'เด้งแบบ 302 — เผื่อร้านขอหน้าไหนคืนภายหลัง');
+  // ลิงก์ liff.line.me/<id>/<หน้า> เปิด /app พร้อม liff.state — ต้องพาไปหน้าที่ขอ
+  // ไม่ใช่กลืนแล้วเด้งเข้าตาราง (บั้กที่ร้านเจอ 30 พ.ย. 69 "เข้าแล้วเด้ง")
+  assert.ok(block.includes("req.query['liff.state']"), 'ประตู LIFF ต้องอ่าน liff.state');
+  assert.ok(block.includes("!state.startsWith('//') && !state.includes('..')"), 'รับเฉพาะเส้นทางภายใน');
   // จดด่วนกับจัดหมวดไม่อยู่ในรายการปิด (ปุ่มในแชตยังใช้)
   assert.ok(!/RETIRED = \{[^}]*jot/s.test(server));
   assert.ok(!/RETIRED = \{[^}]*categories/s.test(server));

@@ -61,6 +61,16 @@ const RETIRED = {
   pos: 'sheet/', note: 'sheet/', orders: 'sheet/',
 };
 app.use('/app', (req, res, next) => {
+  /* ทางเข้า LIFF: liff.line.me/<id>/<หน้า> เปิด endpoint (/app) พร้อมพกชื่อหน้า
+   * มาใน liff.state — เดิมหน้าแดชบอร์ดที่ endpoint ให้ liff.init พาไปต่อ
+   * พอแดชบอร์ดเกษียณ 302 ด้านล่างเคยกลืน state จนทุกลิงก์เด้งเข้าตาราง
+   * (ร้านเจอ 30 พ.ย. 69: "เข้าแล้วเด้ง") — เซิร์ฟเวอร์พาไปหน้าที่ขอเองตรงนี้
+   * รับเฉพาะเส้นทางภายใน /app รูปทรงปกติ กันเด้งออกนอกบ้าน */
+  const state = req.query['liff.state'];
+  if (typeof state === 'string' && /^\/[A-Za-z0-9_\-./]*(\?[^#]*)?$/.test(state)
+    && !state.startsWith('//') && !state.includes('..')) {
+    return res.redirect(302, '/app' + state);
+  }
   const seg = (req.path.split('/').filter(Boolean)[0] || '').replace(/\.html$/, '');
   const dest = RETIRED[seg === 'index' ? '' : seg];
   if (dest !== undefined) return res.redirect(302, '/app/' + dest);
