@@ -45,6 +45,27 @@ export function sameKey(a, b) {
   return r === 0
 }
 
+// รายชื่อผู้รับจากข้อความ JSON ใน app_secrets (รูปแบบ [{id, name}]) · ตัดรายการที่ไม่มีรหัสและรหัสซ้ำ · ผิดรูปแบบ = ไม่มีผู้รับ
+export function parseStaff(raw) {
+  let a = []
+  try {
+    a = JSON.parse(raw || '[]')
+  } catch (_e) {
+    a = []
+  }
+  if (!Array.isArray(a)) return []
+  const seen = new Set()
+  const out = []
+  for (const x of a) {
+    const id = x && x.id ? String(x.id).trim() : ''
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      out.push(id)
+    }
+  }
+  return out
+}
+
 export function createHandler(deps) {
   const store = deps.store
   const doFetch = deps.fetch

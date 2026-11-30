@@ -1,7 +1,7 @@
 // doc-notify: เมื่อครูสั่งเอกสารจากลิงก์ครู แอดมินในรายการ line_notify ได้ข้อความเข้า LINE (ลอจิกใน app-patches/doc-notify/core.js)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHandler, docText, LINE_MULTICAST, MAX_TO } from '../app-patches/doc-notify/core.js'
+import { createHandler, docText, parseStaff, LINE_MULTICAST, MAX_TO } from '../app-patches/doc-notify/core.js'
 
 const KEY = 'k'.repeat(32)
 const DOC = '11111111-2222-4333-8444-555555555555'
@@ -103,6 +103,15 @@ test('a document that does not exist is 404; a body without a document id is 400
   const bad = rig({ docs: { [DOC]: docRow() } })
   assert.equal((await bad.post({ key: KEY })).status, 400)
   assert.equal(bad.calls.length, 0)
+})
+
+test('the recipients are the doc_notify_staff list: only its ids, each once; a broken, empty or missing list sends to nobody', () => {
+  assert.deepEqual(parseStaff('[{"id":"Ua","name":"ฟิล์ม"},{"id":"Ub","name":"หญิง"},{"id":"Ua"}]'), ['Ua', 'Ub'])
+  assert.deepEqual(parseStaff('not json'), [])
+  assert.deepEqual(parseStaff(''), [])
+  assert.deepEqual(parseStaff(null), [])
+  assert.deepEqual(parseStaff('{"id":"Ua"}'), [])
+  assert.deepEqual(parseStaff('[{"name":"no id"}]'), [])
 })
 
 test('the budget line is left out when the document has no budget', () => {
