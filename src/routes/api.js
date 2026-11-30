@@ -49,6 +49,7 @@ import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils
 import { logger, maskUserId } from '../services/logger.js';
 import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
 import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId, quoteFilledMessage } from '../services/quoteService.js';
+import { startPair, consumePair, resolveBrowserSession } from '../services/pairService.js';
 import { publicBaseUrl } from '../utils/brand.js';
 import { saveHandNote, listHandNotes, deleteHandNote } from '../services/noteService.js';
 import { getCheckinSettings, saveCheckinSettings } from '../services/checkinService.js';
@@ -151,7 +152,16 @@ export function orderFieldsOf(draft = {}) {
 }
 
 export function createApiRouter(deps = {}) {
-  const verify = deps.verify || verifyLineAccessToken;
+  /* ด่านล็อกอินรับโทเคนสองพันธุ์ (30 พ.ย. 69 "เด้งเข้าไลน์ตลอด"):
+   * sess_... = เซสชันคอมที่จับคู่ผ่านแชตม่วง (pairService — ไม่แตะหน้า
+   * ล็อกอินของ LINE เลย) นอกนั้นคือโทเคน LIFF ตรวจกับ LINE ตามเดิม
+   * รูปร่างคำตอบเหมือนกัน ({userId: line user id}) ด่านถัด ๆ ไปไม่ต้องรู้จักพันธุ์ */
+  const resolveSession = deps.resolveSession || resolveBrowserSession;
+  const verifyLiff = deps.verify || verifyLineAccessToken;
+  const verify = (token, opts) =>
+    typeof token === 'string' && token.startsWith('sess_') ? resolveSession(token) : verifyLiff(token, opts);
+  const pairStart = deps.pairStart || startPair;
+  const pairConsume = deps.pairConsume || consumePair;
   const resolveProfile = deps.resolveProfile || getOrCreateProfile;
   const create = deps.createJob || createJob;
   const attach = deps.saveAttachment || saveAttachment;
@@ -302,6 +312,28 @@ export function createApiRouter(deps = {}) {
         logger.warn('quote.notify_failed', { quoteId: saved.id, message: err?.message });
       }
       res.json({ ok: true, quote: { ...quoteView(saved), id: undefined } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* ---------- จับคู่คอมกับม่วง (เหนือด่านล็อกอิน — คอมยังไม่มีตัวตนตอนขอรหัส)
+   * คอมขอรหัส → ร้านพิมพ์ "จับคู่ <เลข>" ให้ม่วงในไลน์ → คอมโพลล์รับเซสชัน
+   * ตัวเลขเดี่ยว ๆ ขโมยอะไรไม่ได้: คนเคลมต้องเป็นผู้ใช้ที่ม่วงรู้จัก และ
+   * โทเคนโพลล์อยู่กับคอมเครื่องนั้นเท่านั้น ---------- */
+  router.post('/pair/start', (req, res) => {
+    const p = pairStart();
+    res.set('Cache-Control', 'no-store');
+    res.json({ code: p.code, token: p.token, expiresInSec: p.expiresInSec });
+  });
+
+  router.get('/pair/poll', async (req, res, next) => {
+    try {
+      const out = await pairConsume(String(req.query.t || ''));
+      res.set('Cache-Control', 'no-store');
+      if (out.status === 'expired') return res.status(404).json({ error: 'expired' });
+      if (out.status === 'waiting') return res.json({ status: 'waiting' });
+      res.json({ status: 'ok', session: out.session });
     } catch (err) {
       next(err);
     }

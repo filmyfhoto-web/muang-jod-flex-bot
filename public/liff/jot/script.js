@@ -1476,10 +1476,18 @@ function whenText(ts) {
       pricingEntries = cfg.pricing;
       reclassifyAll();
     }
-    if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID');
-    await liff.init({ liffId: cfg.liffId });
-    if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
-    token = liff.getAccessToken();
+    /* คอมที่จับคู่กับม่วงไว้แล้ว (เซสชัน mj-sess จากหน้าใบงาน 30 พ.ย. 69)
+     * ข้ามหน้าล็อกอินของ LINE — ในแอปไลน์/โหมดด่วนทับแชตยังใช้ LIFF ตามเดิม */
+    let pairedSess = null;
+    try { pairedSess = localStorage.getItem('mj-sess'); } catch {}
+    if (pairedSess && !/\bLine\//i.test(navigator.userAgent)) {
+      token = pairedSess;
+    } else {
+      if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID');
+      await liff.init({ liffId: cfg.liffId });
+      if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
+      token = liff.getAccessToken();
+    }
     $('#bar-sub').textContent = 'บันทึกเข้าบัญชีของคุณ';
     loadCustomers(); // ชื่อลูกค้าเดิมไว้เติมอัตโนมัติ — ไม่ต้องรอ ฟอร์มใช้ได้เลย
     loadPricing(); // หน่วยราคาของหมวด/คำที่ร้านตั้งเอง — ระหว่างรอใช้ชุดตั้งต้น

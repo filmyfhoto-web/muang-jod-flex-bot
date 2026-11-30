@@ -90,6 +90,21 @@
   .empty { padding: 26px 12px; text-align: center; color: var(--grey); }
   .fatal { text-align: center; color: var(--sub); padding: 30px 10px; }
 
+  /* จับคู่คอมกับม่วง (30 พ.ย. 69 "เด้งเข้าไลน์ตลอด") — นอกไลน์ไม่พึ่งหน้า
+     ล็อกอินของ LINE อีกแล้ว: โชว์เลข 6 หลัก ให้พิมพ์ "จับคู่ <เลข>" ส่งให้ม่วง
+     ในไลน์มือถือ แล้วจอนี้เข้าระบบเอง */
+  .pairwrap { display: flex; justify-content: center; padding: 34px 10px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); padding: 20px 22px 18px; max-width: 420px; }
+  .pcard h2 { margin: 0 0 4px; font-size: 16.5px; }
+  .pcard .psub { margin: 0; color: var(--sub); font-size: 12.5px; }
+  .pcode { font-size: 44px; font-weight: 800; letter-spacing: 10px; text-align: center;
+    color: var(--accent); background: var(--tint); padding: 10px 6px 10px 16px; margin: 14px 0 12px; }
+  .pcard ol { margin: 0 0 10px; padding-left: 22px; font-size: 14px; }
+  .pcard ol b { color: var(--accent); }
+  .pwait { color: var(--grey); font-size: 12.5px; margin: 0; }
+  #pair-again { border: 0; background: var(--gold); color: #fff; font: inherit; font-weight: 800;
+    padding: 9px 16px; cursor: pointer; margin-top: 8px; }
+
   /* ลูกค้า */
   #tab-cust table { min-width: 420px; }
   #tab-cust td { padding: 8px 10px; }
@@ -163,6 +178,21 @@
 <main>
   <div id="fatal" class="fatal" hidden></div>
 
+  <div class="pairwrap" id="pair" hidden>
+    <div class="pcard">
+      <h2>💻 จับคู่คอมกับม่วง</h2>
+      <p class="psub">ทำครั้งเดียว เครื่องนี้จะเข้าได้ตลอด ไม่ต้องล็อกอิน LINE บนคอมเลยค่ะ</p>
+      <div class="pcode" id="pair-code">· · · · · ·</div>
+      <ol>
+        <li>หยิบ<b>มือถือ</b> เปิดไลน์ ห้องแชต <b>ม่วงจดให้</b></li>
+        <li>พิมพ์ <b>จับคู่ <span id="pair-code2"></span></b> แล้วส่ง</li>
+        <li>จอนี้จะเข้าระบบเองทันที</li>
+      </ol>
+      <p class="pwait">รอจับคู่อยู่ค่ะ… <span id="pair-left"></span></p>
+      <button type="button" id="pair-again" hidden>ขอเลขใหม่</button>
+    </div>
+  </div>
+
   <section id="app" hidden>
     <div class="dash">
       <div class="dc"><span>งานในมือ</span><b id="d-open">—</b><i class="u blue"></i></div>
@@ -223,6 +253,13 @@ import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js';
 const $ = (s, el) => (el || document).querySelector(s);
 let token = null;
 
+/* เซสชันคอมที่จับคู่ผ่านแชตม่วง — เก็บในเครื่องนี้เครื่องเดียว อ่าน/เขียนพลาดได้
+ * (โหมดส่วนตัว ฯลฯ) หน้าแค่กลับไปโชว์การ์ดจับคู่ใหม่ ไม่พัง */
+const SESS_KEY = 'mj-sess';
+const sessGet = () => { try { return localStorage.getItem(SESS_KEY); } catch { return null; } };
+const sessSet = (v) => { try { v === null ? localStorage.removeItem(SESS_KEY) : localStorage.setItem(SESS_KEY, v); } catch {} };
+const inLineApp = /\bLine\//i.test(navigator.userAgent); // เปิดในแอปไลน์ = ใช้ LIFF ตามเดิม
+
 function toast(msg, isErr) {
   const t = $('#toast');
   t.textContent = msg;
@@ -237,6 +274,12 @@ async function api(path, opts = {}) {
     headers: { Authorization: 'Bearer ' + token, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
   });
   if (!res.ok) {
+    // เซสชันคอมหมดอายุ/ถูกริบ → ล้างทิ้งแล้วกลับไปหน้าจับคู่ใหม่ ไม่ค้างตาย
+    if (res.status === 401 && String(token).startsWith('sess_')) {
+      sessSet(null);
+      location.reload();
+      return new Promise(() => {});
+    }
     const body = await res.json().catch(() => ({}));
     const err = new Error(body.message || body.error || 'เกิดข้อผิดพลาด');
     err.status = res.status;
@@ -244,6 +287,37 @@ async function api(path, opts = {}) {
     throw err;
   }
   return res.json();
+}
+
+/* ── จับคู่คอม (30 พ.ย. 69): โชว์เลข 6 หลัก → ร้านพิมพ์ "จับคู่ <เลข>" ให้ม่วง
+ * ในไลน์มือถือ → โพลล์จนได้เซสชัน — ไม่แตะหน้าล็อกอินของ LINE เลย ── */
+async function pairFlow() {
+  $('#pair').hidden = false;
+  for (;;) {
+    const st = await (await fetch('/api/pair/start', { method: 'POST' })).json();
+    $('#pair-code').textContent = st.code;
+    $('#pair-code2').textContent = st.code;
+    $('#pair-again').hidden = true;
+    let left = Number(st.expiresInSec) || 300;
+    while (left > 0) {
+      $('#pair-left').textContent = `(เลขนี้ใช้ได้อีก ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} นาที)`;
+      const r = await fetch('/api/pair/poll?t=' + encodeURIComponent(st.token));
+      if (r.status === 404) break; // หมดอายุ — วนขอเลขใหม่เมื่อร้านกด
+      if (r.ok) {
+        const body = await r.json().catch(() => ({}));
+        if (body.status === 'ok' && body.session) {
+          sessSet(body.session);
+          $('#pair').hidden = true;
+          return body.session;
+        }
+      }
+      await new Promise((ok) => setTimeout(ok, 2000));
+      left -= 2;
+    }
+    $('#pair-left').textContent = '(เลขหมดอายุแล้ว — กดขอเลขใหม่ได้เลยค่ะ)';
+    $('#pair-again').hidden = false;
+    await new Promise((ok) => { $('#pair-again').onclick = ok; });
+  }
 }
 
 /* ── ข้อมูล ── */
@@ -494,14 +568,21 @@ $('#tabb-cust').onclick = () => showTab('cust');
 (async function start() {
   try {
     const e2e = new URLSearchParams(location.search).get('e2e-token');
+    const sess = sessGet();
     if (e2e) {
       token = e2e;
-    } else {
+    } else if (sess) {
+      token = sess; // คอมที่จับคู่ไว้แล้ว — เข้าเลย (หมดอายุค่อยเด้งกลับหน้าจับคู่เอง)
+    } else if (inLineApp) {
+      // ในแอปไลน์: LIFF ล็อกอินให้เองเงียบ ๆ เหมือนเดิม
       const cfg = await (await fetch('/api/config')).json();
       if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF_ID ค่ะ');
       await liff.init({ liffId: cfg.liffId });
       if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
       token = liff.getAccessToken();
+    } else {
+      // นอกไลน์ (คอม/เบราว์เซอร์): จับคู่ผ่านแชตม่วง — ไม่พึ่งหน้าล็อกอิน LINE
+      token = await pairFlow();
     }
     $('#app').hidden = false;
     // ลิงก์ชี้ลึกจากแชต/หน้าเก่าที่เกษียณ (29 พ.ย. 69): ?cust=ชื่อ กรองเจ้านั้น
