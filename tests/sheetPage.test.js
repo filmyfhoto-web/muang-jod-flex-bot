@@ -88,3 +88,17 @@ test('ตารางใบงาน: ปุ่ม 🧮 ท้ายเลขง
   assert.ok(page.includes("`/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`"));
   assert.ok(page.includes('#grid .rowcalc'), 'โหมดการ์ดมือถือต้องมีปุ่มนี้แบบแตะง่ายด้วย');
 });
+
+test('ตารางใบงาน: 🖼 ใบงานเป็นรูป — รายละเอียดเต็ม+ราคาพิมพ์ลงรูป ไม่บันทึกเข้าระบบ (ร้านขอ 1 ธ.ค. 69)', () => {
+  // "มันควรจะดูรายละเอียดเป็นรูปภาพได้เพราะส่งราคาให้ลูกค้าค่ะ"
+  for (const id of ['jobimg', 'ji-img', 'ji-price', 'ji-share', 'ji-dl', 'ji-close']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('class="rowpic" data-pic'));
+  assert.ok(page.includes('function jobImage'));
+  // ช่องราคาเป็นของรูปอย่างเดียว: เปิดใหม่ล้างว่างทุกครั้ง และไม่มีทางไป API
+  assert.ok(page.includes('ราคา (ขึ้นบนรูป · ไม่บันทึก)'));
+  assert.ok(page.includes("$('#ji-price').value = ''; // ราคาเริ่มว่างทุกครั้ง — ไม่จำ ไม่บันทึก"));
+  // ชื่อไฟล์ดาวน์โหลดพกเลขงาน
+  assert.ok(page.includes('`ใบงาน-${j.no || \'งาน\'}.png`'));
+});
