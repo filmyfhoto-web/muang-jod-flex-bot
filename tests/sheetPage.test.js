@@ -81,3 +81,10 @@ test('ตารางใบงาน: ทางเข้า open_sheet ครบ
   const handler = readFileSync(new URL('../src/handlers/postbackHandler.js', import.meta.url), 'utf8');
   assert.match(handler, /case 'open_sheet':\n\s*return openSheet\(ctx\);/);
 });
+
+test('ตารางใบงาน: ปุ่ม 🧮 ท้ายเลขงานพาไปคิดราคาพร้อมชื่อลูกค้า/ชื่องาน (ร้านขอ 1 ธ.ค. 69)', () => {
+  // "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้อ่ะ" — สะพานจากแถวงาน → เครื่องคิดราคา
+  assert.ok(page.includes('class="rowcalc"'));
+  assert.ok(page.includes("`/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`"));
+  assert.ok(page.includes('#grid .rowcalc'), 'โหมดการ์ดมือถือต้องมีปุ่มนี้แบบแตะง่ายด้วย');
+});

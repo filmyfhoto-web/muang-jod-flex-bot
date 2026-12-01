@@ -74,6 +74,10 @@
   tr.off td { background: #F4F5F7; color: var(--grey); }
   td.ro { padding: 7px 9px; white-space: nowrap; color: var(--sub); }
   td.no { font-weight: 700; color: var(--green); background: #EAF7EF; }
+  /* 🧮 ท้ายเลขงาน → เครื่องคิดราคา พกชื่อลูกค้า/ชื่องานไปด้วย (ร้านขอ 1 ธ.ค. 69
+     "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้") */
+  .rowcalc { text-decoration: none; font-size: 13px; margin-left: 4px; opacity: .75; }
+  .rowcalc:hover { opacity: 1; }
   td input, td select, td .lz { font: inherit; font-size: 13.5px; color: var(--ink); width: 100%;
     border: 0; background: transparent; padding: 7px 9px; }
   td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
@@ -134,6 +138,7 @@
     /* ทุกกฎนำหน้าด้วย #grid — ไม่งั้นแพ้ #grid td ด้านบน (เคยทำให้ช่องว่าง
        c-pad ไม่หาย ไปแย่งช่องแรกของกริดจนแถวครีมเพี้ยนทั้งใบ) */
     #grid .c-no { order: 10; font-size: 14px; padding: 1px 0 0; }
+    #grid .rowcalc { font-size: 17px; margin-left: 8px; opacity: 1; padding: 2px 4px; }
     #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
     #grid .c-cust { order: 30; grid-column: 1 / -1; }
     #grid .c-title { order: 40; grid-column: 1 / -1; }
@@ -353,9 +358,10 @@ function rowHtml(j) {
       ? `<select data-k="fulfillment"><option value=""${!v ? ' selected' : ''}>—</option><option value="pickup"${v === 'pickup' ? ' selected' : ''}>รับเอง</option><option value="delivery"${v === 'delivery' ? ' selected' : ''}>จัดส่ง</option></select>`
       : `<input data-k="${k}" value="${esc(v || '')}" placeholder="${ph}" />`)
     : `<button type="button" class="lz" data-hydrate>···</button>`);
+  const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`;
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
-      <td class="c-no ro no">${esc(j.no || '')}</td>
+      <td class="c-no ro no">${esc(j.no || '')}<a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a></td>
       <td class="c-rec ro">${thDate(j.received)}</td>
       <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
       <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
