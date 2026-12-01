@@ -70,7 +70,8 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   assert.ok(page.includes('function bahtText(n)'));
   assert.ok(page.includes("'เอ็ด'") && page.includes("'ยี่สิบ'") && page.includes("'สตางค์'"));
   assert.ok(page.includes('function quoteImage()'));
-  assert.ok(page.includes('bahtText(c.total)'), 'ยอดตัวอักษรอยู่บนรูป');
+  // 1 ธ.ค. 69: รูปรองรับใบรวมหลายรายการ — ยอดท้ายใบเปลี่ยนชื่อเป็น sum (รวมรายการ หรือชิ้นเดียว)
+  assert.ok(page.includes('bahtText(sum)'), 'ยอดตัวอักษรอยู่บนรูป');
   // รูปของลูกค้า (ร้านสั่ง 29 พ.ย. 69): ไม่โชว์เรทต่อ ตร.ม. — เห็นแค่ราคา/ชิ้น
   // หัวรูปเป็น "ร้านนัฐภรณ์ เชียงกลาง" + บรรทัดกำกับว่าเป็นใบเสนอราคา ไม่ใช่เอกสารออกจริง
   assert.ok(page.includes('ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น'));
@@ -96,4 +97,24 @@ test('คิดราคา: ทางเข้า open_price ครบวงจ
   assert.ok(links.includes("liffPage('price')"));
   const handler = readFileSync(new URL('../src/handlers/postbackHandler.js', import.meta.url), 'utf8');
   assert.match(handler, /case 'open_price':\n\s*return openPrice\(ctx\);/);
+});
+
+test('คิดราคา: รายการหลายป้ายรวมยอด + แก้ราคาได้ + บริบทจากตาราง (ร้านขอ 1 ธ.ค. 69)', () => {
+  /* "เพิ่มการคิดราคาพร้อมกันหลายๆป้ายแล้วรวมเงินให้หน่อย และสามารถแก้ราคาได้"
+   * + "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้" — ตัวเลข/พฤติกรรมจริงยืนยันใน price-smoke.mjs */
+  for (const id of ['btn-add', 'cartbox', 'list-rows', 'list-n', 'list-total', 'list-clear', 'ctxbar', 'ctx-who', 'ctx-x']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  // รายการอยู่ข้ามการสลับหน้า (ปิดแท็บแล้วหาย) — ยังเป็นหน้าจำลองฝั่งเครื่องล้วนเหมือนเดิม
+  assert.ok(page.includes("const CART_KEY = 'mj-price-cart'"));
+  assert.ok(page.includes('sessionStorage.getItem(CART_KEY'));
+  // ข้อความไลน์โหมดหลายรายการ: บรรทัดละป้าย + บรรทัดรวม (ขึ้นบรรทัดจริงด้วย pre-line)
+  assert.ok(page.includes('รวม ${cart.length} รายการ = ${baht(cartTotal())} บาท'));
+  assert.ok(page.includes('white-space: pre-line'));
+  // แก้ราคารายบรรทัดด้วยมือ = เลขนั้นคือตัวจริง (ยอดรวม/ข้อความ/รูปตามที่แก้)
+  assert.ok(page.includes('cart[i].price = Math.max(0, Number(e.target.value) || 0)'));
+  // บริบทจากปุ่ม 🧮 ในตาราง (?cust/?job) ติดหัวข้อความ/รูป และถอดออกได้
+  assert.ok(page.includes("qp.get('cust')") && page.includes("qp.get('job')"));
+  assert.ok(page.includes('history.replaceState'));
+  assert.ok(page.includes("rows.unshift(['cust', `สำหรับ: ${ctxLine()}`])"), 'ชื่อลูกค้าขึ้นบนรูปด้วย');
 });

@@ -50,12 +50,31 @@
   .bk b { color: var(--ink); }
   .bk div { padding: 1px 0; }
 
-  .msg { background: #E7F4EC; border: 1.5px solid var(--green); padding: 10px 12px; font-size: 14px; }
+  .msg { background: #E7F4EC; border: 1.5px solid var(--green); padding: 10px 12px; font-size: 14px; white-space: pre-line; }
   .btns { display: flex; gap: 7px; margin-top: 9px; }
   .btns button, .btns a { flex: 1; text-align: center; border: 1.5px solid var(--accent); background: var(--card);
     color: var(--accent); font: inherit; font-weight: 700; font-size: 13.5px; padding: 10px 6px; cursor: pointer;
     text-decoration: none; }
   .btns .main { background: var(--gold); border-color: var(--gold); color: #fff; }
+
+  /* รายการหลายป้ายรวมใบเดียว (ร้านขอ 1 ธ.ค. 69) — ตะกร้าอยู่ท้ายการ์ดราคา */
+  .keep { margin-top: 12px; width: 100%; border: 1.5px dashed #D5527C; background: #fff; color: #B3284F;
+    font: inherit; font-weight: 700; font-size: 13.5px; padding: 9px 6px; cursor: pointer; }
+  .cartbox { margin-top: 12px; border-top: 2px dashed #E5B8C6; padding-top: 10px; text-align: left; }
+  .cartbox h3 { margin: 0 0 4px; font-size: 13px; color: #8A2C4C; font-weight: 700; }
+  .li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
+  .li .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .li input { width: 88px; text-align: right; padding: 6px 8px; font-weight: 700; }
+  .li .x { border: 0; background: none; color: var(--red); font: inherit; font-size: 15px; cursor: pointer; padding: 2px 4px; }
+  .lsum { text-align: right; font-size: 14px; margin-top: 8px; }
+  .lsum b { font-size: 24px; color: #B3284F; }
+  .lclear { border: 0; background: none; color: var(--grey); font: inherit; font-size: 12.5px; cursor: pointer;
+    padding: 4px 0 0; text-decoration: underline; }
+  /* แถบบอกว่ากำลังคิดให้ลูกค้าคนไหน (ตามมาจากปุ่ม 🧮 ในตารางงาน) */
+  .ctxbar { width: calc(100% - 24px); max-width: 430px; margin: 0 auto 10px; padding: 8px 12px; background: #FFF4E8;
+    border: 1.5px solid var(--gold); display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .ctxbar b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ctxbar button { border: 0; background: none; color: var(--grey); font: inherit; font-size: 15px; cursor: pointer; padding: 0 2px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: right; }
@@ -102,13 +121,13 @@
     cursor: pointer; text-align: center; text-decoration: none; background: #fff; color: var(--ink); }
   #iv-share { background: var(--gold); color: #fff; }
   @media (min-width: 820px) {
-    main, .bar { max-width: 740px; }
+    main, .bar, .ctxbar { max-width: 740px; }
     .appbar { padding-left: max(14px, calc((100% - 740px) / 2)); padding-right: max(14px, calc((100% - 740px) / 2)); }
   }
   /* จอคอม (ร้านถาม 29 พ.ย. 69 "ระบบจอคอมเป็นแบบไหน"): จัดแบบภาพต้นแบบของร้าน
      — ฟอร์มอยู่ซ้าย ราคากับของที่เหลือเรียงฝั่งขวา เห็นราคาตลอดโดยไม่ต้องเลื่อน */
   @media (min-width: 980px) {
-    main, .bar { max-width: 1120px; }
+    main, .bar, .ctxbar { max-width: 1120px; }
     /* ร้านขอสลับข้าง (29 พ.ย. 69): ราคาอยู่ซ้าย ฟอร์มกรอกอยู่ขวามือ */
     main { display: grid; grid-template-columns: 1fr 430px; gap: 12px; align-items: start; }
     .card, details { margin-bottom: 0; }
@@ -128,6 +147,8 @@
   <a class="homelink" href="/app/home/" aria-label="หน้ารวมทุกแอป"><img src="/brand/ui/happy.png" alt="" /></a>
   <div><h1>🧮 คิดราคาด่วน</h1><p>พิมพ์ขนาดแล้วราคาขึ้นทันที · ระบบจำลอง เรทแก้ได้ล่างสุด</p></div>
 </div>
+
+<div class="ctxbar" id="ctxbar" hidden>🧮 คิดราคาให้ <b id="ctx-who"></b><button type="button" id="ctx-x" aria-label="เลิกผูกกับงานนี้">✕</button></div>
 
 <main>
   <div class="card" id="card-form">
@@ -155,6 +176,13 @@
   <div class="card total" id="card-total">
     <div class="n">ราคา <span id="out-total">0</span> <small>บาท</small></div>
     <div class="bk" id="out-break"></div>
+    <button type="button" class="keep" id="btn-add">➕ เก็บลงรายการ — คิดหลายป้ายรวมยอด</button>
+    <div class="cartbox" id="cartbox" hidden>
+      <h3>รายการที่เก็บไว้ (แก้ตัวเลขราคาในช่องได้เลย)</h3>
+      <div id="list-rows"></div>
+      <div class="lsum">รวม <span id="list-n">0</span> รายการ = <b id="list-total">0</b> <small>บาท</small></div>
+      <button type="button" class="lclear" id="list-clear">ล้างรายการทั้งหมด</button>
+    </div>
   </div>
 
   <div class="card" id="card-msg">
@@ -239,6 +267,84 @@ function toast(msg) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => (t.className = 'toast'), 2400);
 }
+
+/* ── สะพานจากตารางงาน + รายการหลายป้าย (ร้านขอ 1 ธ.ค. 69) ───────────────
+ * "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้" → ปุ่ม 🧮 ท้ายแถวในใบงานพามาหน้านี้
+ * พร้อม ?cust/?job ติดหัวข้อความ/รูปให้ (กด ✕ ถอดได้)
+ * "เพิ่มการคิดราคาพร้อมกันหลายๆป้ายแล้วรวมเงินให้หน่อย และสามารถแก้ราคาได้"
+ * → เก็บผลคิดทีละป้ายลงรายการ แก้ราคารายบรรทัดเองได้ ยอดรวม/ข้อความ/รูปตามที่แก้
+ * รายการเก็บใน sessionStorage: สลับไปหน้าอื่นแล้วกลับมายังอยู่ ปิดแท็บแล้วหาย */
+const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const qp = new URLSearchParams(location.search);
+let ctx = { cust: (qp.get('cust') || '').trim(), job: (qp.get('job') || '').trim() };
+if (!ctx.cust && !ctx.job) ctx = null;
+const ctxLine = () => (ctx ? [ctx.cust ? `คุณ${ctx.cust}` : '', ctx.job].filter(Boolean).join(' · ') : '');
+$('#ctx-x').onclick = () => {
+  ctx = null;
+  $('#ctxbar').hidden = true;
+  history.replaceState(null, '', location.pathname);
+  paint();
+};
+
+const CART_KEY = 'mj-price-cart';
+let cart = [];
+try {
+  const saved = JSON.parse(sessionStorage.getItem(CART_KEY) || '[]');
+  if (Array.isArray(saved)) cart = saved.filter((x) => x && typeof x.label === 'string');
+} catch {}
+const saveCart = () => { try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} };
+const cartTotal = () => cart.reduce((s, it) => s + (Number(it.price) || 0), 0);
+const lineLabel = (c, inp) =>
+  `${c.p.name} ${c.sizeText} × ${inp.qty}${c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : ''}`;
+
+function renderOutLine(cur) {
+  const head = ctx ? ctxLine() + '\n' : '';
+  const tail = `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
+  if (cart.length) {
+    $('#out-line').textContent = head
+      + cart.map((it, i) => `${i + 1}) ${it.label} = ${baht(Number(it.price) || 0)} บาท`).join('\n')
+      + `\nรวม ${cart.length} รายการ = ${baht(cartTotal())} บาท ${tail}`;
+  } else if (cur) {
+    $('#out-line').textContent = `${head}${lineLabel(cur.c, cur.inp)} = ${baht(cur.c.total)} บาท ${tail}`;
+  }
+}
+
+function paintCart() {
+  $('#cartbox').hidden = !cart.length;
+  $('#list-rows').innerHTML = cart.map((it, i) => `
+    <div class="li"><span class="t">${i + 1}) ${escH(it.label)}</span>
+      <input class="lp" type="number" inputmode="decimal" min="0" step="1" data-i="${i}" value="${Number(it.price) || 0}" aria-label="ราคารายการที่ ${i + 1}" />
+      <button type="button" class="x" data-x="${i}" aria-label="ลบรายการที่ ${i + 1}">✕</button></div>`).join('');
+  $('#list-n').textContent = String(cart.length);
+  $('#list-total').textContent = baht(cartTotal());
+}
+
+$('#btn-add').onclick = () => {
+  const inp = readInput();
+  if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return toast('ใส่ขนาดให้ครบก่อน แล้วค่อยเก็บลงรายการนะคะ');
+  const c = calc(inp);
+  cart.push({ label: lineLabel(c, inp), price: c.total });
+  saveCart(); paintCart(); paint();
+  toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดป้ายต่อไปได้เลยค่ะ`);
+};
+$('#list-rows').addEventListener('input', (e) => {
+  const i = Number(e.target.dataset.i);
+  if (!cart[i]) return;
+  cart[i].price = Math.max(0, Number(e.target.value) || 0); // แก้มือแล้วเลขนี้คือตัวจริง
+  saveCart();
+  $('#list-total').textContent = baht(cartTotal());
+  // ข้อความไลน์ตามมาจากตัวดัก input ทั้งหน้า (paint) — ไม่วาดแถวซ้ำ กันหลุดโฟกัสช่องที่พิมพ์
+});
+$('#list-rows').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-x]');
+  if (!x) return;
+  cart.splice(Number(x.dataset.x), 1);
+  saveCart(); paintCart(); paint();
+});
+$('#list-clear').onclick = () => {
+  if (!confirm('ล้างรายการที่เก็บไว้ทั้งหมดเลยนะคะ?')) return;
+  cart = []; saveCart(); paintCart(); paint();
+};
 
 /* ── ตั้งค่า (ของจำลอง แก้ได้ เก็บเฉพาะเครื่องนี้) ─────────────────────── */
 const KEY = 'mj-price-v1';
@@ -350,7 +456,7 @@ function paint() {
   const direct = inp.unit === 'sqm';
   $('#lbl-w').textContent = direct ? 'พื้นที่ (ตร.ม.)' : 'กว้าง';
   $('#cell-h').style.visibility = direct ? 'hidden' : '';
-  if (!inp.w || (!direct && !inp.h)) { $('#out-total').textContent = '—'; return; }
+  if (!inp.w || (!direct && !inp.h)) { $('#out-total').textContent = '—'; renderOutLine(null); return; }
   const c = calc(inp);
   $('#out-total').textContent = baht(c.total);
   const lines = [
@@ -364,10 +470,7 @@ function paint() {
   ].filter(Boolean);
   $('#out-break').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
 
-  const addonTxt = c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : '';
-  $('#out-line').textContent =
-    `${c.p.name} ${c.sizeText} × ${inp.qty}${addonTxt} = ${baht(c.total)} บาท ` +
-    `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
+  renderOutLine({ c, inp });
 
   const jot = new URL('/app/jot/', location.origin);
   jot.searchParams.set('quick', '1');
@@ -505,24 +608,52 @@ function bahtText(n) {
 
 /* ── รูปใบเสนอราคา: วาดเองบนแคนวาส (ทางเดียวกับใบเสร็จ — รูปส่งเข้าแชตได้เลย) ── */
 function quoteImage() {
-  const inp = readInput();
-  const c = calc(inp);
   const W = 680, M = 40, SCALE = 2;
+  const F = (w, size) => `${w} ${size}px 'Noto Sans Thai', 'Thonburi', sans-serif`;
   const rows = [];
-  rows.push(['item', `${c.p.name}`]);
-  rows.push(['sub', `ขนาด ${c.sizeText} · พื้นที่ ${c.sqm.toFixed(2)} ตร.ม./ชิ้น`]);
-  // เรทต่อ ตร.ม. เป็นเรื่องภายในร้าน — บนรูปให้ลูกค้าเห็นแค่ราคา/ชิ้น (ร้านสั่ง 29 พ.ย. 69)
-  rows.push(['sub', `ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
-  for (const a of c.addons) rows.push(['sub', `งานเก็บ: ${a.name}${a.price ? ` +${baht(a.price)} บาท${a.per === 'piece' ? '/ชิ้น' : ' (เหมางาน)'}` : ' (ฟรี)'}`]);
-  // "งานด่วน" ไม่ขึ้นบนรูปลูกค้า (ร้านสั่ง 29 พ.ย. 69) — ค่าด่วนรวมอยู่ในยอดท้ายเงียบ ๆ
-  if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
-  const H = 308 + rows.length * 34; // สูงพอดีเนื้อหา: หัว 128 + แถวละ 34 + ท่อนยอด/กำกับ/ขอบล่าง 180
+  let sum; // ยอดท้ายใบ: รายการรวม หรือชิ้นที่กำลังคิดอยู่
+  if (cart.length) {
+    // ใบรวมหลายรายการ (ร้านขอ 1 ธ.ค. 69) — บรรทัดละป้าย ราคาที่แก้มือแล้วคือตัวจริง
+    for (const [i, it] of cart.entries()) rows.push(['line', `${i + 1}) ${it.label}`, `${baht(Number(it.price) || 0)} บาท`]);
+    sum = cartTotal();
+  } else {
+    const inp = readInput();
+    const c = calc(inp);
+    sum = c.total;
+    rows.push(['item', `${c.p.name}`]);
+    rows.push(['sub', `ขนาด ${c.sizeText} · พื้นที่ ${c.sqm.toFixed(2)} ตร.ม./ชิ้น`]);
+    // เรทต่อ ตร.ม. เป็นเรื่องภายในร้าน — บนรูปให้ลูกค้าเห็นแค่ราคา/ชิ้น (ร้านสั่ง 29 พ.ย. 69)
+    rows.push(['sub', `ราคา ${baht(c.perPiece)} บาท/ชิ้น × ${inp.qty} ชิ้น`]);
+    for (const a of c.addons) rows.push(['sub', `งานเก็บ: ${a.name}${a.price ? ` +${baht(a.price)} บาท${a.per === 'piece' ? '/ชิ้น' : ' (เหมางาน)'}` : ' (ฟรี)'}`]);
+    // "งานด่วน" ไม่ขึ้นบนรูปลูกค้า (ร้านสั่ง 29 พ.ย. 69) — ค่าด่วนรวมอยู่ในยอดท้ายเงียบ ๆ
+    if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
+  }
+  if (ctx) rows.unshift(['cust', `สำหรับ: ${ctxLine()}`]);
+  // บรรทัดรายการยาว ๆ ห่อให้พอดีหน้ากระดาษ — วัดด้วยฟอนต์จริงก่อนคำนวณความสูง
+  const meas = document.createElement('canvas').getContext('2d');
+  const draw = [];
+  for (const r of rows) {
+    if (r[0] !== 'line') { draw.push(r); continue; }
+    meas.font = F(700, 22);
+    const maxW = W - 2 * M - meas.measureText(r[2]).width - 18;
+    meas.font = F(400, 22);
+    const segs = [];
+    let curSeg = '';
+    for (const word of r[1].split(' ')) {
+      const trySeg = curSeg ? `${curSeg} ${word}` : word;
+      if (!curSeg || meas.measureText(trySeg).width <= maxW) curSeg = trySeg;
+      else { segs.push(curSeg); curSeg = word; }
+    }
+    if (curSeg) segs.push(curSeg);
+    draw.push(['linehead', segs[0] || '', r[2]]);
+    for (const s of segs.slice(1)) draw.push(['linewrap', s]);
+  }
+  const H = 308 + draw.length * 34; // สูงพอดีเนื้อหา: หัว 128 + แถวละ 34 + ท่อนยอด/กำกับ/ขอบล่าง 180
   const cv = document.createElement('canvas');
   cv.width = W * SCALE;
   cv.height = H * SCALE;
   const g = cv.getContext('2d');
   g.scale(SCALE, SCALE);
-  const F = (w, size) => `${w} ${size}px 'Noto Sans Thai', 'Thonburi', sans-serif`;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
   g.fillStyle = '#ffffff'; g.font = F(700, 30); g.textBaseline = 'middle';
@@ -533,10 +664,14 @@ function quoteImage() {
   g.fillText(`ราคายืน ${S.quoteDays} วัน`, W - M, 62);
   g.textAlign = 'left';
   let y = 128;
-  for (const [kind, text] of rows) {
-    g.fillStyle = kind === 'item' ? '#1f2937' : '#555555';
-    g.font = kind === 'item' ? F(700, 26) : F(400, 21);
-    g.fillText(text, M + (kind === 'item' ? 0 : 16), y);
+  for (const [kind, text, right] of draw) {
+    if (kind === 'item') { g.fillStyle = '#1f2937'; g.font = F(700, 26); g.fillText(text, M, y); }
+    else if (kind === 'cust') { g.fillStyle = '#1f2937'; g.font = F(700, 21); g.fillText(text, M, y); }
+    else if (kind === 'linehead') {
+      g.fillStyle = '#1f2937'; g.font = F(400, 22); g.fillText(text, M, y);
+      g.font = F(700, 22); g.textAlign = 'right'; g.fillText(right, W - M, y); g.textAlign = 'left';
+    } else if (kind === 'linewrap') { g.fillStyle = '#1f2937'; g.font = F(400, 22); g.fillText(text, M + 18, y); }
+    else { g.fillStyle = '#555555'; g.font = F(400, 21); g.fillText(text, M + 16, y); }
     y += 34;
   }
   y += 6;
@@ -545,11 +680,11 @@ function quoteImage() {
   y += 44;
   g.fillStyle = '#1f2937'; g.font = F(700, 26); g.fillText('รวมทั้งสิ้น', M, y);
   g.fillStyle = '#5b21b6'; g.font = F(800, 42); g.textAlign = 'right';
-  g.fillText(`${baht(c.total)} บาท`, W - M, y);
+  g.fillText(`${baht(sum)} บาท`, W - M, y);
   g.textAlign = 'left';
   y += 40;
   g.fillStyle = '#555555'; g.font = F(400, 21);
-  g.fillText(`( ${bahtText(c.total)} )`, M, y);
+  g.fillText(`( ${bahtText(sum)} )`, M, y);
   y += 34;
   g.fillStyle = '#8e8e93'; g.font = F(400, 18);
   g.fillText('เอกสารนี้เป็นการเสนอราคาก่อนจัดทำงานเท่านั้น ไม่ใช่เอกสารที่ออกจริง', M, y);
@@ -602,6 +737,8 @@ document.body.addEventListener('change', (e) => {
 
 fillSelects(false);
 paintSettings();
+if (ctx) { $('#ctx-who').textContent = ctxLine(); $('#ctxbar').hidden = false; }
+paintCart();
 paint();
 </script>
 </body>
