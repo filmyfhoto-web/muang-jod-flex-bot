@@ -40,6 +40,16 @@
   .row { border: 1px solid var(--line); background: #FBFCFE; padding: 10px 11px 12px; margin-top: 8px; }
   .rtop { display: flex; justify-content: space-between; align-items: center; }
   .sl { display: block; font-size: 12px; color: var(--sub); margin: 8px 0 3px; }
+  /* ยอดคำนวณสดใต้ช่องราคา (ร้านขอ 1 ธ.ค. 69 "ถ้าแสดงราคาออกมา เราสามารถแก้ราคาเพื่อสมเหตุสมผลได้") */
+  .calcline { display: flex; gap: 7px; align-items: center; margin-top: 7px; }
+  .calcline select { width: auto; max-width: 52%; font: inherit; font-size: 12px; color: var(--sub);
+    background: #fff; border: 1.5px solid var(--line); padding: 5px 7px; }
+  .lprev { flex: 1; min-width: 0; text-align: right; font-size: 12.5px; color: var(--sub); overflow-wrap: anywhere; }
+  .lprev b { color: var(--ink); font-size: 14.5px; }
+  .lprev.warn { color: var(--red); }
+  .gtotal { margin: 9px 0 2px; padding: 9px 11px; background: #FDF6EC; border: 1.5px dashed var(--gold, #EE7B2F);
+    font-size: 13px; color: var(--sub); }
+  .gtotal b { color: var(--ink); font-size: 16px; }
   .rtop .sl { margin: 0; font-weight: 700; }
   .g3 { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 7px; }
   .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -108,6 +118,7 @@
 
       <label class="fl">รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)</label>
       <div id="rows"></div>
+      <div class="gtotal" id="gtotal" hidden>ราคาที่ใส่แล้วรวม ≈ <b id="gtotal-n">0</b> บาท<span id="gtotal-left"></span></div>
       <button type="button" class="addrow" id="add">＋ เพิ่มรายการ</button>
       <button type="button" class="go" id="create">สร้างลิงก์ขอราคา</button>
 
@@ -185,13 +196,82 @@ function addRow() {
       <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน / ชิ้น" maxlength="40" list="units" /></div>
       <div><span class="sl">ราคา/หน่วย (ถ้ารู้)</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="เว้นได้" /></div>
     </div>
+    <div class="calcline" hidden>
+      <select class="r-pb" aria-label="ราคาที่ใส่คิดแบบไหน">
+        <option value="piece">ราคานี้ = ต่อหน่วยนับ</option>
+        <option value="sqm">ราคานี้ = ต่อ ตร.ม.</option>
+      </select>
+      <span class="lprev"></span>
+    </div>
     <div class="g2">
       <div><span class="sl">งานเก็บ 1 (ถ้ามี)</span><input class="r-f1" placeholder="เช่น ตอกตาไก่ 4 มุม" maxlength="120" /></div>
       <div><span class="sl">งานเก็บ 2 (ถ้ามี)</span><input class="r-f2" placeholder="เช่น พับขอบ" maxlength="120" /></div>
     </div>`;
-  d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); };
+  d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); paintMath(); };
   $('#rows').appendChild(d);
 }
+
+/* ── ยอดคำนวณสด (ร้านขอ 1 ธ.ค. 69: "ใส่ขนาดและราคาต่อหน่วย ต่อ ตรม
+   ถ้าแสดงราคาออกมา เราสามารถแก้ราคาเพื่อสมเหตุสมผลได้")
+   — ใส่ราคาแล้วเลือกได้ว่าเลขนั้นคิดต่อหน่วยนับหรือต่อ ตร.ม. ระบบโชว์ยอดต่อแถว
+   + ยอดรวมให้เห็นทันที จะได้แก้เลขให้สวยก่อนส่ง · ถ้าคิดต่อ ตร.ม. ตอนสร้างใบ
+   ส่งเป็นราคา/หน่วยที่คูณพื้นที่แล้ว (สัญญา API กับหน้าคู่ค้าไม่เปลี่ยนสักช่อง) ── */
+const r2 = (n) => Math.round(n * 100) / 100;
+const thb = (n) => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+function unitFactor(su) {
+  const s = su.replace(/[\s.]/g, '').toLowerCase();
+  if (!s) return 0;
+  if (s.includes('มม') || s === 'mm') return 0.001;
+  if (s.includes('ซม') || s === 'cm') return 0.01;
+  if (s.includes('นิ้ว') || s === 'in' || s === 'inch') return 0.0254;
+  if (s.includes('ม') || s === 'm') return 1; // ม./เมตร — ต้องเช็กหลัง ซม./มม.
+  return 0;
+}
+function rowMath(r) {
+  const v = (c) => $(c, r).value.trim();
+  const price = Number(v('.r-price'));
+  if (!(price > 0)) return null;
+  const q = Number(v('.r-qty')) || 1;
+  if ($('.r-pb', r).value === 'sqm') {
+    const f = unitFactor(v('.r-su'));
+    const w = Number(v('.r-w')), h = Number(v('.r-h'));
+    if (!f || !(w > 0) || !(h > 0)) return { warn: true };
+    const sqm = r2(w * f * (h * f));
+    const perUnit = r2(sqm * price);
+    return { basis: 'sqm', sqm, price, q, perUnit, total: r2(perUnit * q) };
+  }
+  return { basis: 'piece', price, q, perUnit: price, total: r2(price * q) };
+}
+function paintMath() {
+  let sum = 0, priced = 0, blank = 0;
+  for (const r of document.querySelectorAll('#rows .row')) {
+    const line = $('.calcline', r);
+    const prev = $('.lprev', r);
+    const m = rowMath(r);
+    line.hidden = !m;
+    if (!m) { blank++; prev.textContent = ''; continue; }
+    priced++;
+    if (m.warn) {
+      prev.classList.add('warn');
+      prev.textContent = 'คิดต่อ ตร.ม. ต้องใส่กว้าง-สูงเป็นตัวเลข + หน่วย (ซม./ม.) ก่อนนะคะ';
+      continue;
+    }
+    prev.classList.remove('warn');
+    sum += m.total;
+    prev.innerHTML = (m.basis === 'sqm' ? `${m.sqm.toFixed(2)} ตร.ม. × ฿${thb(m.price)} = ` : '')
+      + (m.q !== 1 || m.basis === 'sqm' ? `฿${thb(m.perUnit)}/หน่วย × ${thb(m.q)} = ` : '')
+      + `<b>฿${thb(m.total)}</b>`;
+  }
+  $('#gtotal').hidden = !priced;
+  $('#gtotal-n').textContent = thb(r2(sum));
+  $('#gtotal-left').textContent = blank ? ` · อีก ${blank} รายการเว้นให้คู่ค้าใส่` : '';
+}
+$('#rows').addEventListener('input', paintMath);
+$('#rows').addEventListener('change', paintMath);
+const resolvePrice = (r) => {
+  const m = rowMath(r);
+  return m && !m.warn && m.basis === 'sqm' ? String(m.perUnit) : $('.r-price', r).value.trim();
+};
 
 function collectItems() {
   return Array.from(document.querySelectorAll('#rows .row')).map((r) => {
@@ -206,7 +286,8 @@ function collectItems() {
       unit: v('.r-unit'),
       // ราคาที่ร้านรู้แล้ว (30 พ.ย. 69 "เผื่อบางอันเรารู้ราคาแล้ว") — เว้นว่าง
       // คือของคู่ค้า หน้าคู่ค้าจะโชว์เลขที่ใส่ไว้และรวมยอดให้ตั้งแต่เปิด
-      price: v('.r-price'),
+      // 1 ธ.ค. 69: ถ้าเลือกคิดต่อ ตร.ม. จะส่งเป็นราคา/หน่วยที่คูณพื้นที่แล้ว
+      price: resolvePrice(r),
     };
   });
 }

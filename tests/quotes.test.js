@@ -319,10 +319,29 @@ test('ใบขอราคา: ทางเข้าครบ — ปุ่ม/
   for (const c of ['r-name', 'r-w', 'r-h', 'r-su', 'r-qty', 'r-unit', 'r-f1', 'r-f2', 'r-price']) {
     assert.ok(page.includes(`class="${c}"`), c);
   }
-  assert.ok(page.includes('price: v(\'.r-price\')'), 'ราคาที่ใส่ต้องไปกับรายการ');
-  assert.ok(!page.includes('<select'), 'ทุกช่องพิมพ์เอง — ไม่มีดรอปดาวน์บังคับเลือก');
+  // 1 ธ.ค. 69: ราคาผ่าน resolvePrice — ฐานต่อ ตร.ม. ถูกคูณพื้นที่เป็นราคา/หน่วยก่อนส่ง
+  assert.ok(page.includes('price: resolvePrice(r)'), 'ราคาที่ใส่ต้องไปกับรายการ');
+  // 29 พ.ย. 69 "ทุกช่องพิมพ์เอง": ช่องข้อมูลยังเป็น input ล้วน — ดรอปดาวน์มีได้
+  // ตัวเดียวคือ r-pb (1 ธ.ค. 69) ซึ่งเป็นสวิตช์วิธีคิดราคา ไม่ใช่ช่องเนื้อหางาน
+  assert.equal((page.match(/<select/g) || []).length, 1, 'ดรอปดาวน์เกินสวิตช์ฐานราคาไม่ได้');
+  assert.ok(page.includes('<select class="r-pb"'));
   assert.ok(page.includes('`${w}×${h}`'), 'กว้าง×สูง ประกอบเป็น size ช่องเดิมตอนส่ง');
 
   const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   assert.ok(server.includes("app.use('/q', quotePageRouter)"));
+});
+
+test('ใบขอราคา: ยอดคำนวณสดต่อแถว ฐานราคาต่อหน่วยนับ/ต่อ ตร.ม. (ร้านขอ 1 ธ.ค. 69)', () => {
+  /* "ใส่ขนาดและราคาต่อหน่วย ต่อ ตรม ถ้าแสดงราคาออกมา เราสามารถแก้ราคาเพื่อ
+   * สมเหตุสมผลได้" — เลขจริง/พฤติกรรมยืนยันใน quote-smoke.mjs */
+  const page = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('class="r-pb"'));
+  assert.ok(page.includes('ต่อ ตร.ม.'));
+  assert.ok(page.includes('id="gtotal"'), 'ยอดรวมของราคาที่ใส่แล้วต้องโชว์');
+  assert.ok(page.includes('function unitFactor'));
+  assert.ok(page.includes('function paintMath'));
+  // ฐานต่อ ตร.ม. → ส่งเป็นราคา/หน่วยที่คูณพื้นที่แล้ว (สัญญากับหน้าคู่ค้าไม่เปลี่ยน)
+  assert.ok(page.includes("m.basis === 'sqm' ? String(m.perUnit)"));
+  // ขนาด/หน่วยอ่านไม่ออก → เตือนตรง ๆ ไม่เดาหน่วยเงิน
+  assert.ok(page.includes('คิดต่อ ตร.ม. ต้องใส่กว้าง-สูงเป็นตัวเลข + หน่วย (ซม./ม.) ก่อนนะคะ'));
 });
