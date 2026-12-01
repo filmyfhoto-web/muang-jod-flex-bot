@@ -78,6 +78,21 @@
      "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้") */
   .rowcalc { text-decoration: none; font-size: 13px; margin-left: 4px; opacity: .75; }
   .rowcalc:hover { opacity: 1; }
+  .rowpic { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 2px; opacity: .75; cursor: pointer; padding: 0; }
+  .rowpic:hover { opacity: 1; }
+  /* ใบงานเป็นรูป (ร้านขอ 1 ธ.ค. 69 "มันควรจะดูรายละเอียดเป็นรูปภาพได้ เพราะส่งราคา
+     ให้ลูกค้า") — ราคาในโมดัลพิมพ์ลงรูปอย่างเดียว ไม่บันทึกเข้าระบบ (ตารางไม่แตะเงิน) */
+  .imgview { position: fixed; inset: 0; z-index: 60; background: rgba(31, 43, 69, .93);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+  .imgview img { max-width: min(94vw, 430px); max-height: 54vh; background: #fff; border: 4px solid #fff; }
+  .imgview p { margin: 0; color: #fff; font-size: 12.5px; opacity: .9; text-align: center; max-width: min(94vw, 430px); }
+  .jprice { display: flex; gap: 8px; align-items: center; width: min(94vw, 430px); }
+  .jprice span { color: #fff; font-size: 13px; white-space: nowrap; }
+  .jprice input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 11px; border: 0; }
+  .ivb { display: flex; gap: 8px; width: min(94vw, 430px); }
+  .ivb button, .ivb a { flex: 1; border: 0; font: inherit; font-weight: 700; font-size: 13.5px; padding: 11px 6px;
+    cursor: pointer; text-align: center; text-decoration: none; background: #fff; color: var(--ink); }
+  #ji-share { background: var(--gold); color: #fff; }
   td input, td select, td .lz { font: inherit; font-size: 13.5px; color: var(--ink); width: 100%;
     border: 0; background: transparent; padding: 7px 9px; }
   td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
@@ -139,6 +154,7 @@
        c-pad ไม่หาย ไปแย่งช่องแรกของกริดจนแถวครีมเพี้ยนทั้งใบ) */
     #grid .c-no { order: 10; font-size: 14px; padding: 1px 0 0; }
     #grid .rowcalc { font-size: 17px; margin-left: 8px; opacity: 1; padding: 2px 4px; }
+    #grid .rowpic { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
     #grid .c-cust { order: 30; grid-column: 1 / -1; }
     #grid .c-title { order: 40; grid-column: 1 / -1; }
@@ -240,6 +256,19 @@
     </div>
   </section>
 </main>
+
+<!-- ใบงานเป็นรูป — รายละเอียด+ราคาส่งลูกค้าเป็นภาพเดียว (1 ธ.ค. 69) -->
+<div class="imgview" id="jobimg" hidden>
+  <img id="ji-img" alt="ใบงาน" />
+  <div class="jprice"><span>ราคา (ขึ้นบนรูป · ไม่บันทึก)</span>
+    <input id="ji-price" type="number" inputmode="decimal" min="0" placeholder="เว้นได้" /></div>
+  <p>ส่งรูปนี้ให้ลูกค้าในไลน์ได้เลยค่ะ — ปุ่มใช้ไม่ได้ให้<b>แตะรูปค้างไว้</b>แล้วเลือก "บันทึกรูปภาพ"</p>
+  <div class="ivb">
+    <button type="button" id="ji-share">📤 แชร์รูป</button>
+    <a id="ji-dl" download="ใบงาน.png">⬇️ ดาวน์โหลด</a>
+    <button type="button" id="ji-close">ปิด</button>
+  </div>
+</div>
 
 <nav class="appbar" aria-label="เมนูหลัก">
   <a href="/app/jot/"><span>✏️</span>จด</a>
@@ -361,7 +390,7 @@ function rowHtml(j) {
   const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`;
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
-      <td class="c-no ro no">${esc(j.no || '')}<a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a></td>
+      <td class="c-no ro no">${esc(j.no || '')}<a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
       <td class="c-rec ro">${thDate(j.received)}</td>
       <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
       <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
@@ -500,6 +529,114 @@ async function hydrate(id) {
   }
 }
 
+/* ── ใบงานเป็นรูป (ร้านขอ 1 ธ.ค. 69: "มันควรจะดูรายละเอียดเป็นรูปภาพได้
+ * เพราะส่งราคาให้ลูกค้าค่ะ") — กด 🖼 ท้ายเลขงานได้รูปใบงานทั้งใบไว้ส่งลูกค้า
+ * ช่องราคา: เลขที่พิมพ์ขึ้นบนรูปอย่างเดียว ไม่บันทึกเข้าระบบ (ตารางไม่เขียนเงิน) ── */
+let jiJob = null;
+function jobImage(j, d, price) {
+  const W = 680, M = 40, SCALE = 2, L = 150;
+  const F = (w, s) => `${w} ${s}px 'Noto Sans Thai', 'Thonburi', sans-serif`;
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = F(400, 22);
+  const wrap = (text, max) => {
+    const out = [];
+    let cur = '';
+    for (const word of String(text).trim().split(/\s+/)) {
+      const t = cur ? `${cur} ${word}` : word;
+      if (!cur || meas.measureText(t).width <= max) cur = t;
+      else { out.push(cur); cur = word; }
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [''];
+  };
+  const FUL = { pickup: 'รับเองที่ร้าน', delivery: 'จัดส่ง' };
+  const pairs = [];
+  const add = (k, v) => { if (v) pairs.push([k, wrap(v, W - M * 2 - L)]); };
+  add('ลูกค้า', j.customer);
+  add('เบอร์', d?.customer_phone);
+  add('ชื่องาน', j.title);
+  add('รับเมื่อ', thDate(j.received));
+  add('นัดส่ง', j.due ? thDate(j.due) : '');
+  add('รับงานแบบ', FUL[d?.fulfillment] || '');
+  add('สถานะ', STATUS[j.status]?.label);
+  add('หมายเหตุ', d?.note);
+  const lineCount = pairs.reduce((s, p) => s + p[1].length, 0);
+  const hasPrice = Number(price) > 0;
+  const H = 128 + lineCount * 34 + (hasPrice ? 166 : 90);
+  const cv = document.createElement('canvas');
+  cv.width = W * SCALE;
+  cv.height = H * SCALE;
+  const g = cv.getContext('2d');
+  g.scale(SCALE, SCALE);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
+  g.fillStyle = '#ffffff'; g.font = F(700, 30); g.textBaseline = 'middle';
+  g.fillText(`ใบงาน ${j.no || ''}`, M, 32);
+  g.font = F(400, 20); g.fillText('ร้านนัฐภรณ์ เชียงกลาง', M, 62);
+  g.textAlign = 'right';
+  g.fillText(new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }), W - M, 32);
+  g.textAlign = 'left';
+  let y = 128;
+  for (const [k, vls] of pairs) {
+    g.fillStyle = '#8e8e93'; g.font = F(400, 20); g.fillText(k, M, y);
+    g.fillStyle = '#1f2937'; g.font = F(400, 22);
+    for (const vl of vls) { g.fillText(vl, M + L, y); y += 34; }
+  }
+  y += 6;
+  g.strokeStyle = '#ececf0'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  if (hasPrice) {
+    y += 52;
+    g.fillStyle = '#1f2937'; g.font = F(700, 26); g.fillText('ราคา', M, y);
+    g.fillStyle = '#5b21b6'; g.font = F(800, 42); g.textAlign = 'right';
+    g.fillText(`${Number(price).toLocaleString('th-TH')} บาท`, W - M, y);
+    g.textAlign = 'left';
+    y += 24;
+  }
+  y += 44;
+  g.fillStyle = '#8e8e93'; g.font = F(400, 18);
+  g.fillText('ขอบคุณที่ใช้บริการค่ะ 💜', M, y);
+  return cv.toDataURL('image/png');
+}
+function drawJobImg() {
+  const j = jobs.find((x) => x.id === jiJob);
+  if (!j) return;
+  const src = jobImage(j, detail.get(jiJob), $('#ji-price').value);
+  $('#ji-img').src = src;
+  const dl = $('#ji-dl');
+  dl.href = src;
+  dl.setAttribute('download', `ใบงาน-${j.no || 'งาน'}.png`);
+}
+async function openJobImg(id) {
+  if (!detail.get(id)) {
+    try {
+      const got = await api('/jobs/' + encodeURIComponent(id));
+      detail.set(id, got.job || got);
+      paintJobs();
+    } catch {} // โหลดรายละเอียดไม่ได้ก็วาดเท่าที่มีในแถว
+  }
+  jiJob = id;
+  $('#ji-price').value = ''; // ราคาเริ่มว่างทุกครั้ง — ไม่จำ ไม่บันทึก
+  drawJobImg();
+  $('#jobimg').hidden = false;
+}
+$('#ji-price').addEventListener('input', drawJobImg);
+$('#ji-close').onclick = () => { $('#jobimg').hidden = true; };
+$('#ji-share').onclick = async () => {
+  try {
+    const src = $('#ji-img').src;
+    const bytes = atob(src.split(',')[1]);
+    const buf = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+    const file = new File([buf], 'ใบงาน.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+  } catch {}
+  toast('เครื่องนี้แชร์ตรงไม่ได้ — กดดาวน์โหลด หรือแตะรูปค้างไว้แล้วบันทึกนะคะ');
+};
+
 /* ── เพิ่มงานจากแถวบนหัวตาราง (สัญญาเดียวกับใบจด: เงินเป็นเรื่องของหน้าม่วงจด) ── */
 async function addJob() {
   const title = $('#n-title').value.trim();
@@ -537,6 +674,11 @@ async function addJob() {
 /* ── สายอีเวนต์ ── */
 $('#rows').addEventListener('click', (e) => {
   if (e.target.id === 'n-add') return addJob();
+  if (e.target.matches('[data-pic]')) {
+    const id = e.target.closest('tr')?.dataset.id;
+    if (id) openJobImg(id);
+    return;
+  }
   if (e.target.matches('[data-hydrate]')) {
     const id = e.target.closest('tr')?.dataset.id;
     if (id) hydrate(id);
