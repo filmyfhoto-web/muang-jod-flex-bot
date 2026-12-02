@@ -559,10 +559,38 @@ function jobImage(j, d, price) {
   add('นัดส่ง', j.due ? thDate(j.due) : '');
   add('รับงานแบบ', FUL[d?.fulfillment] || '');
   add('สถานะ', STATUS[j.status]?.label);
-  add('หมายเหตุ', d?.note);
+  // หมายเหตุที่จดหลายท่อนคั่นด้วย | → แตกเป็นข้อ ๆ แบบตาราง ตัวเลขท้ายชิดขวา
+  // (ร้านขอ 2 ธ.ค. 69 "ทำเป็นตารางให้อ่านง่าย แบ่งชื่องานเป็นข้อๆให้หน่อยค่ะ")
+  const noteRaw = String(d?.note || '').trim();
+  const noteDraw = [];
+  if (noteRaw.includes('|')) {
+    const segs = noteRaw.split('|').map((s) => s.trim()).filter(Boolean);
+    let first = segs[0] || '';
+    noteDraw.push(['nl', 'หมายเหตุ']);
+    const dash = first.indexOf(' — ');
+    if (dash > 0) {
+      meas.font = F(400, 20);
+      for (const l of wrap(first.slice(0, dash).trim(), W - 2 * M)) noteDraw.push(['nh', l]);
+      first = first.slice(dash + 3).trim();
+    }
+    [first, ...segs.slice(1)].filter(Boolean).forEach((s, i) => {
+      const m = s.match(/^(.*?)=\s*([\d,]+(?:\.\d+)?)\s*$/);
+      const right = m ? m[2] : '';
+      meas.font = F(700, 20);
+      const rw = right ? meas.measureText(right).width + 16 : 0;
+      meas.font = F(400, 20);
+      const ls = wrap(`${i + 1}) ${(m ? m[1] : s).trim()}`, W - 2 * M - rw);
+      noteDraw.push(['nih', ls[0], right]);
+      for (const l of ls.slice(1)) noteDraw.push(['niw', l]);
+    });
+  } else {
+    add('หมายเหตุ', noteRaw);
+  }
   const lineCount = pairs.reduce((s, p) => s + p[1].length, 0);
+  const NK = { nl: 32, nh: 28, nih: 30, niw: 30 };
+  const noteH = noteDraw.reduce((s, r) => s + NK[r[0]], 0) + (noteDraw.length ? 6 : 0);
   const hasPrice = Number(price) > 0;
-  const H = 128 + lineCount * 34 + (hasPrice ? 166 : 90);
+  const H = 128 + lineCount * 34 + noteH + (hasPrice ? 166 : 90);
   const cv = document.createElement('canvas');
   cv.width = W * SCALE;
   cv.height = H * SCALE;
@@ -581,6 +609,18 @@ function jobImage(j, d, price) {
     g.fillStyle = '#8e8e93'; g.font = F(400, 20); g.fillText(k, M, y);
     g.fillStyle = '#1f2937'; g.font = F(400, 22);
     for (const vl of vls) { g.fillText(vl, M + L, y); y += 34; }
+  }
+  if (noteDraw.length) {
+    y += 6;
+    for (const [kind, text, right] of noteDraw) {
+      if (kind === 'nl') { g.fillStyle = '#8e8e93'; g.font = F(400, 20); g.fillText(text, M, y); }
+      else if (kind === 'nh') { g.fillStyle = '#555555'; g.font = F(400, 20); g.fillText(text, M, y); }
+      else if (kind === 'nih') {
+        g.fillStyle = '#1f2937'; g.font = F(400, 20); g.fillText(text, M, y);
+        if (right) { g.font = F(700, 20); g.textAlign = 'right'; g.fillText(right, W - M, y); g.textAlign = 'left'; }
+      } else { g.fillStyle = '#1f2937'; g.font = F(400, 20); g.fillText(text, M + 20, y); }
+      y += NK[kind];
+    }
   }
   y += 6;
   g.strokeStyle = '#ececf0'; g.lineWidth = 2;
