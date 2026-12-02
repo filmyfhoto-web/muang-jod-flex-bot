@@ -213,7 +213,10 @@ app.post('/webhook/ch/:key', express.raw({ type: '*/*' }), async (req, res) => {
   } catch {
     return;
   }
-  for (const ev of events) recordChatEvent(key, ev, { label: row.shop_label || row.name || key, token: row.channel_token });
+  for (const ev of events) {
+    recordChatEvent(key, ev, { label: row.shop_label || row.name || key, token: row.channel_token });
+    recordSaleChat(key, ev, row.channel_token); // …and the back office's chat page too: the same page answers customers of this OA with its own token
+  }
 });
 
 // Who is mid-way through a two-step question ("which school?") — in memory, so a restart forgets it (the customer is simply asked again).
@@ -336,10 +339,10 @@ function recordChatEvent(channelKey, ev, { label, token: channelToken } = {}) {
 
 // ---- the back office's "แชตและออเดอร์" page (salechat/) ---------------------------------------------------------------------
 // One message → that customer's chat in the page. Never answered, never awaited, never throws: a failure here is a log line.
-function recordSaleChat(channelKey, ev) {
+function recordSaleChat(channelKey, ev, channelToken = token) {
   if (!saleChat) return;
   try {
-    saleChat.record(channelKey, ev, token);
+    saleChat.record(channelKey, ev, channelToken);
   } catch (e) {
     console.error('[salechat]', e.message);
   }
@@ -831,7 +834,7 @@ if (saleDb) {
       getConfig: () => loadShop().saleChat,
       lineApi: { profile: (uid, tok) => getProfileCached(uid, tok), content: (mid, tok) => getMessageContent(mid, tok), quota: (tok) => getQuota(tok) },
       push: pushWithRetryKey,
-      tokenFor: (channelKey) => (channelKey === 'main' ? token : ''),
+      tokenFor: async (channelKey) => (channelKey === 'main' ? token : (await channelRegistry?.get(channelKey).catch(() => null))?.channel_token || ''), // another OA brings its own token (line_channels)
       build: String(process.env.RENDER_GIT_COMMIT ?? '').trim().slice(0, 7),
       tickMs: Number(process.env.SALECHAT_TICK_MS) > 0 ? Number(process.env.SALECHAT_TICK_MS) : 1000, // the queue is looked at every second (SALECHAT_TICK_MS overrides)
       beatMs: Number(process.env.SALECHAT_BEAT_MS) > 0 ? Number(process.env.SALECHAT_BEAT_MS) : 60_000,

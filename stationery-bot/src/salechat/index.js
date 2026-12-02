@@ -43,7 +43,7 @@ export function botFlex(messages = []) {
 }
 
 // db → { url, key } · getConfig() → the current saleChat settings (read each time, so a change on Render applies at once)
-// lineApi → { profile, content, quota } · push(to, messages, token, retryKey) → LINE's answer · tokenFor(channelKey) → access token
+// lineApi → { profile, content, quota } · push(to, messages, token, retryKey) → LINE's answer · tokenFor(channelKey) → access token (or a promise of it)
 export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, key: db.key }), getConfig, lineApi, push, tokenFor, build = '', onSent, log = console, tickMs = 5000, beatMs = 60_000, teamTickMs = 10_000, teamIds = () => [], shopName = () => '', now = () => Date.now(), retries, backfillMs = 30_000 }) {
   const cfg = () => getConfig() ?? {};
   const serial = createSerial(); // this bridge's own queue: one customer's messages in order, apart from the bot's answers
@@ -105,7 +105,7 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     const channel = c.channelKey || 'main';
     if ((c.mode === 'on' || c.mode === 'pilot') && lineApi.quota && now() - quotaAt > QUOTA_EVERY_MS) {
       quotaAt = now(); // set first: a slow or failed answer from LINE is not asked again every minute
-      const q = await lineApi.quota(tokenFor(channel)).catch(() => null);
+      const q = await lineApi.quota(await tokenFor(channel)).catch(() => null);
       if (q) quota = { ...q, at: new Date(now()).toISOString() };
     }
     // which order cards are on (the page's "ดูที่ Render" check): customer card · team card
@@ -136,7 +136,7 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     const since = new Date(now() - days * 86400_000).toISOString();
     const msgs = await store.unsavedFiles(since, 50);
     if (!msgs.length) return { saved: 0, gone: 0 };
-    const r = await ingest.backfill({ channelKey: channel, token: tokenFor(channel), msgs });
+    const r = await ingest.backfill({ channelKey: channel, token: await tokenFor(channel), msgs });
     log.log?.(`[salechat] earlier files kept: ${r.saved}, no longer at LINE: ${r.gone}`);
     return r;
   }
@@ -150,7 +150,7 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
       const channel = c.channelKey || 'main';
       const msgs = await store.requestedFiles(10);
       if (!msgs.length) return { saved: 0, gone: 0 };
-      return await ingest.backfill({ channelKey: channel, token: tokenFor(channel), msgs });
+      return await ingest.backfill({ channelKey: channel, token: await tokenFor(channel), msgs });
     } finally {
       savingFiles = false;
     }
