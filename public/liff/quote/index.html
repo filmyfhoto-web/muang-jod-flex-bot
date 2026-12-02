@@ -351,6 +351,7 @@ async function loadList() {
         <div class="sum"></div>
         <div class="acts">
           <a class="open" target="_blank" rel="noopener">เปิดดูใบ</a>
+          <a class="lineshare" target="_blank" rel="noopener">📲 ส่งไลน์</a>
           <a class="pic" target="_blank" rel="noopener">🖼 เป็นรูป</a>
           <button type="button" class="copy2">คัดลอกลิงก์</button>
           <button type="button" class="del">ลบ</button>
@@ -359,6 +360,10 @@ async function loadList() {
       const url = q.url.startsWith('http') ? q.url : location.origin + q.url;
       d.querySelector('.open').href = url;
       d.querySelector('.pic').href = url + '?img=1'; // เปิดใบแล้วเด้งโหมดรูปให้เซฟเลย (2 ธ.ค. 69)
+      // ส่งลิงก์ให้คู่ค้าทางไลน์ได้จากทุกใบ ไม่ใช่แค่ตอนสร้างเสร็จ (ร้านขอ 2 ธ.ค. 69
+      // "เลือกส่งไลน์ให้ร้านได้ไหม") — ข้อความเดียวกับปุ่มแชร์ตอนสร้างใบ
+      d.querySelector('.lineshare').href =
+        'https://line.me/R/share?text=' + encodeURIComponent('ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n' + url);
       const parts = [`${q.items.length} รายการ`, `สร้าง ${thWhen(q.createdAt)}`];
       if (filled) parts.push(q.total == null ? 'ยังไม่ครบทุกแถว' : '');
       d.querySelector('.sum').innerHTML = parts.filter(Boolean).join(' · ') +

@@ -409,3 +409,10 @@ test('ใบขอราคา /q: โฉมกระชับ — ตารา�
   assert.ok(qpage.includes('.price:not(:placeholder-shown)'), 'ช่องที่กรอกแล้วติดสีม่วงอ่อน');
   assert.ok(qpage.includes("'กรอกแล้ว ' + filled + '/' + data.items.length"));
 });
+
+test('ใบขอราคา: ปุ่ม 📲 ส่งไลน์ ต่อใบในลิสต์ (ร้านขอ 2 ธ.ค. 69 "เลือกส่งไลน์ให้ร้านได้ไหม")', () => {
+  // ส่งลิงก์ให้คู่ค้าทางไลน์ได้จากทุกใบที่เคยสร้าง ไม่ใช่แค่ตอนสร้างเสร็จใหม่ ๆ
+  const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
+  assert.ok(owner.includes('class="lineshare"'));
+  assert.ok(owner.includes("'https://line.me/R/share?text=' + encodeURIComponent('ขอราคางานหน่อยนะคะ"));
+});
