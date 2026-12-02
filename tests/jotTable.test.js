@@ -134,3 +134,11 @@ test('ฟอร์มรับลิงก์บิลมากับการ�
   assert.match(js, /\/api\/jobs\/' \+ encodeURIComponent\(doneJob\.id\) \+ '\/receipt'/, 'ทางถอยแบบเดิมต้องยังอยู่');
   assert.match(js, /doneReceipt = null/, 'จดใบต่อไปต้องล้างลิงก์ใบเก่า');
 });
+
+test('หน้าจด: รับตัวเลขจากหน้าคิดราคา (กว้าง/ยาวเมตร จำนวน เรท) ไม่ทับของเดิม (2 ธ.ค. 69)', () => {
+  // "หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย" — เติมเป็นร่าง คนยืนยันก่อนบันทึกเสมอ
+  const js = readFileSync(new URL('../public/liff/jot/script.js', import.meta.url), 'utf8');
+  assert.ok(js.includes("const pm = (k) => { const n = Number(params.get(k)); return Number.isFinite(n) && n > 0 ? n : null; }"));
+  assert.ok(js.includes("if (w) { it0.w = w; it0.unit = 'm'; }"));
+  assert.ok(js.includes('!it0.total && !it0.price'), 'ห้ามทับร่าง/งานที่มีเลขเงินอยู่แล้ว');
+});

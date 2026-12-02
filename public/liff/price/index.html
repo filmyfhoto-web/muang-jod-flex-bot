@@ -153,6 +153,12 @@
 <main>
   <div class="card" id="card-form">
     <h2>งานของลูกค้า</h2>
+    <!-- ชื่อคนสั่ง+ชื่องาน (ร้านขอ 2 ธ.ค. 69 "ใส่ชื่อคนที่สั่งละชื่อไวนิลงานตรงนี้เลย
+         หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย") — ติดหัวข้อความ/รูป และตามไปหน้าจดด้วย -->
+    <div class="grid2">
+      <div><label class="fl" for="p-cust">ชื่อลูกค้า (คนสั่ง)</label><input id="p-cust" maxlength="120" placeholder="เช่น ครูหมิว รร น้ำเลียง" /></div>
+      <div><label class="fl" for="p-job">ชื่องาน</label><input id="p-job" maxlength="160" placeholder="เช่น ไวนิลงานกีฬาสี" /></div>
+    </div>
     <label class="fl" for="p-product">สินค้า</label>
     <select id="p-product"></select>
     <div class="grid3">
@@ -278,11 +284,19 @@ const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', 
 const qp = new URLSearchParams(location.search);
 let ctx = { cust: (qp.get('cust') || '').trim(), job: (qp.get('job') || '').trim() };
 if (!ctx.cust && !ctx.job) ctx = null;
-const ctxLine = () => (ctx ? [ctx.cust ? `คุณ${ctx.cust}` : '', ctx.job].filter(Boolean).join(' · ') : '');
+// 2 ธ.ค. 69: ชื่อลูกค้า/ชื่องานย้ายมาเป็นช่องพิมพ์บนฟอร์ม (#p-cust/#p-job) —
+// ลิงก์ ?cust/?job จากตารางยังใช้ได้ โดยเทลงช่องให้แล้วทุกอย่างอ่านจากช่องเป็นหลัก
+const ctxLine = () => {
+  const c = ($('#p-cust').value || '').trim();
+  const j = ($('#p-job').value || '').trim();
+  return [c ? `คุณ${c}` : '', j].filter(Boolean).join(' · ');
+};
 $('#ctx-x').onclick = () => {
   ctx = null;
   $('#ctxbar').hidden = true;
   history.replaceState(null, '', location.pathname);
+  $('#p-cust').value = '';
+  $('#p-job').value = '';
   paint();
 };
 
@@ -298,7 +312,7 @@ const lineLabel = (c, inp) =>
   `${c.p.name} ${c.sizeText} × ${inp.qty}${c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : ''}`;
 
 function renderOutLine(cur) {
-  const head = ctx ? ctxLine() + '\n' : '';
+  const head = ctxLine() ? ctxLine() + '\n' : '';
   const tail = `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
   if (cart.length) {
     $('#out-line').textContent = head
@@ -472,9 +486,19 @@ function paint() {
 
   renderOutLine({ c, inp });
 
+  // จดเป็นงาน: พกชื่อลูกค้า ชื่องาน ขนาด(เมตร) จำนวน เรท ไปขึ้นหน้าจดให้เลย
+  // (ร้านขอ 2 ธ.ค. 69) — หน้าจดคำนวณต่อด้วยเลขชุดเดียวกัน คนยืนยันก่อนบันทึกเสมอ
   const jot = new URL('/app/jot/', location.origin);
   jot.searchParams.set('quick', '1');
-  jot.searchParams.set('name', c.p.name);
+  jot.searchParams.set('name', ($('#p-job').value || '').trim() || c.p.name);
+  const pcust = ($('#p-cust').value || '').trim();
+  if (pcust) jot.searchParams.set('customer', pcust);
+  if (inp.unit !== 'sqm' && inp.w > 0 && inp.h > 0) {
+    jot.searchParams.set('w', String(r2(inp.w * toM[inp.unit])));
+    jot.searchParams.set('h', String(r2(inp.h * toM[inp.unit])));
+  }
+  jot.searchParams.set('qty', String(inp.qty));
+  jot.searchParams.set('rate', String(c.p.rate));
   $('#btn-jot').href = jot.pathname + '?' + jot.searchParams.toString();
 
   const sh = [];
@@ -628,7 +652,7 @@ function quoteImage() {
     // "งานด่วน" ไม่ขึ้นบนรูปลูกค้า (ร้านสั่ง 29 พ.ย. 69) — ค่าด่วนรวมอยู่ในยอดท้ายเงียบ ๆ
     if (c.design) rows.push(['sub', `ค่าออกแบบ ${baht(c.design)} บาท`]);
   }
-  if (ctx) rows.unshift(['cust', `สำหรับ: ${ctxLine()}`]);
+  if (ctxLine()) rows.unshift(['cust', `สำหรับ: ${ctxLine()}`]);
   // บรรทัดรายการยาว ๆ ห่อให้พอดีหน้ากระดาษ — วัดด้วยฟอนต์จริงก่อนคำนวณความสูง
   const meas = document.createElement('canvas').getContext('2d');
   const draw = [];
@@ -737,7 +761,12 @@ document.body.addEventListener('change', (e) => {
 
 fillSelects(false);
 paintSettings();
-if (ctx) { $('#ctx-who').textContent = ctxLine(); $('#ctxbar').hidden = false; }
+if (ctx) {
+  $('#p-cust').value = ctx.cust;
+  $('#p-job').value = ctx.job;
+  $('#ctx-who').textContent = ctxLine();
+  $('#ctxbar').hidden = false;
+}
 paintCart();
 paint();
 </script>

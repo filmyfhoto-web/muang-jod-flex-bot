@@ -118,3 +118,15 @@ test('คิดราคา: รายการหลายป้ายรวม
   assert.ok(page.includes('history.replaceState'));
   assert.ok(page.includes("rows.unshift(['cust', `สำหรับ: ${ctxLine()}`])"), 'ชื่อลูกค้าขึ้นบนรูปด้วย');
 });
+
+test('คิดราคา: ช่องชื่อลูกค้า/ชื่องาน + จดเป็นงานพกเลขไปหน้าจด (ร้านขอ 2 ธ.ค. 69)', () => {
+  /* "ใส่ชื่อคนที่สั่งละชื่อไวนิลงานตรงนี้เลยได้ไหม หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย" */
+  assert.ok(page.includes('id="p-cust"') && page.includes('id="p-job"'));
+  // ชื่อที่พิมพ์ติดหัวข้อความ/รูปทันที — ลิงก์ ?cust/?job จากตารางเทลงช่องให้
+  assert.ok(page.includes("($('#p-cust').value || '').trim()"));
+  // จดเป็นงาน: customer + ชื่องาน + ขนาดเป็นเมตร + จำนวน + เรท ตามไปครบ
+  assert.ok(page.includes("jot.searchParams.set('customer', pcust)"));
+  assert.ok(page.includes("jot.searchParams.set('w', String(r2(inp.w * toM[inp.unit])))"));
+  assert.ok(page.includes("jot.searchParams.set('qty', String(inp.qty))"));
+  assert.ok(page.includes("jot.searchParams.set('rate', String(c.p.rate))"));
+});
