@@ -429,3 +429,18 @@ test('a database that is not ready is reported once, not every few seconds, and 
   assert.equal(lines.filter((l) => /send pass/.test(l)).length, 1);
   assert.equal(lines.filter((l) => /heartbeat/.test(l)).length, 1);
 });
+
+test('a Word / Excel file the customer sends is saved so staff can open it; a renamed file with the wrong signature is only noted', async () => {
+  const OLE = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(20)]);
+  const ZIPB = Buffer.concat([Buffer.from('PK'), Buffer.alloc(20)]);
+  const api = (b) => lineApi({ content: async () => ({ buffer: b, mimeType: 'application/octet-stream' }) });
+  const a = ingestWith({ api: api(OLE) });
+  await a.ing.handle({ channelKey: 'main', token: 't', ev: { ...textEv(U1, ''), message: { id: 'D-1', type: 'file', fileName: 'ใบเสนอราคา.doc', fileSize: OLE.length } } });
+  assert.deepEqual(a.calls.media, [{ path: 'line/main/D-1.doc', size: OLE.length, type: 'application/msword' }]);
+  const b = ingestWith({ api: api(ZIPB) });
+  await b.ing.handle({ channelKey: 'main', token: 't', ev: { ...textEv(U1, ''), message: { id: 'D-2', type: 'file', fileName: 'ราคา.xlsx', fileSize: ZIPB.length } } });
+  assert.equal(b.calls.media[0].path, 'line/main/D-2.xlsx');
+  const c = ingestWith({ api: api(Buffer.from('hello')) });
+  await c.ing.handle({ channelKey: 'main', token: 't', ev: { ...textEv(U1, ''), message: { id: 'D-3', type: 'file', fileName: 'x.docx', fileSize: 5 } } });
+  assert.deepEqual(c.calls.media, []);
+});

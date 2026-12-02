@@ -8,6 +8,17 @@ import { enabledFor } from '../chatorders.js';
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }; // what the page's bucket accepts
 const MAX_MEDIA = 10 * 1024 * 1024; // the bucket's own limit for one file
 const PDF = { ext: 'pdf', type: 'application/pdf' }; // a PDF is kept as a PDF: its bytes must start with %PDF
+// Office documents and plain files staff need to open: kept by extension, and a Word/Excel/PowerPoint file must start with the signature of
+// its format (a zip "PK" for .docx/.xlsx/.pptx/.zip, the old Office header for .doc/.xls/.ppt), so a renamed file is not kept as one.
+const ZIP = [0x50, 0x4b];
+const OLE = [0xd0, 0xcf, 0x11, 0xe0];
+const DOC_TYPES = {
+  doc: ['application/msword', OLE], docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', ZIP],
+  xls: ['application/vnd.ms-excel', OLE], xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ZIP],
+  ppt: ['application/vnd.ms-powerpoint', OLE], pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', ZIP],
+  zip: ['application/zip', ZIP], csv: ['text/csv', null], txt: ['text/plain', null],
+};
+const startsWith = (buf, sig) => sig.every((b, i) => buf[i] === b);
 const clip = (s, n) => {
   const t = String(s ?? '');
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
@@ -53,7 +64,9 @@ export function createSaleChatIngest({ store, lineApi, getConfig, log = console,
   async function mediaPart(message, messageId, token, channelKey) {
     const isImage = message.type === 'image';
     const isPdf = message.type === 'file' && /\.pdf$/i.test(String(message.fileName || ''));
-    if (!isImage && !isPdf) return describeMessage(message);
+    const docExt = message.type === 'file' ? (String(message.fileName || '').match(/\.([a-z0-9]{2,5})$/i)?.[1] || '').toLowerCase() : '';
+    const doc = DOC_TYPES[docExt];
+    if (!isImage && !isPdf && !doc) return describeMessage(message);
     const file = await lineApi.content(messageId, token).catch(() => null);
     const buf = file?.buffer;
     let ext = null;
@@ -64,6 +77,9 @@ export function createSaleChatIngest({ store, lineApi, getConfig, log = console,
     } else if (isPdf && buf?.length && Buffer.from(buf.slice(0, 4)).toString('latin1') === '%PDF') {
       ext = PDF.ext;
       type = PDF.type;
+    } else if (doc && buf?.length && (!doc[1] || startsWith(buf, doc[1]))) {
+      ext = docExt;
+      type = doc[0];
     }
     if (!ext || !buf?.length || buf.length > MAX_MEDIA) {
       return isImage ? { kind: 'image', body: '[รูปภาพ] เอารูปจาก LINE มาไม่ได้ ดูในแอป LINE OA Manager', meta: {} } : describeMessage(message);
