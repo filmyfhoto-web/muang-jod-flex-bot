@@ -31,6 +31,7 @@ import { sameAdmin } from './app/names.js';
 import { createAssistStage } from './assist-stage.js';
 import { createSaleChat } from './salechat/index.js';
 import { saleChatFromEnv, saleChatDb } from './salechat/config.js';
+import { createBotSwitch } from './salechat/botswitch.js';
 import { forCustomer, setBotSentHook } from './botcontext.js';
 import { webhookLogFor } from './webhooklog.js';
 
@@ -57,6 +58,7 @@ let channelRegistry = null;
 // the LINE bridge of the back office's "แชตและออเดอร์" page (salechat/): customer messages → its chats, staff replies → LINE.
 // null = no database key · it records and sends nothing unless shop.json saleChat.mode / SALECHAT_MODE is pilot or on
 let saleChat = null;
+let botSwitch = null; // the page's "บอทตอบ" switch (migration 017): off / paused / daily window → the bot stays quiet, like the admin's "ปิดบอท"
 let webhookLog = null; // WEBHOOK_LOG_MODE=on (migration 010): each LINE event is written down first · null = off
 const appMenuOn = () => Boolean(appFlow?.status().menu); // the app's menu card greets every first message of a visit
 
@@ -122,7 +124,7 @@ app.get('/health', async (_req, res) => {
   } catch {
     /* reported by the message handler */
   }
-  res.json({ ok: true, app: state, assist: assist ? 'ready' : 'off', orders, drafts, ...(salechat !== 'off' ? { salechat } : {}), ...(webhookLog ? { webhook: 'logged' } : {}), ...(build ? { build } : {}) });
+  res.json({ ok: true, app: state, assist: assist ? 'ready' : 'off', orders, drafts, ...(salechat !== 'off' ? { salechat } : {}), ...(botSwitch ? { botSwitch: botSwitch.isOff() ? 'off' : 'on' } : {}), ...(webhookLog ? { webhook: 'logged' } : {}), ...(build ? { build } : {}) });
 });
 
 app.post('/webhook', express.raw({ type: '*/*' }), (req, res) => {
@@ -237,6 +239,8 @@ const awaitSchool = createAwait();
 
 const noticed = createNoticeTracker();
 const quiet = createQuiet();
+const allPausedByAdmin = quiet.allPaused;
+quiet.allPaused = () => allPausedByAdmin() || Boolean(botSwitch?.isOff()); // every place that honours "ปิดบอท" also honours the page's switch
 const adminIds = parseAdminIds(process.env.ADMIN_USER_IDS);
 const hoursText = (h) => `${h} ชั่วโมง`;
 
@@ -853,6 +857,8 @@ if (saleDb) {
     console.error('[salechat] failed to start, the page gets nothing from LINE:', e.message); // never stops the bot itself from starting
     saleChat = null;
   }
+  botSwitch = createBotSwitch({ db: saleDb }); // read-only on the bot's side apart from bot_seen_at; a missing table just means "on"
+  botSwitch.start();
 }
 
 // WEBHOOK_LOG_MODE=on: each LINE event is written down (migration 010) before LINE is answered, and an event LINE sends again is not handled twice.
