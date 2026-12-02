@@ -420,12 +420,11 @@
     "selected": true,
     "image": "assets/richmenu.png",
     "height": 1301,
-    "rows": [{ "top": 150, "columns": 3 }, { "top": 804, "columns": 2 }],
+    "rows": [{ "top": 150, "columns": 3 }, { "top": 804, "columns": 1 }],
     "areas": [
       { "label": "คุยกับแอดมิน", "postback": "talk-admin", "text": "คุยกับแอดมิน", "displayText": "ต้องการคุยกับแอดมิน", "openKeyboard": true },
       { "label": "สั่งสินค้าจัดของ", "uri": "https://www.nattagroup.com" },
       { "label": "สั่งสินค้าออกเอกสาร", "uri": "https://www.nattagroup.com/#order-docs", "text": "ส่งเอกสารโครงการ" },
-      { "label": "อุปกรณ์การเรียน", "uri": "https://www.nattagroup.com/#school" },
       { "label": "บริการงานพิมพ์", "uri": "https://www.nattagroup.com/#services" }
     ]
   },
