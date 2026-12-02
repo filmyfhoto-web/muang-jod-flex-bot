@@ -1464,6 +1464,22 @@ function whenText(ts) {
     saveDraft();
   }
 
+  // ตัวเลขจากหน้าคิดราคา (ร้านขอ 2 ธ.ค. 69 "หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย"):
+  // กว้าง/ยาวมาเป็นเมตร + จำนวน + เรท ฿/ตร.ม. — เติมเป็นร่างให้ดูเท่านั้น
+  // คนยังเป็นผู้แก้และกดบันทึกเองเสมอ และไม่ทับร่าง/งานเก่าที่มีเลขอยู่แล้ว
+  {
+    const pm = (k) => { const n = Number(params.get(k)); return Number.isFinite(n) && n > 0 ? n : null; };
+    const it0 = state.items[0];
+    if (state.items.length === 1 && it0 && !it0.total && !it0.price) {
+      const w = pm('w'), h = pm('h'), qty = pm('qty'), rate = pm('rate');
+      if (w) { it0.w = w; it0.unit = 'm'; }
+      if (h) { it0.h = h; it0.unit = 'm'; }
+      if (qty) it0.qty = qty;
+      if (rate) it0.rate = rate;
+      if (w || h || qty || rate) saveDraft();
+    }
+  }
+
   syncHeaderFields();
   renderItems();
 
