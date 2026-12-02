@@ -91,6 +91,17 @@ function pageHtml(quote, shopName) {
   .filled { background: #fff7e8; border: 1px solid #f0cf8e; border-radius: 10px; padding: 9px 12px;
     margin-top: 10px; font-size: 13.5px; color: #7a5310; }
   footer { text-align: center; color: var(--sub); font-size: 12.5px; margin-top: 22px; }
+  /* เซฟใบนี้เป็นรูป (ร้านอนุมัติดีไซน์ 2 ธ.ค. 69 "ขึ้นระบบเลยค่ะ") */
+  .imgbtn { display: block; width: 100%; margin-top: 10px; border: 1.5px solid var(--purple); background: #fff;
+    color: var(--purple); font: inherit; font-weight: 700; font-size: 14px; border-radius: 10px; padding: 9px 6px; cursor: pointer; }
+  .imgview { position: fixed; inset: 0; z-index: 60; background: rgba(31, 27, 58, .93); display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+  .imgview img { max-width: min(94vw, 430px); max-height: 60vh; background: #fff; border: 4px solid #fff; }
+  .imgview p { margin: 0; color: #fff; font-size: 12.5px; opacity: .9; text-align: center; max-width: min(94vw, 430px); }
+  .ivb { display: flex; gap: 8px; width: min(94vw, 430px); }
+  .ivb button, .ivb a { flex: 1; border: 0; border-radius: 10px; font: inherit; font-weight: 700; font-size: 13.5px;
+    padding: 11px 6px; cursor: pointer; text-align: center; text-decoration: none; background: #fff; color: var(--ink); }
+  #iv-share { background: var(--purple); color: #fff; }
 </style>
 </head>
 <body>
@@ -104,6 +115,7 @@ function pageHtml(quote, shopName) {
     <div class="meta" id="meta"></div>
     <div class="note" id="shop-note" hidden></div>
     <div class="filled" id="filled-note" hidden></div>
+    <button type="button" class="imgbtn" id="btn-img">🖼 เซฟใบนี้เป็นรูปภาพ</button>
   </div>
 
   <div class="card" id="items"></div>
@@ -125,6 +137,16 @@ function pageHtml(quote, shopName) {
 
   <footer>เปิดจากลิงก์ที่ร้านส่งให้ — กรอกและแก้ได้จนกว่าร้านจะปิดใบนี้</footer>
 </main>
+
+<div class="imgview" id="imgview" hidden>
+  <img id="iv-img" alt="ใบขอราคาเป็นรูป" />
+  <p>เซฟรูปนี้เก็บไว้/ส่งต่อได้เลยค่ะ — ปุ่มใช้ไม่ได้ให้<b>แตะรูปค้างไว้</b>แล้วเลือก "บันทึกรูปภาพ"</p>
+  <div class="ivb">
+    <button type="button" id="iv-share">📤 แชร์รูป</button>
+    <a id="iv-dl" download="ใบขอราคา.png">⬇️ ดาวน์โหลด</a>
+    <button type="button" id="iv-close">ปิด</button>
+  </div>
+</div>
 
 <script type="application/json" id="quote-data">${json}</script>
 <script>
@@ -200,6 +222,151 @@ function pageHtml(quote, shopName) {
   if (manual && data.total != null) $('#total').value = data.total;
   recompute();
   if (!manual && data.total != null && $('#total').value === '') $('#total').value = data.total;
+
+  /* ── เซฟใบนี้เป็นรูปภาพ (ร้านอนุมัติดีไซน์ 2 ธ.ค. 69 "ขึ้นระบบเลยค่ะ")
+     วาดจากเลขที่เห็นบนจอตอนนี้: ราคาแถว ยอดสุทธิ หมายเหตุ ตามช่องจริง
+     เปิดด้วยปุ่มบนหน้า หรือพ่วง ?img=1 มากับลิงก์ (ปุ่มบนการ์ดในไลน์) ── */
+  function bahtWords(n) {
+    var T = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    var P = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+    function read(numV) {
+      if (!numV) return '';
+      var d = String(numV).split('');
+      var len = d.length, out = '';
+      d.forEach(function (ch, i) {
+        var v = Number(ch), pos = len - i - 1;
+        if (!v) return;
+        if (pos === 0 && v === 1 && len > 1) out += 'เอ็ด';
+        else if (pos === 1 && v === 2) out += 'ยี่สิบ';
+        else if (pos === 1 && v === 1) out += 'สิบ';
+        else out += T[v] + P[pos];
+      });
+      return out;
+    }
+    function whole(numV) { return (numV < 1e6 ? read(numV) : whole(Math.floor(numV / 1e6)) + 'ล้าน' + read(numV % 1e6)) || 'ศูนย์'; }
+    var bt = Math.floor(n), st = Math.round((n - bt) * 100);
+    if (!bt && !st) return 'ศูนย์บาทถ้วน';
+    return (bt ? whole(bt) + 'บาท' : '') + (st ? read(st) + 'สตางค์' : 'ถ้วน');
+  }
+
+  function quoteImage() {
+    var W = 680, M = 40, SCALE = 2;
+    var F = function (w, s) { return w + ' ' + s + "px 'Noto Sans Thai', 'Thonburi', sans-serif"; };
+    var meas = document.createElement('canvas').getContext('2d');
+    function wrapText(text, font, max) {
+      meas.font = font;
+      var out = [], cur = '';
+      // หน้านี้เกิดจาก template literal ฝั่งเซิร์ฟเวอร์ — \s ต้องพิมพ์เป็น \\s
+      // ไม่งั้นถูก cook เหลือ "s" แล้ว split ด้วยตัวอักษร s (บั๊กบรรทัดล้นขอบ 2 ธ.ค. 69)
+      String(text).trim().split(/\\s+/).forEach(function (w2) {
+        var t = cur ? cur + ' ' + w2 : w2;
+        if (!cur || meas.measureText(t).width <= max) cur = t;
+        else { out.push(cur); cur = w2; }
+      });
+      if (cur) out.push(cur);
+      return out.length ? out : [''];
+    }
+    var priceInputs = document.querySelectorAll('.price');
+    var any = false;
+    var seg = [];
+    data.items.forEach(function (it, i) {
+      var p = num(priceInputs[i] ? priceInputs[i].value : null);
+      var qty = Number(it.qty) || 1;
+      if (p != null) any = true;
+      var priceText = p == null ? '—' : baht(Math.round(qty * p * 100) / 100);
+      meas.font = F(700, 22);
+      var nameW = W - 2 * M - meas.measureText(priceText).width - 18;
+      var nl = wrapText((i + 1) + '. ' + (it.name || 'รายการ'), F(400, 22), nameW);
+      seg.push(['ihead', nl[0], priceText]);
+      nl.slice(1).forEach(function (l) { seg.push(['iwrap', l]); });
+      var subBits = [];
+      if (it.size) subBits.push(it.size);
+      subBits.push('จำนวน ' + (it.qty || 1) + (it.unit ? ' ' + it.unit : ''));
+      if (p != null && qty > 1) subBits.push(baht(p) + '/หน่วย');
+      seg.push(['isub', subBits.join(' · ')]);
+    });
+    var totalVal = num($('#total').value);
+    var pn = $('#pnote').value.trim();
+    var top = [
+      ['top', (any ? 'ราคาจาก: ' : 'ถึง: ') + (data.partnerName || '—')],
+      ['hsub', any ? 'ราคาที่คู่ค้ากรอกส่งกลับมา' : 'ยังรอคู่ค้ากรอกราคา'],
+    ];
+    var tail = [['div', ''], ['total', totalVal == null ? 'ยังไม่สรุปยอด' : baht(totalVal)]];
+    if (totalVal != null) tail.push(['words', '( ' + bahtWords(totalVal) + ' )']);
+    if (pn) {
+      wrapText('📝 หมายเหตุจากคู่ค้า: ' + pn, F(400, 20), W - 2 * M)
+        .forEach(function (l) { tail.push(['note', l]); });
+    }
+    wrapText((any ? 'ราคาจากคู่ค้า ณ ' : 'ใบขอราคา ณ ') +
+      new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' · เอกสารภายในร้าน ใช้เทียบราคา/ทำต้นทุน · ขอบคุณค่ะ 💜', F(400, 18), W - 2 * M)
+      .forEach(function (l) { tail.push(['foot', l]); });
+    var all = top.concat(seg, tail);
+    var HK = { top: 36, hsub: 32, ihead: 32, iwrap: 30, isub: 30, div: 26, total: 58, words: 34, note: 30, foot: 28 };
+    var H = 128 + all.reduce(function (s, r) { return s + HK[r[0]]; }, 0) + 30;
+    var cv = document.createElement('canvas');
+    cv.width = W * SCALE;
+    cv.height = H * SCALE;
+    var g = cv.getContext('2d');
+    g.scale(SCALE, SCALE);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
+    g.fillStyle = '#ffffff'; g.font = F(700, 28); g.textBaseline = 'middle';
+    g.fillText('ใบขอราคา', M, 32);
+    g.font = F(400, 19); g.fillText(data.shopName || '', M, 62);
+    g.textAlign = 'right';
+    g.fillText(new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }), W - M, 32);
+    g.fillText(data.items.length + ' รายการ', W - M, 62);
+    g.textAlign = 'left';
+    var y = 128;
+    all.forEach(function (r) {
+      var kind = r[0], text = r[1], right = r[2];
+      if (kind === 'top') { g.fillStyle = '#1f2937'; g.font = F(700, 22); g.fillText(text, M, y); }
+      else if (kind === 'hsub') { g.fillStyle = '#8e8e93'; g.font = F(400, 18); g.fillText(text, M, y); }
+      else if (kind === 'ihead') {
+        g.fillStyle = '#1f2937'; g.font = F(400, 22); g.fillText(text, M, y);
+        g.font = F(700, 22); g.textAlign = 'right'; g.fillText(right, W - M, y); g.textAlign = 'left';
+      } else if (kind === 'iwrap') { g.fillStyle = '#1f2937'; g.font = F(400, 22); g.fillText(text, M + 18, y); }
+      else if (kind === 'isub') { g.fillStyle = '#8e8e93'; g.font = F(400, 17); g.fillText(text, M + 18, y); }
+      else if (kind === 'div') {
+        g.strokeStyle = '#ececf0'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+      } else if (kind === 'total') {
+        g.fillStyle = '#1f2937'; g.font = F(700, 26); g.fillText('ยอดรวมสุทธิ', M, y + 8);
+        g.fillStyle = '#5b21b6'; g.font = F(800, 40); g.textAlign = 'right'; g.fillText(text, W - M, y + 8); g.textAlign = 'left';
+      } else if (kind === 'words') { g.fillStyle = '#555555'; g.font = F(400, 20); g.fillText(text, M, y); }
+      else if (kind === 'note') { g.fillStyle = '#2E7D5B'; g.font = F(400, 20); g.fillText(text, M, y); }
+      else { g.fillStyle = '#8e8e93'; g.font = F(400, 18); g.fillText(text, M, y); }
+      y += HK[kind];
+    });
+    return cv.toDataURL('image/png');
+  }
+
+  function openImg() {
+    var src;
+    try { src = quoteImage(); } catch (e) { return; }
+    $('#iv-img').src = src;
+    $('#iv-dl').href = src;
+    $('#iv-dl').setAttribute('download', 'ใบขอราคา-' + (data.partnerName || 'คู่ค้า') + '.png');
+    $('#imgview').hidden = false;
+  }
+  $('#btn-img').addEventListener('click', openImg);
+  $('#iv-close').addEventListener('click', function () { $('#imgview').hidden = true; });
+  $('#iv-share').addEventListener('click', function () {
+    try {
+      var src = $('#iv-img').src;
+      var bytes = atob(src.split(',')[1]);
+      var buf = new Uint8Array(bytes.length);
+      for (var i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+      var file = new File([buf], 'ใบขอราคา.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] });
+        return;
+      }
+    } catch (e) {}
+    alert('เครื่องนี้แชร์ตรงไม่ได้ค่ะ — กดดาวน์โหลด หรือแตะรูปค้างไว้แล้วบันทึกนะคะ');
+  });
+  if (new URLSearchParams(location.search).get('img')) openImg();
 
   $('#send').addEventListener('click', function () {
     var btn = $('#send');

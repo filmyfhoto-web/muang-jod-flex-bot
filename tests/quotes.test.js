@@ -176,7 +176,7 @@ test('ใบขอราคา API: ฝั่งคู่ค้าไม่ต�
           ? { member: { name: 'ฟิล์ม', line_user_id: uid }, owner: { id: 'owner1', line_user_id: OWNER_LINE } }
           : null,
       ensureTaxonomy: async () => {},
-      push: async (to, messages) => pushes.push({ to, text: messages.map((m) => m.text).join('\n') }),
+      push: async (to, messages) => pushes.push({ to, messages }),
       getShopProfile: async () => ({ shop_name: 'นัฐภรณ์คัลเลอร์แล็บ' }),
       createQuote: async (userId, body) => {
         const items = sanitizeQuoteItems(body.items);
@@ -250,8 +250,14 @@ test('ใบขอราคา API: ฝั่งคู่ค้าไม่ต�
     assert.equal((await filled.json()).quote.total, 700);
     assert.equal(pushes.length, 1);
     assert.equal(pushes[0].to, OWNER_LINE);
-    assert.ok(pushes[0].text.includes('กรอกราคามาแล้ว'));
-    assert.ok(pushes[0].text.includes(`https://shop.example/q/${TOKEN}`));
+    // 2 ธ.ค. 69: เด้งเป็นการ์ด Flex แทนข้อความตัวหนังสือ (ร้านอนุมัติม็อกอัป "ขึ้นระบบเลยค่ะ")
+    const card = pushes[0].messages[0];
+    assert.equal(card.type, 'flex');
+    assert.ok(card.altText.includes('ส่งราคามาแล้ว'));
+    const cs = JSON.stringify(card.contents);
+    assert.ok(cs.includes('ราคามาแล้วค่ะ'));
+    assert.ok(cs.includes(`https://shop.example/q/${TOKEN}`));
+    assert.ok(cs.includes(`https://shop.example/q/${TOKEN}?img=1`), 'ปุ่มเซฟเป็นรูปบนการ์ด');
 
     // เจ้าของเห็นสถานะกรอกแล้วในลิสต์ และลบใบได้ (ใบคนอื่น/ไม่มีอยู่ = 404)
     const list = await (await call('GET', '/quotes', OWNER_LINE)).json();
@@ -344,4 +350,49 @@ test('ใบขอราคา: ยอดคำนวณสดต่อแถว
   assert.ok(page.includes("m.basis === 'sqm' ? String(m.perUnit)"));
   // ขนาด/หน่วยอ่านไม่ออก → เตือนตรง ๆ ไม่เดาหน่วยเงิน
   assert.ok(page.includes('คิดต่อ ตร.ม. ต้องใส่กว้าง-สูงเป็นตัวเลข + หน่วย (ซม./ม.) ก่อนนะคะ'));
+});
+
+import { quoteFilledFlex } from '../src/flex/quoteFilledFlex.js';
+
+test('ใบขอราคา: การ์ด Flex "ราคามาแล้ว" แทนข้อความตัวหนังสือ (อนุมัติม็อกอัป 2 ธ.ค. 69)', () => {
+  const q = {
+    partner_name: 'ร้านดีเยี่ยมโฟโต้ (ท่าวังผา)',
+    items: Array.from({ length: 12 }, (_, i) => ({ name: 'ป้ายที่ ' + (i + 1), qty: i === 2 ? 2 : 1, price: i < 11 ? 100 + i : null })),
+    total: 14339.96,
+    manual_total: true,
+    partner_note: 'ราคานี้รวมส่งค่ะ',
+  };
+  const msg = quoteFilledFlex(q, 'https://shop.example/q/tok123');
+  assert.equal(msg.type, 'flex');
+  assert.ok(msg.altText.includes('ร้านดีเยี่ยมโฟโต้') && msg.altText.includes('14,339.96'));
+  const s = JSON.stringify(msg.contents);
+  assert.ok(s.includes('ราคามาแล้วค่ะ'));
+  assert.ok(s.includes('1. ป้ายที่ 1'));
+  assert.ok(s.includes('…และอีก 7 รายการ'), 'โชว์ 5 แถวแรก + บอกที่เหลือ');
+  assert.ok(s.includes('ใส่ราคาแล้ว 11 รายการ'));
+  assert.ok(s.includes('ยอดรวมสุทธิ'));
+  assert.ok(s.includes('คู่ค้ากรอกยอดรวมเอง'));
+  assert.ok(s.includes('หมายเหตุจากคู่ค้า: ราคานี้รวมส่งค่ะ'));
+  assert.ok(s.includes('204'), 'แถวจำนวน 2 โชว์ยอดแถว (2×102) ไม่ใช่ราคา/หน่วย');
+  assert.ok(s.includes('"uri":"https://shop.example/q/tok123"'));
+  assert.ok(s.includes('https://shop.example/q/tok123?img=1'), 'ปุ่มเซฟเป็นรูปพ่วง ?img=1');
+  // ไม่มี PUBLIC_BASE_URL (ลิงก์ไม่ใช่ https เต็ม) = ไม่มีปุ่ม แต่การ์ดยังส่งได้
+  assert.equal(quoteFilledFlex(q, '/q/tok123').contents.footer, undefined);
+  // สายส่งจริงใช้การ์ดนี้แทนข้อความ
+  const api = readFileSync(new URL('../src/routes/api.js', import.meta.url), 'utf8');
+  assert.ok(api.includes('send(to, [quoteFilledFlex(saved, quoteUrl(saved))])'));
+});
+
+test('ใบขอราคา: โหมดรูป ?img=1 บนหน้า /q + ปุ่มเป็นรูปในลิสต์ร้าน (2 ธ.ค. 69)', () => {
+  // "เซฟออกมาเป็นรูปภาพ" — พฤติกรรมจริงยืนยันใน quote-smoke.mjs
+  const qpage = readFileSync(new URL('../src/routes/quote.js', import.meta.url), 'utf8');
+  for (const id of ['btn-img', 'imgview', 'iv-img', 'iv-share', 'iv-dl', 'iv-close']) {
+    assert.ok(qpage.includes(`id="${id}"`), id);
+  }
+  assert.ok(qpage.includes('function quoteImage'));
+  assert.ok(qpage.includes('function bahtWords'), 'ยอดเป็นตัวอักษรไทยบนรูป');
+  assert.ok(qpage.includes("new URLSearchParams(location.search).get('img')"), 'ลิงก์จากการ์ดเปิดโหมดรูปเอง');
+  assert.ok(qpage.includes('เอกสารภายในร้าน ใช้เทียบราคา/ทำต้นทุน'));
+  const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
+  assert.ok(owner.includes("url + '?img=1'"), 'ลิสต์ใบที่เคยส่งกดเป็นรูปย้อนหลังได้ทุกใบ');
 });
