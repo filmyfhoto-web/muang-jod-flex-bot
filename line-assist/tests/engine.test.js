@@ -160,19 +160,11 @@ test('several messages at once get one answer; a different button a moment later
   assert.equal(await t.say(CUSTOMER, 'ร้านเปิดกี่โมง'), 'reply');
 });
 
-test('"which school?" then the school name: answered even right away; the question times out after 10 minutes', async () => {
+test('school supplies are switched off: the phrase and a school name alone get no reply', async () => {
   const t = setup();
-  assert.equal(await t.say(CUSTOMER, 'อุปกรณ์การเรียน 2-69'), 'reply');
-  assert.match(textsOf(lastReply(t).messages), /โรงเรียนไหน/);
-  assert.equal(await t.say(CUSTOMER, 'บ้านกอก'), 'reply'); // inside the burst window, still answered
-  assert.match(textsOf(lastReply(t).messages), /qeujy/);
-  // asked again, then ignored for 11 minutes: the school name alone is no longer taken as an answer
-  t.tick(MIN);
-  await t.say(CUSTOMER, 'อุปกรณ์การเรียน 2-69');
-  t.tick(11 * MIN);
-  const before = t.log.replies.length;
-  assert.equal(await t.say(CUSTOMER, 'โรงเรียนบ้านกอก'), 'silent');
-  assert.equal(t.log.replies.length, before);
+  assert.equal(await t.say(CUSTOMER, 'อุปกรณ์การเรียน 2-69'), 'silent');
+  assert.equal(await t.say(CUSTOMER, 'บ้านกอก'), 'silent');
+  assert.equal(t.log.replies.length, 0);
 });
 
 test('a picture (no AI key): thanks, and every admin is told once; more pictures in a row change nothing', async () => {

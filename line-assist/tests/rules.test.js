@@ -167,10 +167,12 @@ test('thanks, the picker words and the order words still come first; the school 
   assert.equal(matchIntent('ขอบคุณค่ะ', shop).type, 'thanks');
   assert.equal(matchIntent('คุยกับแอดมิน', shop).type, 'contact');
   assert.equal(matchIntent('ทำไวนิล', shop).type, 'order');
+  // the school topic is switched off in data.js; here it is switched back on to check that the school answer wins over the rule
+  const schoolOn = { ...shop, schoolSupplies: { ...shop.schoolSupplies, enabled: true } };
   // "which school?" is asked, the customer names it: the school list answers, not the rule that also contains the name
-  const asked = buildReply('อุปกรณ์การเรียน', shop, {});
+  const asked = buildReply('อุปกรณ์การเรียน', schoolOn, {});
   assert.equal(asked.awaitingSchool, true);
-  const got = buildReply('บ้านกอก', shop, { awaitingSchool: true });
+  const got = buildReply('บ้านกอก', schoolOn, { awaitingSchool: true });
   assert.match(textsOf(got.messages), /qeujy/);
 });
 
