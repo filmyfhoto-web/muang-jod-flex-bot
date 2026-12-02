@@ -31,6 +31,17 @@ export function botText(messages = []) {
   return parts.join('\n').slice(0, 4000);
 }
 
+// the cards the bot sent, as LINE sent them (the bubble itself, no sender / quick-reply wrapper), so the page can draw the same card;
+// one that would be too large to keep is left out (the page then shows the card's text)
+export function botFlex(messages = []) {
+  const out = [];
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (m && m.type === 'flex' && m.contents && typeof m.contents === 'object') out.push({ alt: String(m.altText ?? '').slice(0, 400), contents: m.contents });
+  }
+  if (!out.length) return null;
+  return JSON.stringify(out).length <= 30000 ? out : null;
+}
+
 // db → { url, key } · getConfig() → the current saleChat settings (read each time, so a change on Render applies at once)
 // lineApi → { profile, content, quota } · push(to, messages, token, retryKey) → LINE's answer · tokenFor(channelKey) → access token
 export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, key: db.key }), getConfig, lineApi, push, tokenFor, build = '', onSent, log = console, tickMs = 5000, beatMs = 60_000, teamTickMs = 10_000, teamIds = () => [], shopName = () => '', now = () => Date.now(), retries }) {
@@ -123,8 +134,9 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     const body = botText(messages);
     if (!body) return Promise.resolve();
     const at = new Date(now()).toISOString();
+    const flex = botFlex(messages);
     return serial
-      .run(`${channelKey}:${userId}`, () => store.botOut(channelKey, userId, body, at))
+      .run(`${channelKey}:${userId}`, () => (flex ? store.botOut(channelKey, userId, body, at, { flex }) : store.botOut(channelKey, userId, body, at)))
       .then(() => worked('the bot answers in the chat'), (e) => failed('the bot answers in the chat', e));
   }
 
