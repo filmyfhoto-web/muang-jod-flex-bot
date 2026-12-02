@@ -463,5 +463,18 @@ test('earlier files that were only noted by name are fetched from LINE again and
   assert.deepEqual(r, { saved: 1, gone: 1 });
   assert.equal(merged[0][0], 'm1');
   assert.equal(merged[0][1].path, 'line/main/OK1.doc');
-  assert.deepEqual(merged[1], ['m2', { backfill_tried: true }]);
+  assert.deepEqual(merged[1], ['m2', { backfill_tried: true, save_req: false, save_failed: true }]);
+});
+
+test('a file staff asked to save from the page is fetched again at once, and the request is closed either way', async () => {
+  const OLE = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(20)]);
+  const merged = [];
+  const h = ingestWith({
+    api: lineApi({ content: async (id) => (id === 'GONE' ? null : { buffer: OLE, mimeType: 'application/octet-stream' }) }),
+    store: fakeStore({ async mergeMeta(id, extra) { merged.push([id, extra]); } }),
+  });
+  await h.ing.backfill({ channelKey: 'main', token: 't', msgs: [{ id: 'a', meta: { name: 'a.doc', line_message_id: 'OK', save_req: true } }, { id: 'b', meta: { name: 'b.doc', line_message_id: 'GONE', save_req: true } }] });
+  assert.equal(merged[0][1].save_req, false);
+  assert.equal(merged[0][1].save_failed, false);
+  assert.deepEqual(merged[1][1], { backfill_tried: true, save_req: false, save_failed: true });
 });

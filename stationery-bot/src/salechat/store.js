@@ -98,6 +98,12 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
       if (r.error) throw new Error(`unsaved files: ${r.error.message}`);
       return (r.data ?? []).filter((m) => m.meta && !m.meta.path && m.meta.line_message_id && !m.meta.backfill_tried);
     },
+    // files staff pressed "เซฟไฟล์" for in the page (meta.save_req) and that are still without a stored copy → [{ id, meta }]
+    async requestedFiles(limit = 10) {
+      const r = await db.from('sale_msgs').select('id, meta').eq('kind', 'file').eq('dir', 'in').eq('meta->>save_req', 'true').order('created_at', { ascending: false }).limit(limit);
+      if (r.error) throw new Error(`requested files: ${r.error.message}`);
+      return (r.data ?? []).filter((m) => m.meta && !m.meta.path && m.meta.line_message_id);
+    },
     // adds keys to one message's meta (never replaces the rest)
     async mergeMeta(id, extra) {
       const cur = await db.from('sale_msgs').select('meta').eq('id', id).maybeSingle();

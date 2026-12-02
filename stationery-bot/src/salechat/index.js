@@ -118,7 +118,8 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     const pass = () => outbox.tick().then((r) => (r?.skipped ? undefined : worked('send pass')), (e) => failed('send pass', e));
     const pulse = () => beat().then(() => worked('heartbeat'), (e) => failed('heartbeat', e));
     const teamPass = () => team.tick().then((r) => (r?.skipped ? undefined : worked('team cards')), (e) => failed('team cards', e));
-    timers = [setInterval(pass, tickMs), setInterval(pulse, beatMs), setInterval(teamPass, teamTickMs)];
+    const savePass = () => saveRequested().then(() => worked('saving files'), (e) => failed('saving files', e));
+    timers = [setInterval(pass, tickMs), setInterval(pulse, beatMs), setInterval(teamPass, teamTickMs), setInterval(savePass, 4000)];
     for (const t of timers) t.unref?.();
     pulse();
     if (backfillMs >= 0) {
@@ -139,6 +140,21 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     log.log?.(`[salechat] earlier files kept: ${r.saved}, no longer at LINE: ${r.gone}`);
     return r;
   }
+  // "เซฟไฟล์" pressed in the page: fetch that customer file from LINE now (looked at every few seconds; nothing to do costs one small query)
+  let savingFiles = false;
+  async function saveRequested() {
+    const c = cfg();
+    if (savingFiles || (c.mode !== 'on' && c.mode !== 'pilot')) return { skipped: true };
+    savingFiles = true;
+    try {
+      const channel = c.channelKey || 'main';
+      const msgs = await store.requestedFiles(10);
+      if (!msgs.length) return { saved: 0, gone: 0 };
+      return await ingest.backfill({ channelKey: channel, token: tokenFor(channel), msgs });
+    } finally {
+      savingFiles = false;
+    }
+  }
   function stop() {
     for (const t of timers) clearInterval(t);
     timers = [];
@@ -157,5 +173,5 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
       .then(() => worked('the bot answers in the chat'), (e) => failed('the bot answers in the chat', e));
   }
 
-  return { record, backfillFiles, tick: outbox.tick, teamTick: team.tick, beat, start, stop, recordBot, mode: () => cfg().mode ?? 'off' };
+  return { record, backfillFiles, saveRequested, tick: outbox.tick, teamTick: team.tick, beat, start, stop, recordBot, mode: () => cfg().mode ?? 'off' };
 }
