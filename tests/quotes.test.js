@@ -396,3 +396,16 @@ test('ใบขอราคา: โหมดรูป ?img=1 บนหน้า 
   const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
   assert.ok(owner.includes("url + '?img=1'"), 'ลิสต์ใบที่เคยส่งกดเป็นรูปย้อนหลังได้ทุกใบ');
 });
+
+test('ใบขอราคา /q: โฉมกระชับ — ตารางจอคอม แถบยอดลอย ช่องที่กรอกแล้วติดสี (ร้านขอ 2 ธ.ค. 69)', () => {
+  // "ปรับตารางจอ ให้กระชับหน่อและปรับหน้าตาเวลาใช้ให้ดูดีกว่านี้ ทั้งในคอมและมือถือ"
+  const qpage = readFileSync(new URL('../src/routes/quote.js', import.meta.url), 'utf8');
+  assert.ok(qpage.includes('class="thead"'), 'หัวตารางจอคอม');
+  assert.ok(qpage.includes('@media (min-width: 860px)'));
+  assert.ok(qpage.includes('display: contents'), 'แถวรายการกางเป็นสามคอลัมน์บนจอคอม');
+  assert.ok(qpage.includes('id="sumcard"') && qpage.includes('id="stick"'));
+  assert.ok(qpage.includes('IntersectionObserver'), 'แถบลอยหลบเมื่อการ์ดสรุปอยู่ในจอ');
+  assert.ok(qpage.includes(':nth-child(even of .item)'), 'ลายม้าลายอ่านง่าย');
+  assert.ok(qpage.includes('.price:not(:placeholder-shown)'), 'ช่องที่กรอกแล้วติดสีม่วงอ่อน');
+  assert.ok(qpage.includes("'กรอกแล้ว ' + filled + '/' + data.items.length"));
+});

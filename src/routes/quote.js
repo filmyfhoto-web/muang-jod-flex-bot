@@ -60,16 +60,21 @@ function pageHtml(quote, shopName) {
   .meta { font-size: 14px; color: var(--sub); }
   .meta b { color: var(--ink); }
   .note { background: var(--soft); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 14.5px; }
-  .item { border-top: 1px solid var(--line); padding: 12px 0 10px; }
-  .item:first-of-type { border-top: 0; padding-top: 2px; }
-  .iname { font-weight: 700; }
-  .isub { font-size: 13.5px; color: var(--sub); margin-top: 1px; }
-  .irow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-  .irow label { font-size: 13.5px; color: var(--sub); flex: none; }
+  /* แถวรายการแบบกระชับ (ร้านขอ 2 ธ.ค. 69 "ปรับตารางจอให้กระชับ ดูดีทั้งคอมและมือถือ") */
+  .item { border-top: 1px solid var(--line); padding: 9px 10px 8px; margin: 0 -10px; }
+  .item:first-of-type { border-top: 0; }
+  #items .item:nth-child(even of .item) { background: #FBFAFF; }
+  .iname { font-weight: 700; font-size: 15px; }
+  .isub { font-size: 12.5px; color: var(--sub); }
+  .irow { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+  .irow label { font-size: 12.5px; color: var(--sub); flex: none; }
+  .thead { display: none; }
   input[type="number"], textarea { font: inherit; color: var(--ink); background: #fff;
     border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
   input[type="number"]:focus, textarea:focus { outline: none; border-color: var(--purple); }
-  .price { max-width: 150px; text-align: right; font-weight: 700; font-size: 17px; }
+  .price { max-width: 130px; text-align: right; font-weight: 700; font-size: 16px; padding: 8px 10px; }
+  /* กรอกแล้วติดสีม่วงอ่อน — กวาดตาแล้วรู้ว่าเหลือช่องไหน */
+  .price:not(:placeholder-shown) { background: #FAF7FF; border-color: #C9B3F5; }
   .ltotal { margin-left: auto; font-size: 14.5px; color: var(--sub); white-space: nowrap; }
   .ltotal b { color: var(--ink); font-size: 16px; }
   .sumline { display: flex; justify-content: space-between; align-items: center; font-size: 15px; margin-top: 6px; }
@@ -91,6 +96,33 @@ function pageHtml(quote, shopName) {
   .filled { background: #fff7e8; border: 1px solid #f0cf8e; border-radius: 10px; padding: 9px 12px;
     margin-top: 10px; font-size: 13.5px; color: #7a5310; }
   footer { text-align: center; color: var(--sub); font-size: 12.5px; margin-top: 22px; }
+  /* จอคอม: กางเป็นตาราง แถวเดียวต่อรายการ กว้างขึ้น ไม่ต้องเลื่อนยาว (2 ธ.ค. 69) */
+  @media (min-width: 860px) {
+    main, .head .in { max-width: 900px; }
+    .thead { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px; column-gap: 14px;
+      padding: 0 10px 7px; margin: 0 -10px; border-bottom: 1.5px solid var(--line);
+      font-size: 12.5px; font-weight: 700; color: var(--sub); }
+    .thead span:nth-child(2) { text-align: right; padding-right: 10px; }
+    .thead span:nth-child(3) { text-align: right; }
+    .item { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px;
+      grid-template-areas: 'name price total' 'sub price total'; column-gap: 14px; align-items: center; }
+    .iname { grid-area: name; }
+    .isub { grid-area: sub; }
+    .irow { display: contents; }
+    .irow label { display: none; }
+    .price { grid-area: price; justify-self: end; width: 130px; margin: 0; }
+    .ltotal { grid-area: total; margin-left: 0; text-align: right; }
+  }
+  /* แถบยอดลอยท้ายจอ: เห็นรวมสดตลอด + ปุ่มพาไปช่องส่ง (หลบเมื่อการ์ดสรุปอยู่ในจอ) */
+  .stick { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff;
+    border-top: 1.5px solid var(--line); box-shadow: 0 -4px 14px rgba(31, 27, 58, .08);
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .stick .in2 { max-width: 480px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+  .stick b { font-size: 18px; color: var(--dark); }
+  .stick .in2 span { font-size: 12px; color: var(--sub); display: block; }
+  .stick button { margin-left: auto; border: 0; border-radius: 10px; background: var(--purple); color: #fff;
+    font: inherit; font-weight: 700; font-size: 14px; padding: 9px 16px; cursor: pointer; }
+  @media (min-width: 860px) { .stick .in2 { max-width: 900px; } }
   /* เซฟใบนี้เป็นรูป (ร้านอนุมัติดีไซน์ 2 ธ.ค. 69 "ขึ้นระบบเลยค่ะ") */
   .imgbtn { display: block; width: 100%; margin-top: 10px; border: 1.5px solid var(--purple); background: #fff;
     color: var(--purple); font: inherit; font-weight: 700; font-size: 14px; border-radius: 10px; padding: 9px 6px; cursor: pointer; }
@@ -118,9 +150,11 @@ function pageHtml(quote, shopName) {
     <button type="button" class="imgbtn" id="btn-img">🖼 เซฟใบนี้เป็นรูปภาพ</button>
   </div>
 
-  <div class="card" id="items"></div>
+  <div class="card" id="items">
+    <div class="thead"><span>รายการ</span><span>ราคา/หน่วย</span><span>รวม</span></div>
+  </div>
 
-  <div class="card">
+  <div class="card" id="sumcard">
     <div class="sumline"><span class="auto">รวมจากราคาที่กรอก (อัตโนมัติ)</span><b id="auto-total">—</b></div>
     <div class="grand">
       <label for="total">ยอดรวมสุทธิ</label>
@@ -137,6 +171,11 @@ function pageHtml(quote, shopName) {
 
   <footer>เปิดจากลิงก์ที่ร้านส่งให้ — กรอกและแก้ได้จนกว่าร้านจะปิดใบนี้</footer>
 </main>
+
+<div class="stick" id="stick" hidden><div class="in2">
+  <div><b id="stick-total">—</b><span id="stick-n"></span></div>
+  <button type="button" id="stick-go">ไปกดส่ง ↓</button>
+</div></div>
 
 <div class="imgview" id="imgview" hidden>
   <img id="iv-img" alt="ใบขอราคาเป็นรูป" />
@@ -192,7 +231,7 @@ function pageHtml(quote, shopName) {
   });
 
   function recompute() {
-    var sum = 0, any = false;
+    var sum = 0, any = false, filled = 0;
     document.querySelectorAll('.price').forEach(function (inp) {
       var i = Number(inp.dataset.i);
       var p = num(inp.value);
@@ -201,14 +240,28 @@ function pageHtml(quote, shopName) {
       var qty = Number(data.items[i].qty) || 1;
       var t = Math.round(qty * p * 100) / 100;
       line.textContent = baht(t);
-      sum += t; any = true;
+      sum += t; any = true; filled++;
     });
     var auto = any ? Math.round(sum * 100) / 100 : null;
     $('#auto-total').textContent = auto == null ? '—' : baht(auto);
     if (!manual) $('#total').value = auto == null ? '' : auto;
     $('#manual-note').hidden = !manual;
+    // แถบยอดลอยท้ายจอ (2 ธ.ค. 69) — เลขเดียวกับช่องรวมอัตโนมัติ
+    $('#stick-total').textContent = auto == null ? '—' : baht(auto);
+    $('#stick-n').textContent = 'กรอกแล้ว ' + filled + '/' + data.items.length + ' รายการ';
     return auto;
   }
+
+  // แถบลอยโผล่เฉพาะตอนการ์ดสรุป/ปุ่มส่งหลุดจากจอ — กดแล้วพาเลื่อนลงไปส่ง
+  var sumCard = document.getElementById('sumcard');
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      $('#stick').hidden = es[0].isIntersecting;
+    }, { threshold: 0.2 }).observe(sumCard);
+  }
+  $('#stick-go').addEventListener('click', function () {
+    sumCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 
   itemsBox.addEventListener('input', function (e) {
     if (e.target.classList.contains('price')) recompute();
