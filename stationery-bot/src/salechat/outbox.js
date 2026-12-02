@@ -79,7 +79,7 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
             await store.finish(job.id, 'failed', 'โหมดทดลอง: ลูกค้าคนนี้ไม่อยู่ในรายชื่อทดสอบ จึงไม่ได้ส่ง');
             continue;
           }
-          const token = tokenFor(job.channel_key);
+          const token = await tokenFor(job.channel_key);
           if (!token) {
             await store.finish(job.id, 'failed', 'ไม่พบโทเคนของช่อง LINE นี้ จึงไม่ได้ส่ง');
             continue;
@@ -114,7 +114,7 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
             await store.finish(job.id, 'failed', 'โหมดทดลอง: ลูกค้าคนนี้ไม่อยู่ในรายชื่อทดสอบ จึงไม่ได้ส่ง');
             continue;
           }
-          const token = tokenFor(job.channel_key);
+          const token = await tokenFor(job.channel_key);
           if (!token) {
             await store.finish(job.id, 'failed', 'ไม่พบโทเคนของช่อง LINE นี้ จึงไม่ได้ส่ง');
             continue;
