@@ -48,7 +48,8 @@ import { liffId, liffChannelId } from '../utils/liff.js';
 import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils/category.js';
 import { logger, maskUserId } from '../services/logger.js';
 import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
-import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId, quoteFilledMessage } from '../services/quoteService.js';
+import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId } from '../services/quoteService.js';
+import { quoteFilledFlex } from '../flex/quoteFilledFlex.js';
 import { startPair, consumePair, resolveBrowserSession } from '../services/pairService.js';
 import { publicBaseUrl } from '../utils/brand.js';
 import { saveHandNote, listHandNotes, deleteHandNote } from '../services/noteService.js';
@@ -304,10 +305,11 @@ export function createApiRouter(deps = {}) {
     try {
       const saved = await quoteFill(req.params.token, req.body || {});
       if (!saved) return res.status(404).json({ error: 'not_found' });
-      // เด้งบอกร้านในไลน์ — ส่งไม่ได้ก็แค่ไม่เด้ง ราคาที่กรอกบันทึกไปแล้ว ห้ามล้มทั้งคำขอ
+      // เด้งการ์ดบอกร้านในไลน์ (ม็อกอัปอนุมัติ 2 ธ.ค. 69 "ขึ้นระบบเลยค่ะ")
+      // — ส่งไม่ได้ก็แค่ไม่เด้ง ราคาที่กรอกบันทึกไปแล้ว ห้ามล้มทั้งคำขอ
       try {
         const to = await quoteOwnerLine(saved.user_id);
-        if (to) await send(to, [{ type: 'text', text: quoteFilledMessage(saved, quoteUrl(saved)) }]);
+        if (to) await send(to, [quoteFilledFlex(saved, quoteUrl(saved))]);
       } catch (err) {
         logger.warn('quote.notify_failed', { quoteId: saved.id, message: err?.message });
       }
