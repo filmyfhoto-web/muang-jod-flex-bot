@@ -289,3 +289,14 @@ test('a team card LINE refuses goes to each person as its one-line text instead,
   assert.equal(errors.length, 1, 'the refused card is logged once, for whoever looks at the log');
   assert.match(errors[0], /the text is sent instead/);
 });
+
+test('a card the bot sent is kept with the chat line, as LINE got it, so the page can draw the same card', async () => {
+  const on = bridge({ cfg: { mode: 'on' } });
+  const bubble = { type: 'bubble', body: { type: 'box', layout: 'vertical', contents: [{ type: 'text', text: 'สวัสดีค่ะ' }] } };
+  await on.sc.recordBot('Uc', [{ type: 'flex', altText: 'หัวข้อ: สวัสดีค่ะ', contents: bubble }]);
+  assert.equal(on.calls.length, 1);
+  assert.match(on.calls[0][2], /^\[การ์ด\]/);
+  assert.deepEqual(on.calls[0][4], { flex: [{ alt: 'หัวข้อ: สวัสดีค่ะ', contents: bubble }] });
+  await on.sc.recordBot('Uc', TEXT);
+  assert.equal(on.calls[1].length, 4, 'a plain text answer is recorded exactly as before');
+});
