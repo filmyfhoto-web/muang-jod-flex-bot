@@ -391,7 +391,7 @@ function rowHtml(j) {
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
       <td class="c-no ro no">${esc(j.no || '')}<a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
-      <td class="c-rec ro">${thDate(j.received)}</td>
+      <td class="c-rec" data-l="วันที่รับ"><input data-k="job_date" type="date" value="${esc(j.received || '')}" /></td>
       <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
       <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
       <td class="c-title" data-l="ชื่องาน"><input data-k="job_name" value="${esc(j.title)}" placeholder="ชื่องาน" /></td>
@@ -482,7 +482,9 @@ async function loadCustomers() {
 
 /* ── แก้ในช่อง: เปลี่ยนแล้วบันทึกเอง (ช่องเขียววับ = บันทึกแล้ว) ──
  * ส่งเฉพาะช่องข้อมูลงานช่องเดียวที่แก้ — ไม่มีคีย์เงินออกจากหน้านี้เด็ดขาด */
-const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'due_date', 'fulfillment', 'note'];
+// job_date = วันที่รับงาน (ร้านขอ 2 ธ.ค. 69 "แก้ไขได้ด้วยค่ะ" — ช่องเดียวที่เคยล็อก
+// นอกจากเลขงานซึ่งห้ามเปลี่ยนตามกติกา) — ยังไม่มีคีย์เงินสักตัวเหมือนเดิม
+const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'job_date', 'due_date', 'fulfillment', 'note'];
 async function saveCell(id, key, value, el) {
   if (!PATCH_KEYS.includes(key)) return;
   const body = { [key]: value === '' ? null : value };

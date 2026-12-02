@@ -22,7 +22,9 @@ const page = readFileSync(new URL('../public/liff/sheet/index.html', import.meta
 
 test('ตารางใบงาน: คิวจริง ไม่มีเงิน และช่องที่แก้ได้ถูกจำกัดเป็นรายชื่อชัดเจน', () => {
   assert.ok(page.includes("api('/game/jobs')"), 'อ่านคิวจากเส้นทางเกม (ไม่มีช่องเงินตั้งแต่ต้นทาง)');
-  assert.ok(page.includes("const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'due_date', 'fulfillment', 'note']"));
+  // 2 ธ.ค. 69: เพิ่ม job_date (วันที่รับ) — ร้านขอ "แก้ไขได้ด้วยค่ะ" · ยังไม่มีคีย์เงิน
+  assert.ok(page.includes("const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'job_date', 'due_date', 'fulfillment', 'note']"));
+  assert.ok(page.includes('data-k="job_date" type="date"'), 'ช่องวันที่รับแก้ในตารางได้');
   assert.ok(page.includes('if (!PATCH_KEYS.includes(key)) return;'));
   for (const bad of ['paid_amount', 'payment_status', 'subtotal']) {
     assert.ok(!page.includes(bad), `คีย์เงินต้องไม่อยู่ในหน้า: ${bad}`);
