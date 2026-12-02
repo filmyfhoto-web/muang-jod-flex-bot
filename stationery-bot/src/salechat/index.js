@@ -44,7 +44,7 @@ export function botFlex(messages = []) {
 
 // db → { url, key } · getConfig() → the current saleChat settings (read each time, so a change on Render applies at once)
 // lineApi → { profile, content, quota } · push(to, messages, token, retryKey) → LINE's answer · tokenFor(channelKey) → access token
-export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, key: db.key }), getConfig, lineApi, push, tokenFor, build = '', onSent, log = console, tickMs = 5000, beatMs = 60_000, teamTickMs = 10_000, teamIds = () => [], shopName = () => '', now = () => Date.now(), retries }) {
+export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, key: db.key }), getConfig, lineApi, push, tokenFor, build = '', onSent, log = console, tickMs = 5000, beatMs = 60_000, teamTickMs = 10_000, teamIds = () => [], shopName = () => '', now = () => Date.now(), retries, backfillMs = 30_000 }) {
   const cfg = () => getConfig() ?? {};
   const serial = createSerial(); // this bridge's own queue: one customer's messages in order, apart from the bot's answers
   const ingest = createSaleChatIngest({ store, lineApi, getConfig: cfg, log, ...(retries ? { retries } : {}) });
@@ -121,6 +121,23 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
     timers = [setInterval(pass, tickMs), setInterval(pulse, beatMs), setInterval(teamPass, teamTickMs)];
     for (const t of timers) t.unref?.();
     pulse();
+    if (backfillMs >= 0) {
+      const t = setTimeout(() => backfillFiles().catch((e) => failed('keeping earlier files', e)), backfillMs);
+      t.unref?.();
+      timers.push(t);
+    }
+  }
+  // once after start: keep the files customers sent in the last two weeks that were only noted by name (their path is empty)
+  async function backfillFiles(days = 14) {
+    const c = cfg();
+    if (c.mode !== 'on' && c.mode !== 'pilot') return { skipped: 'off' };
+    const channel = c.channelKey || 'main';
+    const since = new Date(now() - days * 86400_000).toISOString();
+    const msgs = await store.unsavedFiles(since, 50);
+    if (!msgs.length) return { saved: 0, gone: 0 };
+    const r = await ingest.backfill({ channelKey: channel, token: tokenFor(channel), msgs });
+    log.log?.(`[salechat] earlier files kept: ${r.saved}, no longer at LINE: ${r.gone}`);
+    return r;
   }
   function stop() {
     for (const t of timers) clearInterval(t);
@@ -140,5 +157,5 @@ export function createSaleChat({ db, store = createSaleChatStore({ url: db.url, 
       .then(() => worked('the bot answers in the chat'), (e) => failed('the bot answers in the chat', e));
   }
 
-  return { record, tick: outbox.tick, teamTick: team.tick, beat, start, stop, recordBot, mode: () => cfg().mode ?? 'off' };
+  return { record, backfillFiles, tick: outbox.tick, teamTick: team.tick, beat, start, stop, recordBot, mode: () => cfg().mode ?? 'off' };
 }

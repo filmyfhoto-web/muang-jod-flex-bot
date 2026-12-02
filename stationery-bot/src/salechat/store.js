@@ -92,6 +92,19 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
       if (upd.error) throw new Error(`bot answer thread: ${upd.error.message}`);
       return { thread_id: threadId };
     },
+    // files customers sent that were only noted by name (before the bot kept Word/Excel files): → [{ id, meta }], newest first
+    async unsavedFiles(sinceIso, limit = 50) {
+      const r = await db.from('sale_msgs').select('id, meta').eq('kind', 'file').eq('dir', 'in').gte('created_at', sinceIso).order('created_at', { ascending: false }).limit(limit);
+      if (r.error) throw new Error(`unsaved files: ${r.error.message}`);
+      return (r.data ?? []).filter((m) => m.meta && !m.meta.path && m.meta.line_message_id && !m.meta.backfill_tried);
+    },
+    // adds keys to one message's meta (never replaces the rest)
+    async mergeMeta(id, extra) {
+      const cur = await db.from('sale_msgs').select('meta').eq('id', id).maybeSingle();
+      if (cur.error || !cur.data) throw new Error(`message meta: ${cur.error?.message ?? 'gone'}`);
+      const upd = await db.from('sale_msgs').update({ meta: { ...(cur.data.meta ?? {}), ...extra } }).eq('id', id);
+      if (upd.error) throw new Error(`message meta: ${upd.error.message}`);
+    },
     // marks the team card as sent (only the first time: a second call changes nothing)
     async markTeamSent(orderId, atIso) {
       const r = await db.from('sale_orders').update({ team_card_at: atIso }).eq('id', orderId).is('team_card_at', null);

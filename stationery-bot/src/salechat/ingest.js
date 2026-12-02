@@ -136,5 +136,24 @@ export function createSaleChatIngest({ store, lineApi, getConfig, log = console,
     return { handled: true, ...res };
   }
 
-  return { handle };
+  // Files that arrived before the bot kept Word/Excel files: ask LINE for them again (LINE keeps them for a limited time) and keep what it
+  // still has. A file LINE no longer has is marked so it is not asked again. → { saved, gone }
+  async function backfill({ channelKey, token, msgs }) {
+    let saved = 0;
+    let gone = 0;
+    for (const m of msgs) {
+      const meta = m.meta ?? {};
+      const part = await mediaPart({ type: 'file', fileName: meta.name || '', fileSize: meta.size }, String(meta.line_message_id), token, channelKey);
+      if (part.meta?.path) {
+        await store.mergeMeta(m.id, { path: part.meta.path, size: part.meta.size, type: part.meta.type, backfilled: true });
+        saved++;
+      } else {
+        await store.mergeMeta(m.id, { backfill_tried: true });
+        gone++;
+      }
+    }
+    return { saved, gone };
+  }
+
+  return { handle, backfill };
 }
