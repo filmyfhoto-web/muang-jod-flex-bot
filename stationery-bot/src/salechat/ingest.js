@@ -145,10 +145,10 @@ export function createSaleChatIngest({ store, lineApi, getConfig, log = console,
       const meta = m.meta ?? {};
       const part = await mediaPart({ type: 'file', fileName: meta.name || '', fileSize: meta.size }, String(meta.line_message_id), token, channelKey);
       if (part.meta?.path) {
-        await store.mergeMeta(m.id, { path: part.meta.path, size: part.meta.size, type: part.meta.type, backfilled: true });
+        await store.mergeMeta(m.id, { path: part.meta.path, size: part.meta.size, type: part.meta.type, backfilled: true, save_req: false, save_failed: false });
         saved++;
       } else {
-        await store.mergeMeta(m.id, { backfill_tried: true });
+        await store.mergeMeta(m.id, { backfill_tried: true, save_req: false, save_failed: true });
         gone++;
       }
     }
