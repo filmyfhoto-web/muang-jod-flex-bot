@@ -43,7 +43,7 @@
      หน้านี้ไม่คำนวณเงินเองและแก้เงินไม่ได้เหมือนเดิม (V2 §4)
      สมาชิกทีมไม่เห็นแผ่นเงิน (เจ้าของเท่านั้น — เจอ 403 คือซ่อน) */
   .dash { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 9px; }
-  .dash .dc { background: var(--card); border: 1px solid var(--line); padding: 9px 11px 10px; }
+  .dash .dc { background: var(--card); border: 1px solid var(--line); padding: 9px 11px 10px; border-radius: 12px; }
   .dash .dc span { display: block; font-size: 11.5px; color: var(--sub); }
   .dash .dc b { display: block; font-size: 18px; margin-top: 1px; white-space: nowrap; }
   .dash .dc .u { display: block; width: 26px; height: 3px; margin-top: 5px; }
@@ -51,21 +51,30 @@
   .dash .u.green { background: var(--green); }
   .dash .u.gold { background: var(--gold); }
 
-  .tabs { display: flex; gap: 6px; margin-bottom: 9px; }
+  /* โฉมน่าใช้ (ร้านขอ 2 ธ.ค. 69 "ปรับแต่งหน้านี้ให้ดูน่าใช้หน่อย กระชับง่ายๆ") —
+     แท็บเม็ดยา มุมโค้ง ลายม้าลาย: แต่งผิวอย่างเดียว โครง/คลาสเดิมทุกตัว */
+  .tabs { display: flex; gap: 7px; margin-bottom: 9px; }
   .tabs button { border: 1.5px solid var(--line); background: var(--card); color: var(--sub); font: inherit;
-    font-weight: 700; font-size: 13.5px; padding: 8px 16px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    font-weight: 700; font-size: 13.5px; padding: 8px 18px; cursor: pointer; border-radius: 999px; }
+  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff;
+    box-shadow: 0 2px 6px rgba(53, 72, 110, .25); }
   .stats { font-size: 13px; color: var(--sub); margin-left: auto; align-self: center; }
   .stats b { color: var(--ink); }
 
   .toolbar { display: flex; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
   .toolbar input[type="search"] { flex: 1; min-width: 160px; font: inherit; border: 1.5px solid var(--line);
-    padding: 8px 11px; background: var(--card); }
+    padding: 8px 12px; background: var(--card); border-radius: 10px; }
+  .toolbar input[type="search"]:focus { outline: none; border-color: var(--gold); }
   .chip { border: 1.5px solid var(--accent); background: var(--tint); color: var(--accent); font: inherit;
-    font-size: 12.5px; font-weight: 700; padding: 5px 10px; cursor: pointer; }
+    font-size: 12.5px; font-weight: 700; padding: 5px 12px; cursor: pointer; border-radius: 999px; }
 
   /* ตาราง: เลื่อนข้างในกรอบตัวเอง (ทั้งหน้าไม่ล้นขวา — กติกา "จอไม่ล้น") */
-  .wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; }
+  .wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; border-radius: 12px; }
+  /* ลายม้าลายสลับแถว เฉพาะโหมดตารางจอใหญ่ (ยกเว้นช่องเลขงานที่มีสีประจำอยู่แล้ว) */
+  @media (min-width: 740px) {
+    #rows tr[data-id]:nth-child(even) td:not(.no) { background: #F8FAFD; }
+    #rows tr[data-id]:nth-child(even).off td:not(.no) { background: #F4F5F7; }
+  }
   table { border-collapse: collapse; width: 100%; min-width: 1020px; font-size: 13.5px; }
   th, td { border: 1px solid var(--line); padding: 0; text-align: left; vertical-align: middle; }
   th { background: var(--head); color: var(--headink); font-size: 12.5px; padding: 8px 9px; white-space: nowrap;
@@ -221,8 +230,9 @@
       <div class="dc money" hidden><span>รอเก็บทั้งหมด</span><b id="d-owe">—</b><i class="u gold"></i></div>
     </div>
     <div class="tabs">
-      <button type="button" id="tabb-jobs" aria-selected="true">📋 ใบงาน</button>
-      <button type="button" id="tabb-cust" aria-selected="false">👤 ลูกค้า</button>
+      <!-- ชื่อแท็บตามคำร้าน (2 ธ.ค. 69): ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี -->
+      <button type="button" id="tabb-jobs" aria-selected="true">🏪 งานหน้าร้าน</button>
+      <button type="button" id="tabb-cust" aria-selected="false">📒 งานลงบัญชี</button>
       <span class="stats" id="stats"></span>
     </div>
 
@@ -248,7 +258,7 @@
     <div id="tab-cust" hidden>
       <div class="wrap">
         <table>
-          <thead><tr><th>ลูกค้า</th><th>จำนวนงาน</th><th></th></tr></thead>
+          <thead><tr><th>บัญชีลูกค้า</th><th>จำนวนงาน</th><th></th></tr></thead>
           <tbody id="cust-rows"></tbody>
         </table>
       </div>

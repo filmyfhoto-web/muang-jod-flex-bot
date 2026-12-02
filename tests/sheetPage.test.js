@@ -47,8 +47,11 @@ test('ตารางใบงาน: ครบตามภาพต้นแบ
     'tabb-jobs', 'tabb-cust', 'cust-rows', 'clear-cust']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
+  // 2 ธ.ค. 69 ร้านเปลี่ยนชื่อแท็บ: ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี (id เดิมทุกตัว)
+  assert.ok(page.includes('🏪 งานหน้าร้าน') && page.includes('📒 งานลงบัญชี'));
   assert.ok(page.includes('data-hydrate'), 'เบอร์/รับแบบ/หมายเหตุ โหลดเมื่อถูกแตะ (คิวโหลดไว)');
-  assert.ok(page.includes('.wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; }'),
+  // 2 ธ.ค. 69 เพิ่ม border-radius (โฉมน่าใช้) — กรอบเลื่อนในตัวเองเหมือนเดิม
+  assert.ok(page.includes('.wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; border-radius: 12px; }'),
     'ตารางเลื่อนในกรอบตัวเอง');
   assert.ok(page.includes('overflow-x: clip'), 'ทั้งหน้าไม่ล้นขวา');
   // มือถือ (ร้านขอ 29 พ.ย. 69: "ปรับให้พอดีกับมือถือ" พร้อมภาพจอล้น):
