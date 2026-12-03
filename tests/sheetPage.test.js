@@ -116,3 +116,15 @@ test('ตารางใบงาน: หมายเหตุหลายท่
   assert.ok(page.includes('${i + 1}) '), 'รายการรันเลขเป็นข้อ');
   assert.ok(page.includes("'nih'"), 'ตัวเลขท้ายข้อชิดขวาแบบตาราง');
 });
+
+test('ตารางใบงาน: เรียลไทม์ — ดึงของใหม่เองทุก 15 วิ + ตอนสลับกลับมา โดยไม่ทับที่กำลังพิมพ์ (3 ธ.ค. 69)', () => {
+  // "เรียลไทม์อัพเดตระบบค่ะ" — พฤติกรรมจริงยืนยันใน sheet-smoke.mjs
+  assert.ok(page.includes('setInterval(refreshLive, 15000)'));
+  assert.ok(page.includes("window.addEventListener('focus', refreshLive)"));
+  assert.ok(page.includes("document.addEventListener('visibilitychange'"));
+  // กันข้อมูลหาย: กำลังแก้ช่อง/มีร่างงานใหม่ค้าง → ไม่วาดตารางทับ
+  assert.ok(page.includes("document.activeElement.closest('#rows')"));
+  assert.ok(page.includes("['n-cust', 'n-phone', 'n-title', 'n-due'].some"));
+  // วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยนจริง
+  assert.ok(page.includes('if (snap !== liveSnap)'));
+});

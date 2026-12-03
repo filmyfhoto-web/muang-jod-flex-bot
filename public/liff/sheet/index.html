@@ -480,6 +480,40 @@ async function loadJobs() {
   jobs = got.jobs || [];
   paintJobs();
 }
+
+/* ── เรียลไทม์ (ร้านขอ 3 ธ.ค. 69 "เรียลไทม์อัปเดตระบบ") — ตารางดึงของใหม่เอง
+ * ทุก 15 วิเมื่อแท็บเปิดอยู่ + ทันทีที่สลับกลับมาหน้านี้ · กติกากันข้อมูลหาย:
+ * ไม่วาดตารางทับขณะกำลังพิมพ์แก้ช่อง หรือมีร่างงานใหม่ค้างในแถวบนสุด
+ * และวาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยนจริง (เทียบสแนปช็อต) — ตัวเลขเงิน/บัญชีลูกค้า
+ * รีเฟรชได้เสมอเพราะไม่ใช่ช่องที่กำลังพิมพ์ ── */
+let liveSnap = '';
+let liveBusy = false;
+async function refreshLive() {
+  if (liveBusy || document.hidden) return;
+  liveBusy = true;
+  try {
+    loadLedger();
+    loadCustomers();
+    const editing = document.activeElement
+      && (document.activeElement.closest('#rows') || document.activeElement.closest('#cust-rows'));
+    const draftNew = ['n-cust', 'n-phone', 'n-title', 'n-due'].some((id) => ($('#' + id)?.value || '') !== '')
+      || ($('#n-ful')?.value || '') !== '';
+    if (!editing && !draftNew) {
+      const got = await api('/game/jobs');
+      const next = got.jobs || [];
+      const snap = JSON.stringify(next);
+      if (snap !== liveSnap) {
+        liveSnap = snap;
+        jobs = next;
+        paintJobs();
+      }
+    }
+  } catch { /* เน็ตสะดุดรอรอบหน้า */ }
+  liveBusy = false;
+}
+setInterval(refreshLive, 15000);
+window.addEventListener('focus', refreshLive);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
 async function loadCustomers() {
   try {
     const got = await api('/customers');
