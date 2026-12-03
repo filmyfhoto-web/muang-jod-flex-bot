@@ -131,3 +131,15 @@ test('while the customer card is switched off, even an order reply goes as its t
   assert.deepEqual(sent[0], [{ type: 'text', text: job().body }]);
   assert.equal(asked, 0);
 });
+
+import { pushWithTextFallback as __pwtf } from '../src/salechat/outbox.js';
+import { test as __t } from 'node:test';
+import __assert from 'node:assert/strict';
+__t('quote reply: a refused quoteToken falls back to plain text', async () => {
+  const calls = [];
+  const push = async (to, msgs) => { calls.push(msgs); return calls.length === 1 ? { ok: false, status: 400, error: 'bad quote' } : { ok: true, status: 200 }; };
+  const r = await __pwtf(push, 'U1', [{ type: 'text', text: 'hi', quoteToken: 'q' }], [{ type: 'text', text: 'hi' }], 't', 'k', { error() {} });
+  __assert.equal(r.ok, true);
+  __assert.equal(calls.length, 2);
+  __assert.equal(calls[1][0].quoteToken, undefined);
+});
