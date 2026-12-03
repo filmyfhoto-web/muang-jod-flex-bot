@@ -37,7 +37,7 @@ export function notificationText({ customer, contact, said, link, reason }) {
   const lines = [head, `ลูกค้า: ${customer || 'ไม่ทราบชื่อ'}`];
   const preview = String(said ?? '').replace(/\s+/g, ' ').trim();
   if (preview) lines.push(`ข้อความ: ${preview.slice(0, 80)}`);
-  lines.push(link ? `ตอบในแชท OA (อย่าตอบในห้องนี้): ${link}` : 'ตอบในแอป LINE Official Account ของร้าน (ไม่ใช่ห้องแชทนี้)');
+  lines.push(link ? `ตอบในหน้าแชตลูกค้าของระบบ (อย่าตอบในห้องนี้): ${link}` : 'ตอบในหน้าแชตลูกค้าของระบบ (ไม่ใช่ห้องแชทนี้)');
   return lines.join('\n');
 }
 
