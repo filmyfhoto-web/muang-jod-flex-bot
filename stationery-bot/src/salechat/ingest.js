@@ -131,7 +131,7 @@ export function createSaleChatIngest({ store, lineApi, getConfig, log = console,
       name: profile?.name ?? null,
       picture: profile?.picture ?? null,
       at_ms: Number(ev.timestamp) > 0 ? Number(ev.timestamp) : null,
-      meta: part.meta,
+      meta: ev.message?.quoteToken ? { ...part.meta, quote_token: String(ev.message.quoteToken) } : part.meta,
     });
     return { handled: true, ...res };
   }

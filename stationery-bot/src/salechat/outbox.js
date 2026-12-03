@@ -37,8 +37,8 @@ export function retryKeyFor(...parts) {
 // returned as it is: the text would not help, and a retry is decided by classifyPush.
 export async function pushWithTextFallback(push, to, messages, fallback, token, retryKey, log = console) {
   const first = await push(to, messages, token, retryKey);
-  if (first?.ok || first?.status !== 400 || messages[0]?.type !== 'flex') return first;
-  log.error?.(`[salechat] LINE refused a card to ${to} (${first.error || '400'}), the text is sent instead`);
+  if (first?.ok || first?.status !== 400 || (messages[0]?.type !== 'flex' && !messages[0]?.quoteToken)) return first;
+  log.error?.(`[salechat] LINE refused a card/quote to ${to} (${first.error || '400'}), the text is sent instead`);
   return push(to, fallback, token, retryKeyFor('text', retryKey));
 }
 
@@ -51,7 +51,7 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
   // any other reply, or a card that cannot be built right now, goes as the plain text the staff wrote: the customer gets something either way
   async function messagesFor(job, cfg) {
     try {
-      if (cfg.card?.mode !== 'on') return [{ type: 'text', text: job.body }]; // the card is switched off: the text goes as before
+      if (cfg.card?.mode !== 'on') return [textMessage(job)]; // the card is switched off: the text goes as before
       const orderId = await store.outboxOrderId(job.id);
       if (orderId) {
         const data = await store.orderCard(orderId);
@@ -60,7 +60,14 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
     } catch (e) {
       log.error?.('[salechat] card for', job.id, 'not built, the text is sent:', e.message);
     }
-    return [{ type: 'text', text: job.body }];
+    return [textMessage(job)];
+  }
+
+  // a reply that quotes a customer's message carries LINE's quoteToken; if LINE rejects it the plain text fallback below is sent instead
+  function textMessage(job) {
+    const m = { type: 'text', text: job.body };
+    if (job.quote_token) m.quoteToken = String(job.quote_token);
+    return m;
   }
 
   // one pass: take what is waiting, send it, report. Several passes never overlap.
