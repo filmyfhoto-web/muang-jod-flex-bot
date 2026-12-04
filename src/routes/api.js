@@ -49,6 +49,7 @@ import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils
 import { logger, maskUserId } from '../services/logger.js';
 import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
 import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId } from '../services/quoteService.js';
+import { sanitizePriceQuote, listPriceQuotes, getPriceQuote, createPriceQuote, updatePriceQuote, deletePriceQuote } from '../services/priceQuoteService.js';
 import { quoteFilledFlex } from '../flex/quoteFilledFlex.js';
 import { startPair, consumePair, resolveBrowserSession } from '../services/pairService.js';
 import { publicBaseUrl } from '../utils/brand.js';
@@ -205,6 +206,12 @@ export function createApiRouter(deps = {}) {
   const quoteByToken = deps.getQuoteByToken || getQuoteByToken;
   const quoteFill = deps.fillQuote || fillQuote;
   const quoteOwnerLine = deps.quoteOwnerLineId || quoteOwnerLineId;
+  // ใบเสนอราคา "รอจัดทำ" ของหน้า จด+คิดราคา — ฉีดได้ครบชุดเหมือนบริการอื่น
+  const pqList = deps.listPriceQuotes || listPriceQuotes;
+  const pqGet = deps.getPriceQuote || getPriceQuote;
+  const pqCreate = deps.createPriceQuote || createPriceQuote;
+  const pqUpdate = deps.updatePriceQuote || updatePriceQuote;
+  const pqDrop = deps.deletePriceQuote || deletePriceQuote;
   const shopOf = deps.getShopProfile || getShopProfile;
 
   // ลิงก์หน้า /q ของใบ — ไม่มีโดเมนสาธารณะ (เครื่อง dev) ให้ลิงก์แบบ relative
@@ -419,6 +426,71 @@ export function createApiRouter(deps = {}) {
     try {
       const gone = await quoteDrop(req.profile.id, req.params.id);
       if (!gone) return res.status(404).json({ error: 'not_found' });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* ── ใบเสนอราคา "รอจัดทำ" ของหน้า จด+คิดราคา (ร้านขอ 4 ธ.ค. 69) ──
+   * เจ้าของเท่านั้น (ไม่อยู่ใน MEMBER_API — สมาชิกทีมโดนด่าน 403 เอง)
+   * ใบยังไม่ใช่งาน เงินยังไม่เข้าระบบ — payload เป็นของหน้าเก็บเอง ที่นี่ไม่อ่านไส้ใน */
+  const pquoteRow = (q) => ({
+    id: q.id,
+    customerName: q.customer_name,
+    jobName: q.job_name,
+    total: q.total == null ? null : Number(q.total),
+    updatedAt: q.updated_at,
+  });
+
+  router.get('/pquotes', async (req, res, next) => {
+    try {
+      const rows = await pqList(req.profile.id);
+      res.json({ quotes: rows.map(pquoteRow) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/pquotes/:id', async (req, res, next) => {
+    try {
+      const q = await pqGet(req.profile.id, req.params.id);
+      if (!q) return res.status(404).json({ error: 'not_found' });
+      res.json({ quote: { ...pquoteRow(q), payload: q.payload } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/pquotes', async (req, res, next) => {
+    try {
+      const fields = sanitizePriceQuote(req.body);
+      if (!fields) return res.status(400).json({ error: 'invalid', message: 'ใบเสนอราคาไม่ครบหรือใหญ่เกินไปค่ะ' });
+      const q = await pqCreate(req.profile.id, fields);
+      logger.info('api.pquote_created', { user: maskUserId(req.profile.line_user_id), id: q.id });
+      res.json({ quote: pquoteRow(q) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch('/pquotes/:id', async (req, res, next) => {
+    try {
+      const fields = sanitizePriceQuote(req.body);
+      if (!fields) return res.status(400).json({ error: 'invalid', message: 'ใบเสนอราคาไม่ครบหรือใหญ่เกินไปค่ะ' });
+      const q = await pqUpdate(req.profile.id, req.params.id, fields);
+      if (!q) return res.status(404).json({ error: 'not_found' });
+      res.json({ quote: pquoteRow(q) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/pquotes/:id', async (req, res, next) => {
+    try {
+      const gone = await pqDrop(req.profile.id, req.params.id);
+      if (!gone) return res.status(404).json({ error: 'not_found' });
+      logger.info('api.pquote_deleted', { user: maskUserId(req.profile.line_user_id), id: req.params.id });
       res.json({ ok: true });
     } catch (err) {
       next(err);

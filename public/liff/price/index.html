@@ -103,6 +103,23 @@
     font: inherit; font-weight: 800; font-size: 14.5px; padding: 11px 18px; cursor: pointer; flex: none;
     box-shadow: 0 3px 10px rgba(238, 123, 47, .35); }
   .stickysave .save:disabled { opacity: .55; }
+  .stickysave .save2 { border: 1.5px solid var(--accent); border-radius: 12px; background: #fff; color: var(--accent);
+    font: inherit; font-weight: 800; font-size: 14.5px; padding: 10px 12px; cursor: pointer; flex: none; margin-left: auto; }
+  .stickysave .save2 + .save { margin-left: 0; }
+  .stickysave .save2:disabled { opacity: .55; }
+  @media (max-width: 430px) { .s2t { display: none; } }
+  /* กล่องใบเสนอราคา รอจัดทำ */
+  #card-pq summary { font-size: 14.5px; font-weight: 700; color: var(--sub); cursor: pointer; }
+  #card-pq summary span { color: var(--gold); }
+  .pq-hint { font-size: 13px; color: var(--grey); margin: 9px 0 0; }
+  .pqi { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .pqi:last-child { border-bottom: 0; }
+  .pqi .pqt { flex: 1; min-width: 0; font-size: 14px; }
+  .pqi .pqt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pqi .pqt small { color: var(--grey); }
+  .pqi button { font: inherit; font-size: 13px; font-weight: 700; border-radius: 8px; cursor: pointer; padding: 7px 10px; }
+  .pqi .pq-open { border: 1.5px solid var(--accent); background: #fff; color: var(--accent); }
+  .pqi .pq-del { border: 1.5px solid var(--line); background: #fff; color: var(--red); }
   @media (min-width: 820px) { .stickysave .in { max-width: 740px; } }
   @media (min-width: 980px) { .stickysave .in { max-width: 1120px; } }
   /* เลื่อนหาเป้า (โฟกัส/scrollIntoView) ให้พ้นแถบลอยล่างเสมอ */
@@ -164,13 +181,14 @@
        4 ธ.ค. 69 แทรกการ์ดการจ่ายเงินเป็นแถวสอง (ฟอร์มขวาเลยยืดเป็น span 5) */
     main { display: grid; grid-template-columns: 1fr 430px; gap: 12px; align-items: start; }
     .card, details { margin-bottom: 0; }
-    #card-form { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 10px; }
+    #card-form { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 10px; }
     #card-total { grid-column: 1; grid-row: 1; }
     #card-pay { grid-column: 1; grid-row: 2; }
     #card-msg { grid-column: 1; grid-row: 3; }
     #card-shop { grid-column: 1; grid-row: 4; }
     #card-pop { grid-column: 1; grid-row: 5; }
-    #set-box { grid-column: 1 / -1; grid-row: 6; }
+    #card-pq { grid-column: 1; grid-row: 6; }
+    #set-box { grid-column: 1 / -1; grid-row: 7; }
     .total .n { font-size: 52px; }
     .appbar { padding-left: max(14px, calc((100% - 1120px) / 2)); padding-right: max(14px, calc((100% - 1120px) / 2)); }
   }
@@ -277,6 +295,15 @@
     </table>
   </div>
 
+  <!-- ใบเสนอราคา รอจัดทำ (ร้านขอ 4 ธ.ค. 69: "เพิ่มหน้า ออกใบเสนอราคา รอจัดทำ
+       เผื่อเราจะได้กลับมาแก้ไขทีหลัง") — เก็บทั้งใบขึ้นระบบ เปิดแก้ได้ทุกเครื่อง -->
+  <div class="card" id="card-pq">
+    <details id="pq-box">
+      <summary>📋 ใบเสนอราคา รอจัดทำ <span id="pq-n"></span></summary>
+      <div id="pq-list"><p class="pq-hint">แตะเพื่อโหลดรายการค่ะ</p></div>
+    </details>
+  </div>
+
   <details id="set-box">
     <summary>⚙️ ตั้งค่าเรทราคา (ระบบจำลองของร้าน · เก็บไว้ในเครื่องนี้)</summary>
     <label class="fl">สินค้า · เรทขาย ฿/ตร.ม. · ต้นทุน ฿/ตร.ม. (เว้นว่างได้)</label>
@@ -308,6 +335,7 @@
 <div class="stickysave"><div class="in">
   <div class="st">ยอดใบนี้<b id="save-total">—</b></div>
   <span class="chip2" id="save-chip">ยังไม่จ่าย</span>
+  <button type="button" class="save2" id="btn-quote">📝<span class="s2t"> รอจัดทำ</span></button>
   <button type="button" class="save" id="btn-save">💾 บันทึกเป็นงานจริง</button>
 </div></div>
 
@@ -401,17 +429,22 @@ function paintCart() {
   $('#list-total').textContent = baht(cartTotal());
 }
 
-$('#btn-add').onclick = () => {
+// เก็บป้ายบนฟอร์มลงตะกร้า — ปุ่ม ➕ กับปุ่ม 📝 (ใบเสนอราคา) ใช้ก้อนเดียวกัน
+// work = วิธีคิด ณ ตอนเก็บ — ไปอยู่ในหมายเหตุงานตอนบันทึกจริง (แบบเดียวกับหน้าจด)
+function pushCurrentLine() {
   const inp = readInput();
-  if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return toast('ใส่ขนาดให้ครบก่อน แล้วค่อยเก็บลงรายการนะคะ');
+  if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return false;
   const c = calc(inp);
-  // work = วิธีคิด ณ ตอนเก็บ — ไปอยู่ในหมายเหตุงานตอนบันทึกจริง (แบบเดียวกับหน้าจด)
   cart.push({
     label: lineLabel(c, inp),
     price: c.total,
     work: `${lineLabel(c, inp)}: ${c.sqm.toFixed(2)} ตร.ม. × ${c.p.rate} = ${c.total}`,
   });
   saveCart(); paintCart(); paint();
+  return true;
+}
+$('#btn-add').onclick = () => {
+  if (!pushCurrentLine()) return toast('ใส่ขนาดให้ครบก่อน แล้วค่อยเก็บลงรายการนะคะ');
   toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดป้ายต่อไปได้เลยค่ะ`);
 };
 $('#list-rows').addEventListener('input', (e) => {
@@ -975,6 +1008,13 @@ $('#btn-save').onclick = async () => {
     payMethod = '';
     document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === '')));
     clearHead();
+    if (pqId) {
+      // ใบรอจัดทำกลายเป็นงานแล้ว — ลบทิ้ง กันมีสองสำเนา (ตารางคือบันทึกจริงต่อจากนี้)
+      fetch('/api/pquotes/' + pqId, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+      pqId = null;
+      pqBtnLabel();
+      if (pqLoaded) pqRefresh();
+    }
     if (draftMode) {
       // ลบร่างในแชต — กันการ์ด "ตรวจสอบก่อนบันทึก" ใบเดิมกดบันทึกซ้ำได้อีก
       fetch('/api/draft', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
@@ -1042,6 +1082,142 @@ async function loadChatDraft() {
   toast('ดึงร่างจากแชตมาแล้วค่ะ แก้ตรงไหนแก้เลย เสร็จแล้วกด 💾 บันทึก');
 }
 
+/* ── 📝 ใบเสนอราคา "รอจัดทำ" (ร้านขอ 4 ธ.ค. 69: "เพิ่มหน้า ออกใบเสนอราคา
+ * รอจัดทำ เผื่อเราจะได้กลับมาแก้ไขทีหลัง") ──
+ * เก็บทั้งใบ (หัวใบ+ตะกร้า ราคาตามที่เห็น) ขึ้นระบบ เปิดจากเครื่องไหนก็ได้
+ * ใบยังไม่ใช่งาน: ไม่โผล่ในคิว/ยอดรอเก็บ จนกด 💾 บันทึกเป็นงานจริง — ตอนนั้น
+ * ใบรอจัดทำถูกลบ กันมีสองสำเนาให้งง (ตารางคือบันทึกจริงต่อจากนั้น)
+ * ลิสต์โหลดเมื่อจำเป็นเท่านั้น: เปิดหน้ามาคิดเลขยังไม่ต้องล็อกอินเหมือนเดิม
+ * (เครื่องจับคู่แล้วมี sess ค่อยโหลดเงียบ ๆ ให้) */
+let pqId = null; // ใบที่กำลังแก้อยู่ → ปุ่มกลายเป็น "บันทึกทับ"
+let pqLoaded = false;
+function pqBtnLabel() {
+  $('#btn-quote').innerHTML = pqId ? '📝<span class="s2t"> บันทึกทับ</span>' : '📝<span class="s2t"> รอจัดทำ</span>';
+}
+const collectHead = () => {
+  const h = { pay: payMethod };
+  for (const id of HEAD_IDS) h[id] = $('#' + id).value;
+  return h;
+};
+const pqPairing = () => {
+  saveHead(); saveCart();
+  location.href = '/app/sheet/?back=' + encodeURIComponent('/app/price/');
+};
+async function pqFetchList() {
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) { pqPairing(); return null; }
+  const r = await fetch('/api/pquotes', { headers: { Authorization: 'Bearer ' + t } });
+  if (r.status === 401) { try { localStorage.removeItem('mj-sess'); } catch {} pqPairing(); return null; }
+  if (r.status === 403) { toast('ใบเสนอราคาเปิดเฉพาะเจ้าของร้านค่ะ 💜'); return null; }
+  if (!r.ok) throw new Error('โหลดรายการไม่สำเร็จค่ะ ลองใหม่นะคะ');
+  return (await r.json()).quotes || [];
+}
+function paintPq(list) {
+  pqLoaded = true;
+  $('#pq-n').textContent = list.length ? `(${list.length})` : '';
+  $('#pq-list').innerHTML = list.length
+    ? ''
+    : '<p class="pq-hint">ยังไม่มีใบรอจัดทำค่ะ — คิดราคาเสร็จกด 📝 ที่แถบล่าง ใบจะมารออยู่ตรงนี้</p>';
+  for (const q of list) {
+    const d = document.createElement('div');
+    d.className = 'pqi';
+    d.innerHTML = '<div class="pqt"><b></b><small></small></div>'
+      + '<button type="button" class="pq-open">เปิดแก้</button>'
+      + '<button type="button" class="pq-del" aria-label="ลบใบนี้">ลบ</button>';
+    d.querySelector('b').textContent = [q.customerName, q.jobName].filter(Boolean).join(' · ') || 'ไม่ระบุชื่อ';
+    const when = q.updatedAt
+      ? new Date(q.updatedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
+      : '';
+    d.querySelector('small').textContent = `${q.total != null ? '฿' + baht(q.total) : '—'}${when ? ' · ' + when : ''}`;
+    d.querySelector('.pq-open').onclick = () => pqOpen(q.id);
+    d.querySelector('.pq-del').onclick = async () => {
+      if (!confirm(`ลบใบของ ${q.customerName || 'ไม่ระบุชื่อ'} เลยนะคะ?`)) return;
+      let t = null;
+      try { t = await getToken(); } catch {}
+      if (!t) return pqPairing();
+      await fetch('/api/pquotes/' + q.id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + t } }).catch(() => {});
+      if (pqId === q.id) { pqId = null; pqBtnLabel(); }
+      pqRefresh();
+    };
+    $('#pq-list').append(d);
+  }
+}
+async function pqRefresh() {
+  try {
+    const list = await pqFetchList();
+    if (list) paintPq(list);
+  } catch (err) {
+    toast(err.message || 'โหลดรายการไม่สำเร็จค่ะ');
+  }
+}
+$('#pq-box').addEventListener('toggle', () => {
+  if ($('#pq-box').open && !pqLoaded) pqRefresh();
+});
+async function pqOpen(id) {
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) return pqPairing();
+  let q = null;
+  try {
+    const r = await fetch('/api/pquotes/' + id, { headers: { Authorization: 'Bearer ' + t } });
+    if (r.ok) q = (await r.json()).quote;
+  } catch {}
+  if (!q) return toast('เปิดใบไม่สำเร็จค่ะ ลองใหม่นะคะ');
+  const p = q.payload || {};
+  cart = Array.isArray(p.cart)
+    ? p.cart.map((it) => ({
+        label: String(it.label || ''),
+        price: Number(it.price) || 0,
+        ...(it.work ? { work: String(it.work) } : {}),
+      }))
+    : [];
+  saveCart();
+  const h = p.head || {};
+  for (const fid of HEAD_IDS) $('#' + fid).value = h[fid] != null ? String(h[fid]) : '';
+  payMethod = ['account', 'cash', 'transfer'].includes(h.pay) ? h.pay : '';
+  document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === payMethod)));
+  if (!$('#p-jobdate').value) $('#p-jobdate').value = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  saveHead();
+  paintCart();
+  paint();
+  pqId = q.id;
+  pqBtnLabel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast(`เปิดใบของ ${q.customerName || 'ไม่ระบุชื่อ'} มาแก้แล้วค่ะ — เสร็จแล้วกด 📝 บันทึกทับ หรือ 💾 เป็นงานจริง`);
+}
+$('#btn-quote').onclick = async () => {
+  if (!cart.length && !pushCurrentLine()) {
+    return toast('ใส่ขนาดให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 ป้ายนะคะ');
+  }
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) return pqPairing();
+  const btn = $('#btn-quote');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/pquotes' + (pqId ? '/' + pqId : ''), {
+      method: pqId ? 'PATCH' : 'POST',
+      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerName: ($('#p-cust').value || '').trim() || null,
+        jobName: ($('#p-job').value || '').trim() || null,
+        total: billTotal(),
+        payload: { head: collectHead(), cart },
+      }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'เก็บใบไม่สำเร็จค่ะ ลองใหม่นะคะ');
+    const got = await r.json();
+    if (got.quote?.id) pqId = got.quote.id;
+    pqBtnLabel();
+    if (pqLoaded) pqRefresh();
+    toast('เก็บเป็นใบเสนอราคา (รอจัดทำ) แล้วค่ะ 📋 กลับมาเปิดแก้ได้ทุกเครื่อง');
+  } catch (err) {
+    toast(err.message || 'เก็บใบไม่สำเร็จค่ะ ลองใหม่นะคะ');
+  }
+  btn.disabled = false;
+};
+
 document.body.addEventListener('input', (e) => {
   if (e.target.closest('#set-box')) return; // ตั้งค่า มีผลเมื่อกดบันทึก
   if (HEAD_IDS.includes(e.target.id)) saveHead(); // ร่างหัวใบค้างเครื่องไว้เสมอ
@@ -1067,6 +1243,8 @@ if (!$('#p-jobdate').value) {
 paintCart();
 paint();
 if (qp.get('draft') === '1') loadChatDraft(); // ✏️ แก้ไข จากการ์ดร่างในแชต
+// เครื่องจับคู่แล้ว (มี sess) โหลดกล่องรอจัดทำเงียบ ๆ — ไม่มี sess รอจนกดเปิดกล่อง
+try { if (localStorage.getItem('mj-sess')) pqRefresh(); } catch {}
 </script>
 </body>
 </html>
