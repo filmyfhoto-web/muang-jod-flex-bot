@@ -38,8 +38,8 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
     async claimMedia(limit = 3, staleSecs = 90) {
       return must(await db.rpc('sale_line_claim_media', { p_limit: limit, p_stale_secs: staleSecs }), 'claim pictures') ?? [];
     },
-    // a short-lived link LINE fetches the picture from, once, when it sends it (the bucket itself is private)
-    async signedLink(path, secs = 3600) {
+    // the link LINE fetches the picture from, whenever the customer opens or saves it, so it lasts a year (the bucket itself is private)
+    async signedLink(path, secs = 60 * 60 * 24 * 365) {
       const r = await db.storage.from(bucket).createSignedUrl(path, secs);
       if (r.error || !r.data?.signedUrl) throw new Error(`picture link: ${r.error?.message ?? 'no link'}`);
       return r.data.signedUrl;
