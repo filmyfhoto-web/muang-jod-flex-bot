@@ -147,7 +147,12 @@
   .pqi .pqt small { color: var(--grey); }
   .pqi button { font: inherit; font-size: 13px; font-weight: 700; border-radius: 8px; cursor: pointer; padding: 7px 10px; }
   .pqi .pq-open { border: 1.5px solid var(--accent); background: #fff; color: var(--accent); }
+  .pqi .pq-job { border: 1.5px solid var(--gold); background: var(--gold); color: #fff; }
   .pqi .pq-del { border: 1.5px solid var(--line); background: #fff; color: var(--red); }
+  /* 🧹 เริ่มใบใหม่ (ร้านขอ 4 ธ.ค. 69 "เพิ่มปุ่มรีเซทหน้าว่าง") — มุมขวาหัวฟอร์ม */
+  .newbill { float: right; border: 1.5px solid var(--line); border-radius: 999px; background: #fff;
+    color: var(--red); font: inherit; font-size: 12px; font-weight: 700; padding: 3px 12px;
+    cursor: pointer; margin: -4px 0 0; }
   @media (min-width: 820px) { .stickysave .in { max-width: 740px; } }
   @media (min-width: 980px) { .stickysave .in { max-width: 1120px; } }
   /* เลื่อนหาเป้า (โฟกัส/scrollIntoView) ให้พ้นแถบลอยล่างเสมอ */
@@ -234,7 +239,7 @@
 
 <main>
   <div class="card" id="card-form">
-    <h2>งานของลูกค้า</h2>
+    <h2>งานของลูกค้า <button type="button" class="newbill" id="btn-reset">🧹 เริ่มใบใหม่</button></h2>
     <!-- ชื่อคนสั่ง+ชื่องาน (ร้านขอ 2 ธ.ค. 69 "ใส่ชื่อคนที่สั่งละชื่อไวนิลงานตรงนี้เลย
          หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย") — ติดหัวข้อความ/รูป และตามไปหน้าจดด้วย -->
     <div class="grid2">
@@ -1263,7 +1268,9 @@ function buildJobPayload() {
   };
 }
 
-$('#btn-save').onclick = async () => {
+$('#btn-save').onclick = () => saveAsJob();
+// แยกเป็นฟังก์ชันให้ปุ่ม "ออกใบงาน" ในกล่องรอจัดทำเดินท่อบันทึกเดียวกันได้
+async function saveAsJob() {
   const btn = $('#btn-save');
   const payload = buildJobPayload();
   if (!payload || !(billTotal() > 0)) {
@@ -1291,6 +1298,9 @@ $('#btn-save').onclick = async () => {
       return;
     }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'บันทึกไม่สำเร็จ ลองใหม่นะคะ');
+    // [4 ธ.ค. 69] "ตรงใบรอจัด หากกดออกใบงานแล้วควรไปเป็นเอกสารใบงานได้เลย"
+    // — ใบที่แปลงจากใบรอจัดทำ เซฟเสร็จพาไปหน้าใบงานเลย ไม่ค้างอยู่หน้านี้
+    const fromPq = Boolean(pqId);
     const got = await res.json();
     const no = got.job?.job_number || got.job?.no || '';
     const box = $('#savedbox');
@@ -1309,16 +1319,22 @@ $('#btn-save').onclick = async () => {
     clearHead();
     if (pqId) {
       // ใบรอจัดทำกลายเป็นงานแล้ว — ลบทิ้ง กันมีสองสำเนา (ตารางคือบันทึกจริงต่อจากนี้)
-      fetch('/api/pquotes/' + pqId, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+      // await เพราะทาง fromPq กำลังจะย้ายหน้า — ย้ายก่อนลบเสร็จ ใบค้างเป็นซอมบี้
+      await fetch('/api/pquotes/' + pqId, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
       pqId = null;
       pqBtnLabel();
-      if (pqLoaded) pqRefresh();
+      if (pqLoaded && !fromPq) pqRefresh();
     }
     if (draftMode) {
       // ลบร่างในแชต — กันการ์ด "ตรวจสอบก่อนบันทึก" ใบเดิมกดบันทึกซ้ำได้อีก
-      fetch('/api/draft', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+      await fetch('/api/draft', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
       draftMode = false;
       history.replaceState(null, '', location.pathname);
+    }
+    if (fromPq) {
+      // ไปหน้าใบงานของลูกค้าเจ้านั้นเลย — งานที่เพิ่งออกอยู่บนสุดของตารางพอดี
+      location.href = '/app/sheet/' + (payload.customerName ? '?cust=' + encodeURIComponent(payload.customerName) : '');
+      return;
     }
     paint();
     toast('งานขึ้นตารางแล้วค่ะ 💜');
@@ -1326,7 +1342,7 @@ $('#btn-save').onclick = async () => {
     toast(err.message || 'บันทึกไม่สำเร็จ ลองใหม่นะคะ');
   }
   btn.disabled = false;
-};
+}
 
 /* ── ✏️ แก้ไข จากการ์ดร่างในแชต (?draft=1) ──────────────────────────────
  * หน้าจดเดิมเกษียณ (ร้านสั่ง 4 ธ.ค. 69) — ปุ่มแก้ร่างบนการ์ด "ตรวจสอบก่อน
@@ -1423,6 +1439,7 @@ function paintPq(list) {
     d.className = 'pqi';
     d.innerHTML = '<div class="pqt"><b></b><small></small></div>'
       + '<button type="button" class="pq-open">เปิดแก้</button>'
+      + '<button type="button" class="pq-job">ออกใบงาน</button>'
       + '<button type="button" class="pq-del" aria-label="ลบใบนี้">ลบ</button>';
     d.querySelector('b').textContent = [q.customerName, q.jobName].filter(Boolean).join(' · ') || 'ไม่ระบุชื่อ';
     const when = q.updatedAt
@@ -1430,6 +1447,14 @@ function paintPq(list) {
       : '';
     d.querySelector('small').textContent = `${q.total != null ? '฿' + baht(q.total) : '—'}${when ? ' · ' + when : ''}`;
     d.querySelector('.pq-open').onclick = () => pqOpen(q.id);
+    // [4 ธ.ค. 69] "ตรงใบรอจัด หากกดออกใบงานแล้วควรไปเป็นเอกสารใบงานได้เลย"
+    // — เปิดใบลงฟอร์ม (ท่อเดียวกับเปิดแก้) แล้วเดินท่อบันทึกจริงต่อทันที
+    // เสร็จแล้ว saveAsJob พาไปหน้าใบงานของลูกค้าเจ้านั้นเอง (ทาง fromPq)
+    d.querySelector('.pq-job').onclick = async () => {
+      if (!confirm(`ออกใบงานจากใบของ ${q.customerName || 'ไม่ระบุชื่อ'} เลยนะคะ?`)) return;
+      if (!(await pqOpen(q.id, { quiet: true }))) return;
+      await saveAsJob();
+    };
     d.querySelector('.pq-del').onclick = async () => {
       if (!confirm(`ลบใบของ ${q.customerName || 'ไม่ระบุชื่อ'} เลยนะคะ?`)) return;
       let t = null;
@@ -1453,16 +1478,16 @@ async function pqRefresh() {
 $('#pq-box').addEventListener('toggle', () => {
   if ($('#pq-box').open && !pqLoaded) pqRefresh();
 });
-async function pqOpen(id) {
+async function pqOpen(id, opts = {}) {
   let t = null;
   try { t = await getToken(); } catch {}
-  if (!t) return pqPairing();
+  if (!t) { pqPairing(); return false; }
   let q = null;
   try {
     const r = await fetch('/api/pquotes/' + id, { headers: { Authorization: 'Bearer ' + t } });
     if (r.ok) q = (await r.json()).quote;
   } catch {}
-  if (!q) return toast('เปิดใบไม่สำเร็จค่ะ ลองใหม่นะคะ');
+  if (!q) { toast('เปิดใบไม่สำเร็จค่ะ ลองใหม่นะคะ'); return false; }
   const p = q.payload || {};
   cart = Array.isArray(p.cart)
     ? p.cart.map((it) => ({
@@ -1482,8 +1507,11 @@ async function pqOpen(id) {
   paint();
   pqId = q.id;
   pqBtnLabel();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  toast(`เปิดใบของ ${q.customerName || 'ไม่ระบุชื่อ'} มาแก้แล้วค่ะ — เสร็จแล้วกด 📝 บันทึกทับ หรือ 💾 เป็นงานจริง`);
+  if (!opts.quiet) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(`เปิดใบของ ${q.customerName || 'ไม่ระบุชื่อ'} มาแก้แล้วค่ะ — เสร็จแล้วกด 📝 บันทึกทับ หรือ 💾 เป็นงานจริง`);
+  }
+  return true;
 }
 $('#btn-quote').onclick = async () => {
   if (!cart.length && !pushCurrentLine()) {
@@ -1515,6 +1543,52 @@ $('#btn-quote').onclick = async () => {
     toast(err.message || 'เก็บใบไม่สำเร็จค่ะ ลองใหม่นะคะ');
   }
   btn.disabled = false;
+};
+
+/* ── 🧹 เริ่มใบใหม่ (ร้านขอ 4 ธ.ค. 69: "เพิ่มปุ่มรีเซทหน้าว่าง โดยล้างการคำนวน
+ * ทั้งหมด") — ล้างทุกอย่างของ "ใบนี้": หัวใบ ตะกร้า ชิปจ่ายเงิน ช่องคำนวณทุกหมวด
+ * ใบรอจัดทำที่เปิดแก้ค้าง ร่างจากแชต และชื่อที่ติดมากับลิงก์ 🧮
+ * เรทในตั้งค่าล่างสุดไม่ถูกแตะ (ของร้าน ไม่ใช่ของใบ) */
+function resetBill() {
+  cart = [];
+  saveCart();
+  clearHead();
+  for (const id of HEAD_IDS) $('#' + id).value = '';
+  payMethod = '';
+  document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === '')));
+  ctx = null;
+  $('#ctxbar').hidden = true;
+  draftMode = false;
+  pqId = null;
+  pqBtnLabel();
+  history.replaceState(null, '', location.pathname);
+  // ช่องคำนวณกลับค่าตั้งต้นของแต่ละหมวด — ป้ายเป็นช่องว่างรอพิมพ์ขนาดใหม่
+  $('#p-w').value = '';
+  $('#p-h').value = '';
+  $('#p-qty').value = '1';
+  $('#p-rush').value = '';
+  $('#p-design').value = '';
+  $('#p-addon1').value = S.addons[0] ? '0' : '';
+  $('#p-addon2').value = '';
+  $('#pc-qty').value = '100';
+  $('#st-sheets').value = '6';
+  $('#st-sqm').value = '1';
+  stFrom = 'sheets';
+  $('#fr-qty').value = '1';
+  frSel = 4;
+  paintFrGrid();
+  for (const [id, v] of [['pc-size', '4x6'], ['pc-side', '1'], ['st-surf', 'ขาวมัน']]) {
+    document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  }
+  $('#p-jobdate').value = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  $('#savedbox').hidden = true;
+  paintCart();
+  paint();
+}
+$('#btn-reset').onclick = () => {
+  if (!confirm('ล้างใบนี้ทั้งหมดแล้วเริ่มใบใหม่เลยนะคะ?')) return;
+  resetBill();
+  toast('ล้างใบแล้วค่ะ เริ่มใบใหม่ได้เลย 🧹');
 };
 
 document.body.addEventListener('input', (e) => {
