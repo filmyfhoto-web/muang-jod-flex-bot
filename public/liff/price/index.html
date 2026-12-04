@@ -82,6 +82,34 @@
     font: inherit; font-weight: 700; font-size: 13.5px; padding: 8px 16px; cursor: pointer; }
   .paychip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #fff;
     box-shadow: 0 2px 6px rgba(238, 123, 47, .3); }
+  /* หมวดสินค้า (ร้านส่งบอร์ดราคา 3 ใบ 4 ธ.ค. 69: "แยกเป็นหมวดหมู่ให้หน่อย จะได้ใช้งานง่าย")
+     — แถวแท็บสลับชุดช่องกรอกตามหมวด เรทของแต่ละหมวดตามบอร์ดเป๊ะ */
+  .pmrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  .pmchip { border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--sub);
+    font: inherit; font-weight: 700; font-size: 12px; line-height: 1.25; padding: 7px 2px; cursor: pointer; }
+  .pmchip span { display: block; font-size: 17px; }
+  .pmchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--sub);
+    font: inherit; font-weight: 700; font-size: 13.5px; padding: 9px 4px; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #fff; }
+  .qchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+  .qchips button { border: 1px dashed var(--grey); border-radius: 999px; background: #fff; color: var(--sub);
+    font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 13px; cursor: pointer; }
+  .ratehint { margin-top: 10px; background: var(--tint); border-radius: 10px; padding: 9px 12px;
+    font-size: 13px; color: var(--sub); line-height: 1.55; }
+  .ratehint b { color: #B3284F; }
+  .frg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  @media (min-width: 560px) { .frg { grid-template-columns: repeat(3, 1fr); } }
+  .frg button { border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit;
+    font-size: 13.5px; font-weight: 700; padding: 8px 4px; cursor: pointer; text-align: center; color: var(--ink); }
+  .frg button small { display: block; color: var(--sub); font-weight: 700; font-size: 12.5px; }
+  .frg button[aria-pressed="true"] { border-color: var(--gold); background: #FFF4E8; }
+  .frg button[aria-pressed="true"] small { color: #B3284F; }
+  .rate-ref { border: 1px dashed var(--line); padding: 7px 10px; margin: 10px 0 0; background: #FCFDFF; }
+  .rate-ref summary { font-size: 12.5px; color: var(--grey); }
+  .rate-ref table { margin-top: 7px; font-size: 12.5px; }
+  .rate-ref th, .rate-ref td { padding: 4px 6px; }
   .paysum { display: flex; justify-content: space-between; gap: 10px; background: var(--tint);
     border-radius: 10px; padding: 9px 12px; margin-top: 10px; font-size: 13.5px; flex-wrap: wrap; }
   .paysum b { color: var(--ink); }
@@ -213,6 +241,16 @@
       <div><label class="fl" for="p-cust">ชื่อลูกค้า (คนสั่ง)</label><input id="p-cust" maxlength="120" placeholder="เช่น ครูหมิว รร น้ำเลียง" /></div>
       <div><label class="fl" for="p-job">ชื่องาน</label><input id="p-job" maxlength="160" placeholder="เช่น ไวนิลงานกีฬาสี" /></div>
     </div>
+    <!-- หมวดสินค้า (ร้านส่งบอร์ดราคา 3 ใบ 4 ธ.ค. 69: "ใส่เรทราคาพวกนี้ให้หน่อย
+         ในหน้า จดและคิดราคา โดยแยกเป็นหมวดหมู่") — แตะหมวดแล้วช่องกรอกเปลี่ยนตาม -->
+    <div class="pmrow" id="pmrow" role="tablist" aria-label="หมวดสินค้า">
+      <button type="button" class="pmchip" data-mode="sign" aria-pressed="true"><span>🪧</span>ป้าย·ตร.ม.</button>
+      <button type="button" class="pmchip" data-mode="pc" aria-pressed="false"><span>💌</span>โปสการ์ด</button>
+      <button type="button" class="pmchip" data-mode="st" aria-pressed="false"><span>🏷️</span>สติ๊กเกอร์แผ่น</button>
+      <button type="button" class="pmchip" data-mode="fr" aria-pressed="false"><span>🖼️</span>กรอบลอย</button>
+    </div>
+
+    <div id="pane-sign">
     <label class="fl" for="p-product">สินค้า</label>
     <select id="p-product"></select>
     <div class="grid3">
@@ -230,6 +268,61 @@
     <div class="grid2">
       <div><label class="fl" for="p-addon1">งานเก็บ 1</label><select id="p-addon1"></select></div>
       <div><label class="fl" for="p-addon2">งานเก็บ 2</label><select id="p-addon2"></select></div>
+    </div>
+    </div>
+
+    <!-- โปสการ์ด: บาท/ใบ ตามช่วงจำนวน (บอร์ด "โปสการ์ด UPDATE 2025" ของร้าน) -->
+    <div id="pane-pc" hidden>
+      <label class="fl">ขนาด (กระดาษอาร์ต 260 แกรม · ราคารวมซองสี)</label>
+      <div class="seg" id="pc-size">
+        <button type="button" data-v="4x6" aria-pressed="true">4×6 นิ้ว</button>
+        <button type="button" data-v="5x7" aria-pressed="false">5×7 นิ้ว</button>
+      </div>
+      <label class="fl">การพิมพ์</label>
+      <div class="seg" id="pc-side">
+        <button type="button" data-v="1" aria-pressed="true">พิมพ์ 4 สี 1 ด้าน</button>
+        <button type="button" data-v="2" aria-pressed="false">พิมพ์ 4 สี 2 ด้าน</button>
+      </div>
+      <label class="fl" for="pc-qty">จำนวน (ใบ)</label>
+      <input id="pc-qty" type="number" inputmode="numeric" min="1" step="1" value="100" />
+      <div class="qchips" id="pc-qchips"></div>
+      <div class="ratehint" id="pc-hint"></div>
+      <details class="rate-ref"><summary>📋 ตารางเรทโปสการ์ด (ตามบอร์ดร้าน)</summary>
+        <table id="pc-table">
+          <thead><tr><th>แบบ · บาท/ใบ</th><th>100+</th><th>300+</th><th>500+</th><th>1,000+</th><th>2,000+</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="shint">ออกแบบฟรี · รวมซองสี SCT 80 แกรม (ครีม/ชมพู/ฟ้า/เขียว) · ยังไม่รวมจัดส่ง</div>
+      </details>
+    </div>
+
+    <!-- สติ๊กเกอร์กระดาษ: บาท/ตร.ม. ตามยอดรวม · 6 แผ่น = 1 ตร.ม. (บอร์ดของร้าน) -->
+    <div id="pane-st" hidden>
+      <label class="fl">ผิวสติ๊กเกอร์กระดาษ</label>
+      <div class="seg" id="st-surf">
+        <button type="button" data-v="ขาวมัน" aria-pressed="true">ขาวมัน</button>
+        <button type="button" data-v="ขาวด้าน" aria-pressed="false">ขาวด้าน</button>
+      </div>
+      <div class="grid2">
+        <div><label class="fl" for="st-sheets">จำนวนแผ่น</label><input id="st-sheets" type="number" inputmode="decimal" min="0" step="1" value="6" /></div>
+        <div><label class="fl" for="st-sqm">หรือกรอก ตร.ม.</label><input id="st-sqm" type="number" inputmode="decimal" min="0" step="0.01" value="1" /></div>
+      </div>
+      <div class="ratehint" id="st-hint"></div>
+      <details class="rate-ref"><summary>📋 ตารางเรทสติ๊กเกอร์กระดาษ (ตามบอร์ดร้าน)</summary>
+        <table id="st-table">
+          <thead><tr><th>ยอดรวมถึงช่วง</th><th>฿/ตร.ม.</th><th>เฉลี่ย ฿/แผ่น</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="shint">คำนวณจาก 6 แผ่น = 1 ตร.ม. · ยอดรวมถึงช่วงไหน คิดเรทช่วงนั้นทั้งงาน</div>
+      </details>
+    </div>
+
+    <!-- กรอบลอย: ราคาตายตัวต่อขนาด รวมอัดรูปแล้ว (บอร์ด "กรอบลอย" ของร้าน) -->
+    <div id="pane-fr" hidden>
+      <label class="fl">ขนาดกรอบลอย (นิ้ว · ราคารวมอัดรูปเรียบร้อยแล้ว)</label>
+      <div class="frg" id="fr-sizes"></div>
+      <label class="fl" for="fr-qty">จำนวน (กรอบ)</label>
+      <input id="fr-qty" type="number" inputmode="numeric" min="1" step="1" value="1" />
     </div>
     <!-- ช่องจากหน้าจดเดิม (4 ธ.ค. 69) — ติดไปกับการบันทึกเป็นงานจริง -->
     <div class="grid2">
@@ -415,7 +508,8 @@ function renderOutLine(cur) {
       + cart.map((it, i) => `${i + 1}) ${it.label} = ${baht(Number(it.price) || 0)} บาท`).join('\n')
       + `\nรวม ${cart.length} รายการ = ${baht(cartTotal())} บาท ${tail}`;
   } else if (cur) {
-    $('#out-line').textContent = `${head}${lineLabel(cur.c, cur.inp)} = ${baht(cur.c.total)} บาท ${tail}`;
+    // รับก้อนกลาง {label, total} — ใช้ได้ทั้งป้ายและหมวดใหม่
+    $('#out-line').textContent = `${head}${cur.label} = ${baht(cur.total)} บาท ${tail}`;
   }
 }
 
@@ -432,6 +526,13 @@ function paintCart() {
 // เก็บป้ายบนฟอร์มลงตะกร้า — ปุ่ม ➕ กับปุ่ม 📝 (ใบเสนอราคา) ใช้ก้อนเดียวกัน
 // work = วิธีคิด ณ ตอนเก็บ — ไปอยู่ในหมายเหตุงานตอนบันทึกจริง (แบบเดียวกับหน้าจด)
 function pushCurrentLine() {
+  // หมวดใหม่: ก้อนที่คิดเสร็จ (catCalc) ลงตะกร้าตรง ๆ — ปนกับป้ายในใบเดียวได้
+  if (mode !== 'sign') {
+    if (!catCalc) return false;
+    cart.push({ label: catCalc.label, price: catCalc.price, work: catCalc.work });
+    saveCart(); paintCart(); paint();
+    return true;
+  }
   const inp = readInput();
   if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return false;
   const c = calc(inp);
@@ -444,8 +545,8 @@ function pushCurrentLine() {
   return true;
 }
 $('#btn-add').onclick = () => {
-  if (!pushCurrentLine()) return toast('ใส่ขนาดให้ครบก่อน แล้วค่อยเก็บลงรายการนะคะ');
-  toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดป้ายต่อไปได้เลยค่ะ`);
+  if (!pushCurrentLine()) return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน แล้วค่อยเก็บลงรายการนะคะ');
+  toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดรายการต่อไปได้เลยค่ะ`);
 };
 $('#list-rows').addEventListener('input', (e) => {
   const i = Number(e.target.dataset.i);
@@ -571,7 +672,190 @@ function readInput() {
 
 function unitLabel(u) { return u === 'cm' ? 'ซม.' : u === 'm' ? 'ม.' : 'นิ้ว'; }
 
+/* ── หมวดสินค้าตามบอร์ดราคาร้าน (ร้านส่งบอร์ด 3 ใบ 4 ธ.ค. 69: "ใส่เรทราคาพวกนี้
+ * ให้หน่อยในหน้า จดและคิดราคา โดยแยกเป็นหมวดหมู่ให้หน่อย จะได้ใช้งานง่าย") ──
+ * ตัวเลขทุกตัวลอกจากบอร์ดเป๊ะ ห้ามเดา/ห้ามคิดสูตรใหม่:
+ * โปสการ์ด = บาท/ใบ ตามช่วงจำนวน · สติ๊กเกอร์กระดาษ = บาท/ตร.ม. ตามยอดรวม
+ * (6 แผ่น = 1 ตร.ม. — "เมื่อยอดรวมถึงแต่ละช่วง จะคิดราคาตามเรตของช่วงนั้น")
+ * กรอบลอย = ราคาตายตัวต่อขนาด รวมอัดรูปแล้ว
+ * ของที่คิดได้เข้าตะกร้า/บันทึก/ใบเสนอราคาเหมือนป้ายทุกประการ */
+const PC_QTY_STEPS = [100, 300, 500, 1000, 2000];
+const PC_PRICE = { // บาท/ใบ เรียงตามช่วง [100+, 300+, 500+, 1,000+, 2,000+]
+  '4x6-1': [7, 6, 5, 4, 3],
+  '4x6-2': [8, 7, 6, 5, 4],
+  '5x7-1': [8, 7, 6, 5, 4],
+  '5x7-2': [9, 8, 7, 6, 5],
+};
+const SHEETS_PER_SQM = 6;
+const ST_TIERS = [ // [ขั้นต่ำ ตร.ม., บาท/ตร.ม., ป้ายช่วง] — เช็กบนลงล่าง ตัวท้ายรับหมด
+  [15, 180, '15 ตร.ม.ขึ้นไป'],
+  [10, 200, '10–14 ตร.ม.'],
+  [4, 250, '4–9 ตร.ม.'],
+  [0, 300, '1–3 ตร.ม.'],
+];
+const FR_SIZES = [ // [ขนาดนิ้ว, บาท/กรอบ รวมอัดรูปแล้ว]
+  ['4×6', 90], ['5×7', 120], ['6×8', 150], ['8×10', 200], ['8×12', 240],
+  ['12×18', 400], ['16×20', 580], ['16×24', 650], ['20×24', 1000], ['20×30', 1200],
+];
+
+let mode = 'sign';
+try { if (['pc', 'st', 'fr'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
+let catCalc = null; // บรรทัดที่กำลังคิดอยู่ของหมวดใหม่ {label, price, work, subs}
+let stFrom = 'sheets'; // สติ๊กเกอร์: ช่องไหนเป็นตัวตั้ง (แผ่น/ตร.ม.) — อีกช่องตามให้
+let frSel = 4; // กรอบลอยขนาดที่เลือก — เปิดมาที่ 8×12 ขนาดกลางที่ขายบ่อย
+
+const segVal = (id) => ($(`#${id} [aria-pressed="true"]`) || {}).dataset?.v;
+function wireSeg(id) {
+  $('#' + id).addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    document.querySelectorAll(`#${id} button`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    paint();
+  });
+}
+
+function pcTierIdx(qty) {
+  let i = 0;
+  PC_QTY_STEPS.forEach((min, k) => { if (qty >= min) i = k; });
+  return i; // ต่ำกว่า 100 ก็ตกช่อง 100+ (บอร์ดเริ่มที่ 100+) — มีคำอธิบายใน hint
+}
+const stRateOf = (sqm) => ST_TIERS.find(([min]) => sqm >= min) || ST_TIERS[ST_TIERS.length - 1];
+
+function calcPc() {
+  const size = segVal('pc-size') || '4x6';
+  const side = segVal('pc-side') || '1';
+  const qtyRaw = Number($('#pc-qty').value) || 0;
+  if (!(qtyRaw > 0)) {
+    $('#pc-hint').textContent = 'ใส่จำนวนใบก่อน ราคาจะขึ้นทันทีค่ะ (เรทเริ่มที่ช่วง 100+)';
+    return null;
+  }
+  const qty = Math.max(1, Math.floor(qtyRaw));
+  const i = pcTierIdx(qty);
+  const per = PC_PRICE[`${size}-${side}`][i];
+  const total = per * qty;
+  const sizeTx = size.replace('x', '×');
+  $('#pc-hint').innerHTML = `ใบละ <b>${baht(per)} บาท</b> (ช่วง ${baht(PC_QTY_STEPS[i])}+ ใบ) · รวม <b>${baht(total)} บาท</b>`
+    + (qty < PC_QTY_STEPS[0] ? '<br>ต่ำกว่า 100 ใบ บอร์ดไม่มีเรท — คิดตามช่อง 100+ ไปก่อน แก้ราคาในรายการเองได้ค่ะ' : '');
+  return {
+    label: `โปสการ์ด ${sizeTx} นิ้ว พิมพ์ ${side} ด้าน × ${baht(qty)} ใบ`,
+    price: total,
+    work: `โปสการ์ด ${sizeTx} นิ้ว ${side} ด้าน × ${qty} ใบ (ใบละ ${per}) = ${total}`,
+    subs: [`ใบละ ${baht(per)} บาท × ${baht(qty)} ใบ`,
+      'กระดาษอาร์ต 260 แกรม · ราคารวมซองสี · ออกแบบฟรี', 'ราคายังไม่รวมจัดส่ง'],
+  };
+}
+
+function calcSt() {
+  const surf = segVal('st-surf') || 'ขาวมัน';
+  // คิดจาก ตร.ม. ไม่ปัดก่อนคูณ (20 แผ่น = 20/6 ตร.ม. × 300 = 1,000 พอดีแบบบอร์ด)
+  const sqmX = stFrom === 'sqm' ? (Number($('#st-sqm').value) || 0) : (Number($('#st-sheets').value) || 0) / SHEETS_PER_SQM;
+  if (!(sqmX > 0)) {
+    $('#st-hint').textContent = 'ใส่จำนวนแผ่น หรือ ตร.ม. ก่อน ราคาจะขึ้นทันทีค่ะ (6 แผ่น = 1 ตร.ม.)';
+    return null;
+  }
+  const sheets = r2(stFrom === 'sqm' ? sqmX * SHEETS_PER_SQM : Number($('#st-sheets').value));
+  const [, rate, tierLabel] = stRateOf(sqmX);
+  const total = r2(sqmX * rate);
+  const sqmShow = r2(sqmX);
+  $('#st-hint').innerHTML = `${sqmShow} ตร.ม. (${baht(sheets)} แผ่น) → ช่วง ${tierLabel} <b>${baht(rate)} บาท/ตร.ม.</b> · รวม <b>${baht(total)} บาท</b>`;
+  return {
+    label: `สติ๊กเกอร์กระดาษ${surf} ${baht(sheets)} แผ่น (${sqmShow} ตร.ม.)`,
+    price: total,
+    work: `สติ๊กเกอร์กระดาษ${surf} ${sheets} แผ่น: ${sqmShow.toFixed(2)} ตร.ม. × ${rate} = ${total}`,
+    subs: [`${sqmShow} ตร.ม. (${baht(sheets)} แผ่น) × ${baht(rate)} บาท/ตร.ม.`,
+      `สติ๊กเกอร์กระดาษ ${surf} · 6 แผ่น = 1 ตร.ม.`],
+  };
+}
+
+function calcFr() {
+  const [sz, p] = FR_SIZES[frSel] || FR_SIZES[0];
+  const qtyRaw = Number($('#fr-qty').value) || 0;
+  if (!(qtyRaw > 0)) return null;
+  const qty = Math.max(1, Math.floor(qtyRaw));
+  const total = p * qty;
+  return {
+    label: `กรอบลอย ${sz} นิ้ว × ${qty}`,
+    price: total,
+    work: `กรอบลอย ${sz} นิ้ว × ${qty} (ชิ้นละ ${p}) = ${total}`,
+    subs: [`ชิ้นละ ${baht(p)} บาท × ${qty} กรอบ`, 'ราคารวมอัดรูปเรียบร้อยแล้ว'],
+  };
+}
+
+function paintFrGrid() {
+  $('#fr-sizes').innerHTML = FR_SIZES.map(([sz, p], i) =>
+    `<button type="button" data-i="${i}" aria-pressed="${i === frSel}">${sz} นิ้ว<small>${baht(p)} บาท</small></button>`).join('');
+}
+function paintRateTables() {
+  const names = { '4x6-1': '4×6 · 1 ด้าน', '4x6-2': '4×6 · 2 ด้าน', '5x7-1': '5×7 · 1 ด้าน', '5x7-2': '5×7 · 2 ด้าน' };
+  $('#pc-table tbody').innerHTML = Object.entries(PC_PRICE).map(([k, row]) =>
+    `<tr><td>${names[k]}</td>${row.map((p) => `<td>${p}</td>`).join('')}</tr>`).join('');
+  $('#st-table tbody').innerHTML = ST_TIERS.slice().reverse().map(([, rate, lb]) =>
+    `<tr><td>${lb}</td><td>${baht(rate)}</td><td>${baht(r2(rate / SHEETS_PER_SQM))}</td></tr>`).join('');
+  $('#pc-qchips').innerHTML = PC_QTY_STEPS.map((q) => `<button type="button" data-q="${q}">${baht(q)}</button>`).join('');
+}
+
+function applyMode() {
+  document.querySelectorAll('#pmrow .pmchip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  for (const m of ['sign', 'pc', 'st', 'fr']) $('#pane-' + m).hidden = m !== mode;
+  // การ์ดเฉพาะงานป้าย (มุมกำไร/ม้วน + ไซซ์ยอดนิยม) พักไว้ตอนอยู่หมวดอื่น
+  $('#card-shop').hidden = mode !== 'sign';
+  $('#card-pop').hidden = mode !== 'sign';
+}
+$('#pmrow').addEventListener('click', (e) => {
+  const b = e.target.closest('.pmchip');
+  if (!b) return;
+  mode = b.dataset.mode;
+  try { localStorage.setItem('mj-price-mode', mode); } catch {}
+  applyMode();
+  paint();
+});
+$('#fr-sizes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  frSel = Number(b.dataset.i);
+  paintFrGrid();
+  paint();
+});
+$('#pc-qchips').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-q]');
+  if (!b) return;
+  $('#pc-qty').value = b.dataset.q;
+  paint();
+});
+// สองช่องของสติ๊กเกอร์ผูกกัน: พิมพ์ช่องไหน อีกช่องคำนวณตามทันที
+$('#st-sheets').addEventListener('input', () => {
+  stFrom = 'sheets';
+  const v = Number($('#st-sheets').value) || 0;
+  $('#st-sqm').value = v > 0 ? String(r2(v / SHEETS_PER_SQM)) : '';
+});
+$('#st-sqm').addEventListener('input', () => {
+  stFrom = 'sqm';
+  const v = Number($('#st-sqm').value) || 0;
+  $('#st-sheets').value = v > 0 ? String(r2(v * SHEETS_PER_SQM)) : '';
+});
+
+function paintCat() {
+  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : calcFr();
+  if (!catCalc) {
+    $('#out-total').textContent = '—';
+    $('#out-break').innerHTML = '<div>ใส่จำนวนก่อน แล้วราคาจะขึ้นทันทีค่ะ</div>';
+    renderOutLine(null);
+    return;
+  }
+  $('#out-total').textContent = baht(catCalc.price);
+  $('#out-break').innerHTML = catCalc.subs.map((l) => `<div>${escH(l)}</div>`).join('');
+  renderOutLine({ label: catCalc.label, total: catCalc.price });
+}
+
 function paint() {
+  // หมวดใหม่ (โปสการ์ด/สติ๊กเกอร์แผ่น/กรอบลอย) คิดด้วยเรทบอร์ดของหมวดนั้น
+  if (mode !== 'sign') {
+    lastCalc = null;
+    paintCat();
+    renderPay();
+    return;
+  }
+  catCalc = null;
   const inp = readInput();
   const direct = inp.unit === 'sqm';
   $('#lbl-w').textContent = direct ? 'พื้นที่ (ตร.ม.)' : 'กว้าง';
@@ -597,7 +881,7 @@ function paint() {
   ].filter(Boolean);
   $('#out-break').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
 
-  renderOutLine({ c, inp });
+  renderOutLine({ label: lineLabel(c, inp), total: c.total });
 
   const sh = [];
   if (c.fit) sh.push(['วางได้ (ชิ้น/แถว)', String(c.fit)]);
@@ -739,6 +1023,11 @@ function quoteImage() {
     // ใบรวมหลายรายการ (ร้านขอ 1 ธ.ค. 69) — บรรทัดละป้าย ราคาที่แก้มือแล้วคือตัวจริง
     for (const [i, it] of cart.entries()) rows.push(['line', `${i + 1}) ${it.label}`, `${baht(Number(it.price) || 0)} บาท`]);
     sum = cartTotal();
+  } else if (mode !== 'sign' && catCalc) {
+    // หมวดใหม่ชิ้นเดียว — รายละเอียดบนรูปเป็นของสาธารณะจากบอร์ดราคาหน้าร้านอยู่แล้ว
+    sum = catCalc.price;
+    rows.push(['item', catCalc.label]);
+    for (const s of catCalc.subs) rows.push(['sub', s]);
   } else {
     const inp = readInput();
     const c = calc(inp);
@@ -818,6 +1107,7 @@ function quoteImage() {
 
 let lastImg = '';
 $('#btn-img').onclick = () => {
+  if (!cart.length && mode !== 'sign' && !catCalc) return toast('ใส่จำนวนให้ราคาขึ้นก่อนนะคะ');
   try {
     lastImg = quoteImage();
   } catch {
@@ -858,7 +1148,8 @@ let payMethod = '';
 let lastCalc = null;
 const payFull = () => payMethod === 'cash' || payMethod === 'transfer';
 const shipVal = () => Math.max(0, Number($('#p-ship').value) || 0);
-const billTotal = () => r2((cart.length ? cartTotal() : (lastCalc ? lastCalc.c.total : 0)) + shipVal());
+const billTotal = () =>
+  r2((cart.length ? cartTotal() : lastCalc ? lastCalc.c.total : catCalc ? catCalc.price : 0) + shipVal());
 
 const HEAD_KEY = 'mj-price-head';
 const HEAD_IDS = ['p-cust', 'p-job', 'p-jobdate', 'p-due', 'p-ship', 'p-note', 'p-paid', 'p-charge'];
@@ -938,6 +1229,8 @@ function buildJobPayload() {
     for (const it of cart) lines.push({ item_name: it.label, quantity: 1, unit_price: r2(Number(it.price) || 0) });
   } else if (lastCalc) {
     lines.push({ item_name: lineLabel(lastCalc.c, lastCalc.inp), quantity: 1, unit_price: r2(lastCalc.c.total) });
+  } else if (catCalc) {
+    lines.push({ item_name: catCalc.label, quantity: 1, unit_price: r2(catCalc.price) });
   }
   if (!lines.length) return null;
   if (shipVal() > 0) lines.push({ item_name: 'ค่าส่ง', quantity: 1, unit_price: r2(shipVal()) });
@@ -945,8 +1238,14 @@ function buildJobPayload() {
   const chargeAmt = charge == null ? billTotal() : charge;
   const works = cart.length
     ? cart.map((it) => it.work).filter(Boolean)
-    : [`${lineLabel(lastCalc.c, lastCalc.inp)}: ${lastCalc.c.sqm.toFixed(2)} ตร.ม. × ${lastCalc.c.p.rate} = ${lastCalc.c.total}`];
-  const note = [($('#p-note').value || '').trim(), works.length ? 'คิดตาม ตร.ม. — ' + works.join(' | ') : '']
+    : lastCalc
+      ? [`${lineLabel(lastCalc.c, lastCalc.inp)}: ${lastCalc.c.sqm.toFixed(2)} ตร.ม. × ${lastCalc.c.p.rate} = ${lastCalc.c.total}`]
+      : [catCalc.work];
+  // [4 ธ.ค. 69 รอบค่ำ] หัวบรรทัดวิธีคิด: งาน ตร.ม. ล้วน (ป้าย/สติ๊กเกอร์) ใช้
+  // "คิดตาม ตร.ม." เดิม · มีหมวดคิดต่อใบ/ต่อชิ้นปน (โปสการ์ด/กรอบลอย) ใช้ "วิธีคิด"
+  // — หน้าใบงานรู้จักทั้งสองหัว ซ่อนจากฉบับลูกค้าเหมือนกัน
+  const workHead = works.every((w) => / ตร\.ม\. × /.test(w)) ? 'คิดตาม ตร.ม. — ' : 'วิธีคิด — ';
+  const note = [($('#p-note').value || '').trim(), works.length ? workHead + works.join(' | ') : '']
     .filter(Boolean)
     .join('\n')
     .slice(0, 500); // สคีมางานรับ note ไม่เกิน 500 ตัวอักษร
@@ -968,7 +1267,7 @@ $('#btn-save').onclick = async () => {
   const btn = $('#btn-save');
   const payload = buildJobPayload();
   if (!payload || !(billTotal() > 0)) {
-    return toast('ใส่ขนาดให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 ป้ายนะคะ');
+    return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 รายการนะคะ');
   }
   let token = null;
   try { token = await getToken(); } catch {}
@@ -1188,7 +1487,7 @@ async function pqOpen(id) {
 }
 $('#btn-quote').onclick = async () => {
   if (!cart.length && !pushCurrentLine()) {
-    return toast('ใส่ขนาดให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 ป้ายนะคะ');
+    return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 รายการนะคะ');
   }
   let t = null;
   try { t = await getToken(); } catch {}
@@ -1230,6 +1529,12 @@ document.body.addEventListener('change', (e) => {
 
 fillSelects(false);
 paintSettings();
+paintFrGrid();
+paintRateTables();
+wireSeg('pc-size');
+wireSeg('pc-side');
+wireSeg('st-surf');
+applyMode(); // เปิดหมวดล่าสุดที่ใช้ (จำไว้ในเครื่อง) ก่อนวาดราคาแรก
 if (ctx) {
   $('#p-cust').value = ctx.cust;
   $('#p-job').value = ctx.job;
