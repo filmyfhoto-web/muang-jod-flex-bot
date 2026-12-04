@@ -61,8 +61,21 @@ export async function pickCategory({ replyToken, profile, params }) {
   }
 
   const full = { ...job, ...updated, items: job.items || [] };
+  // [5 ธ.ค. 69] จัดหมวดจบในแตะเดียวแล้ว — ประเภทย่อยเป็นทางเลือกต่อท้ายตรงนี้
+  // (quickReply หายเองเมื่อคุยเรื่องอื่น ไม่ค้างเป็นการ์ดรกแชต) · โผล่เฉพาะ
+  // ตอนจัดที่หมวดใหญ่และหมวดนั้นมีประเภทย่อยให้เลือกจริง
+  const followUp = !type && group.types.length
+    ? {
+        quickReply: {
+          items: [
+            { type: 'action', action: { type: 'postback', label: 'ระบุประเภทย่อย ›', data: `action=pick_category&group=${group.id}&jobId=${job.id}` } },
+            { type: 'action', action: { type: 'postback', label: 'เปลี่ยนหมวด', data: `action=pick_category&jobId=${job.id}` } },
+          ],
+        },
+      }
+    : {};
   return reply(replyToken, [
     { type: 'text', text: `จัดเข้าหมวด "${categoryLabel(full)}" ให้แล้วค่ะ 💜` },
-    jobCardMessage(full, 'เปลี่ยนหมวดเรียบร้อย'),
+    { ...jobCardMessage(full, 'เปลี่ยนหมวดเรียบร้อย'), ...followUp },
   ]);
 }

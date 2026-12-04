@@ -30,7 +30,8 @@ test('collectEscape: ชื่อชนิดงาน → สลับชุด
 
   const card = collectEscape(s, 'งานพิมพ์การ์ด');
   assert.equal(card?.kind, 'switch');
-  assert.equal(card.collecting.workType, 'copy');
+  // [5 ธ.ค. 69] การ์ดมีชุดคำถามของตัวเองแล้ว (ทับของเดิมที่ตกชุดถ่ายเอกสาร)
+  assert.equal(card.collecting.workType, 'postcard');
 
   assert.equal(collectEscape(s, 'การ์ดแต่งงาน')?.kind, 'switch');
   assert.equal(collectEscape(s, 'งานป้ายไวนิล')?.kind, 'switch');

@@ -181,3 +181,16 @@ test('pricingEntries: ทุกประเภทมีหน่วยราค�
   assert.deepEqual(of('ถ่ายเอกสาร'), { mode: 'sheet', unit: 'แผ่น' });
   assert.deepEqual(of('เข้าเล่ม'), { mode: 'piece', unit: 'เล่ม' });
 });
+
+/* [5 ธ.ค. 69] ร้านสั่ง "ปรับหมวดงานให้สอดคล้องกับระบบ" — สองหมวดขายหลักบนหน้า
+ * จด+คิดราคา ต้องมีบ้านชัด ๆ ในแชตด้วย: โปสการ์ดเป็นประเภทของตัวเอง (เลขงาน PRN
+ * เหมือนงานพิมพ์ตามเดิม) และกรอบเรียกตามบอร์ดร้านว่า "กรอบลอย" */
+test('โปสการ์ด/การ์ด จัดเข้าประเภทของตัวเอง — กรอบลอยเข้าหมวดรูป&กรอบ', () => {
+  assert.equal(classifyItem('โปสการ์ดงานแต่ง 4x6 500 ใบ').type.id, 'postcard');
+  assert.equal(classifyItem('การ์ดเชิญงานบวช 300 ใบ').type.id, 'postcard');
+  assert.equal(classifyItem('โปสการ์ดงานแต่ง 4x6 500 ใบ').group.id, 'print', 'เลขงานยังรันสาย PRN เดิม');
+  // "นามบัตร" ไม่ใช่การ์ดเชิญ — ยังเป็นงานพิมพ์ทั่วไปเหมือนเดิม
+  assert.equal(classifyItem('นามบัตร 2 กล่อง').type.id, 'print');
+  assert.equal(classifyItem('กรอบลอย 8x12 พร้อมอัดรูป').type.id, 'frame');
+  assert.equal(classifyItem('กรอบลอย 8x12 พร้อมอัดรูป').group.id, 'photo');
+});

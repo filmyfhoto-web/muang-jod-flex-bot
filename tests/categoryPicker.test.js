@@ -8,9 +8,12 @@ test('picker step 1: every group is offered, and carries the job id through', ()
   const json = JSON.stringify(categoryGroupsFlex('job-1'));
   for (const g of CATEGORY_GROUPS) {
     assert.ok(json.includes(g.label), `missing ${g.label}`);
-    assert.ok(json.includes(`action=pick_category&group=${g.id}&jobId=job-1`), `missing action for ${g.id}`);
+    // [5 ธ.ค. 69] ร้านสั่ง "มันดูเยอะไปเวลาใช้งาน" — แตะหมวดเดียวจัดทันที
+    // (type= ว่าง = หมวดใหญ่พอ) ประเภทย่อยไปอยู่บน quickReply ของการ์ดยืนยันแทน
+    assert.ok(json.includes(`action=pick_category&group=${g.id}&type=&jobId=job-1`), `missing one-tap action for ${g.id}`);
   }
   assert.ok(json.includes('งานทั่วไป')); // the catch-all
+  assert.ok(json.includes('แตะหมวดเดียว ม่วงจัดให้ทันทีค่ะ'), 'การ์ดบอกเองว่าแตะเดียวจบ');
 
   // Without a job id the picker still works (it re-categorises the latest job).
   assert.ok(!JSON.stringify(categoryGroupsFlex()).includes('jobId='));
