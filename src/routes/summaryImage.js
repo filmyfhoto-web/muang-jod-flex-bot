@@ -51,9 +51,11 @@ export function summaryImageData(bill = {}, shop = {}) {
       };
     }),
     grand: {
-      sheets: numText(s.grand.sheets),
+      // [4 ธ.ค. 69] ใบที่ไม่มีของนับแผ่น/ไม่มีค่าส่ง: ส่ง '' แล้วกล่องสรุปบนรูป
+      // ข้ามช่องนั้น — กติกาเดียวกับหน้าเว็บ /s (กัน "จำนวนแผ่น 0 · ค่าส่ง ฿0" ค้างใบ)
+      sheets: s.grand.sheets > 0 ? numText(s.grand.sheets) : '',
       goods: formatBaht(s.grand.goods),
-      shipping: formatBaht(s.grand.shipping),
+      shipping: s.grand.shipping > 0 ? formatBaht(s.grand.shipping) : '',
       total: formatBaht(s.charged),
     },
     // ร้านปัดราคาแล้วยอดบรรทัดกับยอดที่เก็บไม่ตรงกัน ใบต้องบอกเอง ไม่ใช่ให้
@@ -126,10 +128,13 @@ export const SUMMARY_IMAGE_JS = String.raw`
     var headExtra = data.shop.lines.length ? data.shop.lines.length * 22 + 6 : 0;
     var noteExtra = data.note ? 30 : 0;
     var footExtra = data.shop.footer ? 26 : 0;
+    // กล่องสรุปสูงตามจำนวนช่องที่มีข้อมูลจริง (แถวละสองช่อง แถวละ 54)
+    var grandCells = 2 + (data.grand.sheets ? 1 : 0) + (data.grand.shipping ? 1 : 0);
+    var grandH = 16 + (Math.ceil(grandCells / 2) - 1) * 54 + 42;
     // P + หัวใบ 80 + ที่อยู่ร้าน + เส้นคั่น 26 + แถบเลขที่/ลูกค้า (70+24)
-    // + วัน ๆ + กล่องสรุป (112+16) + หมายเหตุ + บรรทัดท้าย 30 + P
-    var h = P + 80 + headExtra + 26 + 70 + 24 + daysH + 112 + 16 + noteExtra + 30 + footExtra + P;
-    return { days: days, sheetH: h };
+    // + วัน ๆ + กล่องสรุป (grandH+16) + หมายเหตุ + บรรทัดท้าย 30 + P
+    var h = P + 80 + headExtra + 26 + 70 + 24 + daysH + grandH + 16 + noteExtra + 30 + footExtra + P;
+    return { days: days, sheetH: h, grandH: grandH };
   }
 
   function draw() {
@@ -273,15 +278,15 @@ export const SUMMARY_IMAGE_JS = String.raw`
       y += 44 + 18;
     });
 
-    // กล่องสรุปทั้งหมด — สี่ช่องเรียงเป็นสองแถว ไม่ใช่สี่คอลัมน์เรียงกัน
+    // กล่องสรุปทั้งหมด — ช่องเรียงแถวละสอง ไม่ใช่เรียงเป็นคอลัมน์ยาว
     // เพราะยอดเงินสี่ก้อนบนกระดาษกว้าง 680 จะเหลือที่ช่องละ 144 ซึ่งไม่พอ
-    roundRect(ctx, INNER, y, CW, 112, 14, C.tint);
-    var cells = [
-      ['จำนวนแผ่น (รวม)', data.grand.sheets, false],
-      ['ค่าสินค้า', data.grand.goods, false],
-      ['ค่าส่ง', data.grand.shipping, false],
-      ['รวมทั้งหมด', data.grand.total, true],
-    ];
+    // ช่องที่ใบนี้ไม่มีข้อมูล (แผ่น/ค่าส่ง เป็น '') ถูกข้าม — กล่องเตี้ยลงตาม
+    roundRect(ctx, INNER, y, CW, L.grandH, 14, C.tint);
+    var cells = [];
+    if (data.grand.sheets) cells.push(['จำนวนแผ่น (รวม)', data.grand.sheets, false]);
+    cells.push(['ค่าสินค้า', data.grand.goods, false]);
+    if (data.grand.shipping) cells.push(['ค่าส่ง', data.grand.shipping, false]);
+    cells.push(['รวมทั้งหมด', data.grand.total, true]);
     cells.forEach(function (cell, i) {
       var cx = INNER + 18 + (i % 2) * (CW / 2);
       var cy = y + 16 + Math.floor(i / 2) * 54;
@@ -290,10 +295,10 @@ export const SUMMARY_IMAGE_JS = String.raw`
       ctx.fillText(cell[0], cx, cy + 14);
       font(ctx, '700', cell[2] ? 26 : 21);
       ctx.fillStyle = cell[2] ? C.purple : C.ink;
-      // ชิดขวาในช่องของตัวเอง เลขหลักหน่วยของทั้งสี่ช่องจะได้ตรงแนวกัน
+      // ชิดขวาในช่องของตัวเอง เลขหลักหน่วยของทุกช่องจะได้ตรงแนวกัน
       textRight(ctx, cell[1], INNER + (i % 2) * (CW / 2) + CW / 2 - 18, cy + 42, cx);
     });
-    y += 112 + 16;
+    y += L.grandH + 16;
 
     if (data.note) {
       font(ctx, '400', 15);

@@ -298,3 +298,25 @@ test('the receipt endpoint hands back both links, the customer one without the k
     await s.close();
   }
 });
+
+test('[4 ธ.ค. 69] เปิดใบเสร็จจากใบเดิมของงาน → ดึงยอดบิลให้ตรงกับงานก่อนเสมอ', async () => {
+  const calls = [];
+  const s = await serve({
+    getJobById: async () => ({ id: 'job-1', total: 700, paid_amount: 700, bill_id: 'bill-old', customer_name: 'โรงเรียนอนุบาล' }),
+    resyncBillFromJobs: async (userId, billId) => { calls.push(['resync', billId]); return {}; },
+    getBillById: async (userId, billId) => {
+      calls.push(['read', billId]);
+      return { id: billId, bill_number: 'MJ-B-0004', share_token: 'tok-old', total: 700, paid_amount: 700 };
+    },
+  });
+  try {
+    const { status, body } = await s.call('/jobs/job-1/receipt', 'POST');
+    assert.equal(status, 200);
+    // ลำดับสำคัญ: ดึงบิลให้ตรงก่อน แล้วค่อยอ่านไปโชว์ — ร้านกำลังจะเห็นเลขใบนี้
+    assert.deepEqual(calls, [['resync', 'bill-old'], ['read', 'bill-old']]);
+    assert.equal(body.reused, true);
+    assert.ok(body.url.includes('tok-old'));
+  } finally {
+    await s.close();
+  }
+});

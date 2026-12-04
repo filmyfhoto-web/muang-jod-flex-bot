@@ -111,6 +111,26 @@ test('partial payment updates paid_amount / balance / status', async () => {
   assert.equal(Number(updated.balance_due), 0);
 });
 
+/* [4 ธ.ค. 69] งานหน้าร้าน 700 เคยกลายเป็น "รับแล้ว 1,400" เพราะบันทึกรับเงินซ้ำ
+ * (กดซ้ำ/สองจอพร้อมกัน) แล้วเลขผีตามไปติดบิลตอนออกใบเสร็จ — ปักเพดานไว้ตรงนี้ */
+test('บันทึกรับเงินเกินยอดงานไม่ได้ — กดซ้ำยอดนิ่ง จ่ายท้ายเกินที่ค้างลงเท่าที่ค้าง', async () => {
+  const db = createMockSupabase();
+  const job = await createJob('userA', newJobPayload(700), db);
+
+  let updated = await recordPayment('userA', job.id, 700, db);
+  assert.equal(Number(updated.paid_amount), 700);
+  assert.equal(updated.payment_status, 'paid');
+
+  updated = await recordPayment('userA', job.id, 700, db);
+  assert.equal(Number(updated.paid_amount), 700, 'ยอดรับห้ามเกินยอดงาน');
+  assert.equal(Number(updated.balance_due), 0);
+
+  const j2 = await createJob('userA', newJobPayload(400), db);
+  await recordPayment('userA', j2.id, 300, db);
+  const topped = await recordPayment('userA', j2.id, 500, db);
+  assert.equal(Number(topped.paid_amount), 400, 'ท่อนท้ายเกินที่ค้าง → ลงเท่าที่ค้าง');
+});
+
 test('cancel (soft delete) hides the job from recent list', async () => {
   const db = createMockSupabase();
   const job = await createJob('userA', newJobPayload(100), db);

@@ -521,7 +521,13 @@ export async function cancelLatestJob(userId, client = supabase) {
 export async function recordPayment(userId, jobId, amount, client = supabase) {
   const job = await getJobById(userId, jobId, client);
   if (!job) return null;
-  const newPaid = round2((Number(job.paid_amount) || 0) + (Number(amount) || 0));
+  /* [4 ธ.ค. 69] ห้ามบันทึกรับเกินยอดงาน — กดรับเงินซ้ำ/สองจอพร้อมกันเคยทำให้งาน
+   * 700 กลายเป็น "รับแล้ว 1,400" แล้วเลขผีตามไปติดบิลตอนออกใบเสร็จ (balance_due
+   * โชว์ 0 ตลอดเลยไม่มีใครเห็นจนใบเสร็จฟ้อง) — ยอดรับมากสุดคือยอดเก็บของงาน
+   * และของเดิมที่เกินอยู่ก่อนไม่ถูกลดเองเงียบ ๆ (เพดานเป็น max ของสองค่า) */
+  const paidBefore = round2(Number(job.paid_amount) || 0);
+  const payCap = Math.max(round2(Number(job.total) || 0), paidBefore);
+  const newPaid = Math.min(round2(paidBefore + (Number(amount) || 0)), payCap);
   const fields = derivePaymentFields(job.total, newPaid);
   const updated = await updateJob(userId, jobId, { ...fields, ...paidAtPatch(job, fields) }, client);
   if (!updated) return null;

@@ -31,7 +31,7 @@ import { receiptFlex } from '../flex/receiptFlex.js';
 import { receiptUrl } from '../flex/billFlex.js';
 import { withShopKey } from '../utils/receiptLink.js';
 import { mintTicket } from '../utils/mockupTicket.js';
-import { createBill, getBillById } from '../services/billService.js';
+import { createBill, getBillById, resyncBillFromJobs } from '../services/billService.js';
 import { derivePaymentFields, paidAtPatch } from '../utils/payment.js';
 import { pickupPatch, jobState, stagePatch, jobStage, JOB_STAGES, statusPatch, jobStatus } from '../utils/jobState.js';
 import { gameJob, gameStatusOf, workPatch } from '../utils/gameBridge.js';
@@ -185,6 +185,17 @@ export function createApiRouter(deps = {}) {
   const expensesOf = deps.listExpenses || listExpenses;
   const saveOrg = deps.setCustomerOrg || setCustomerOrg;
   const takePayment = deps.recordPayment || recordPayment;
+  const syncBill = deps.resyncBillFromJobs || resyncBillFromJobs;
+  // เงินของงานขยับแล้ว บิลที่ครอบต้องขยับตาม (ใบเสร็จ /r อ่านยอดจากบิล) —
+  // แต่บิลตามไม่ทันต้องไม่กินคำตอบว่าเงินลงแล้ว: เปิดใบเสร็จครั้งหน้าดึงให้เองอีกชั้น
+  const syncBillQuiet = async (userId, billId, where) => {
+    if (!billId) return;
+    try {
+      await syncBill(userId, billId);
+    } catch (err) {
+      logger.warn('api.bill_resync_failed', { where, billId, message: err.message });
+    }
+  };
   const readCheckin = deps.getCheckinSettings || getCheckinSettings;
   const branchesOf = deps.listBranches || listBranches;
   const moveToBranch = deps.setJobBranch || setJobBranch;
@@ -681,6 +692,9 @@ export function createApiRouter(deps = {}) {
       const job = await findJob(req.profile.id, req.params.id);
       if (!job) return res.status(404).json({ error: 'not_found' });
 
+      // [4 ธ.ค. 69] ใบเดิมที่ใช้ซ้ำ: ดึงยอดบิลให้ตรงกับงานก่อนเสมอ — เงินงานอาจ
+      // ขยับไปแล้วหลังออกบิล (จ่ายผ่านตาราง/โมดัล) และนี่คือจังหวะที่ร้านกำลังจะเห็นเลข
+      if (job.bill_id) await syncBillQuiet(req.profile.id, job.bill_id, 'receipt');
       const bill = job.bill_id
         ? await readBill(req.profile.id, job.bill_id)
         : await openBill(req.profile.id, [job.id], { customerName: job.customer_name ?? null });
@@ -1328,6 +1342,11 @@ export function createApiRouter(deps = {}) {
         throw err;
       }
 
+      // แพตช์นี้แตะเงิน (ชิปจ่ายเงินในโมดัล ✏️) และงานอยู่ในบิลแล้ว → บิลขยับตาม
+      if (current.bill_id && 'payment_status' in patch) {
+        await syncBillQuiet(req.profile.id, current.bill_id, 'status');
+      }
+
       const job = await findJob(req.profile.id, req.params.id);
       logger.info('api.job_status', {
         user: maskUserId(req.profile.line_user_id),
@@ -1476,6 +1495,7 @@ export function createApiRouter(deps = {}) {
       if (!check.ok) return res.status(400).json({ error: 'invalid', message: check.error });
       const job = await takePayment(req.profile.id, req.params.id, check.data);
       if (!job) return res.status(404).json({ error: 'not_found' });
+      await syncBillQuiet(req.profile.id, job.bill_id, 'payments');
 
       /* เงินสดหรือโอน — ใบลงบัญชีต้องแยก เพราะเงินสดอยู่ในลิ้นชัก เงินโอน
        * อยู่ในบัญชีธนาคาร คนทำบัญชีกระทบยอดคนละทาง

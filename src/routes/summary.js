@@ -21,7 +21,7 @@ import { logger } from '../services/logger.js';
 
 const PALETTE = ['#e8608c', '#3d7fd1', '#3fa86b', '#8b6fd4', '#e08a3c'];
 
-function dayCard(day, index) {
+function dayCard(day, index, show) {
   const color = PALETTE[index % PALETTE.length];
   // ค่าส่งไม่ใช่ของที่ทำให้ลูกค้า จึงไม่นับลำดับรวมกับของ และไม่มีจำนวนแผ่น
   let no = 0;
@@ -31,9 +31,9 @@ function dayCard(day, index) {
       return `<tr${l.shipping ? ' class="shiprow"' : ''}>
         <td class="c">${l.shipping ? '' : ++no}</td>
         <td>${escapeHtml(l.name)}${l.size ? `<small class="sz">${size}</small>` : ''}</td>
-        <td class="c col-size">${l.shipping ? '–' : size}</td>
-        <td class="c col-sqm">${!l.shipping && l.sqm > 0 ? escapeHtml(numText(l.sqm)) : '–'}</td>
-        <td class="c">${!l.shipping && l.sheets > 0 ? escapeHtml(numText(l.sheets)) : '–'}</td>
+        ${show.size ? `<td class="c col-size">${l.shipping ? '–' : size}</td>` : ''}
+        ${show.sheets ? `<td class="c col-sqm">${!l.shipping && l.sqm > 0 ? escapeHtml(numText(l.sqm)) : '–'}</td>
+        <td class="c">${!l.shipping && l.sheets > 0 ? escapeHtml(numText(l.sheets)) : '–'}</td>` : ''}
         <td class="amt">${escapeHtml(formatBaht(l.amount))}</td>
       </tr>`;
     })
@@ -43,14 +43,14 @@ function dayCard(day, index) {
     <h2 style="background:${color}">${escapeHtml(formatThaiDate(day.date))}</h2>
     <table>
       <thead><tr>
-        <th class="c">ลำดับ</th><th>รายการ</th><th class="c col-size">ขนาด</th>
-        <th class="c col-sqm">ตร.ม.</th><th class="c">แผ่น</th><th class="amt">ราคา</th>
+        <th class="c">ลำดับ</th><th>รายการ</th>${show.size ? '<th class="c col-size">ขนาด</th>' : ''}
+        ${show.sheets ? '<th class="c col-sqm">ตร.ม.</th><th class="c">แผ่น</th>' : ''}<th class="amt">ราคา</th>
       </tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr>
         <td colspan="2">รวม ${escapeHtml(formatThaiDate(day.date))}</td>
-        <td class="col-size"></td><td class="col-sqm"></td>
-        <td class="c">${escapeHtml(numText(day.totals.sheets))}</td>
+        ${show.size ? '<td class="col-size"></td>' : ''}
+        ${show.sheets ? `<td class="col-sqm"></td><td class="c">${escapeHtml(numText(day.totals.sheets))}</td>` : ''}
         <td class="amt">${escapeHtml(formatBaht(day.totals.total))}</td>
       </tr></tfoot>
     </table>
@@ -60,7 +60,15 @@ function dayCard(day, index) {
 export function renderSummaryHtml(bill, shop = {}) {
   const s = buildOrderSummary(bill);
   const shopName = String(shop.shop_name || '').trim();
-  const days = s.days.map(dayCard).join('');
+  /* [4 ธ.ค. 69] ร้านเปิดใบของงานที่ไม่ใช่สายนับแผ่น (สติ๊กเกอร์ติดรถ ป้าย) แล้วเจอ
+   * คอลัมน์ ขนาด/ตร.ม./แผ่น เป็น "–" ทั้งใบ กับ "จำนวนแผ่น 0 · ค่าส่ง ฿0" ค้างใน
+   * กล่องสรุปจนงง — ใบที่ไม่มีข้อมูลหมวดไหน ซ่อนหมวดนั้นทั้งใบ (ใบสายแผ่นเดิม
+   * มีข้อมูลอยู่แล้ว หน้าตาเหมือนเดิมทุกจุด) */
+  const show = {
+    sheets: s.grand.sheets > 0 || s.days.some((d) => d.lines.some((l) => !l.shipping && (l.sqm > 0 || l.sheets > 0))),
+    size: s.days.some((d) => d.lines.some((l) => l.size)),
+  };
+  const days = s.days.map((d, i) => dayCard(d, i, show)).join('');
 
   return `<!doctype html>
 <html lang="th">
@@ -148,9 +156,9 @@ ${SHEET_SHOT_CSS}
     <div class="grand">
       <div class="title">📊 สรุปทั้งหมด</div>
       <table><tr>
-        <td><div class="k">จำนวนแผ่น (รวม)</div><div class="v">${escapeHtml(numText(s.grand.sheets))}</div></td>
+        ${show.sheets ? `<td><div class="k">จำนวนแผ่น (รวม)</div><div class="v">${escapeHtml(numText(s.grand.sheets))}</div></td>` : ''}
         <td><div class="k">ค่าสินค้า (บาท)</div><div class="v">${escapeHtml(formatBaht(s.grand.goods))}</div></td>
-        <td><div class="k">ค่าส่ง (บาท)</div><div class="v">${escapeHtml(formatBaht(s.grand.shipping))}</div></td>
+        ${s.grand.shipping > 0 ? `<td><div class="k">ค่าส่ง (บาท)</div><div class="v">${escapeHtml(formatBaht(s.grand.shipping))}</div></td>` : ''}
         <td><div class="k">รวมทั้งหมด (บาท)</div><div class="v big">${escapeHtml(formatBaht(s.charged))}</div></td>
       </tr></table>
     </div>
