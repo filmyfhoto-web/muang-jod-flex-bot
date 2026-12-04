@@ -31,6 +31,7 @@ import { createAppFlow } from './app/flow.js';
 import { sameAdmin } from './app/names.js';
 import { createAssistStage } from './assist-stage.js';
 import { createSaleChat } from './salechat/index.js';
+import { parseConfirmText } from './salechat/card.js';
 import { saleChatFromEnv, saleChatDb } from './salechat/config.js';
 import { createBotSwitch } from './salechat/botswitch.js';
 import { forCustomer, setBotSentHook } from './botcontext.js';
@@ -575,6 +576,11 @@ async function handleEvent(ev) {
 
   if (ev.message.type === 'text') {
     const said = ev.message.text;
+    // The customer tapped "ยืนยันคำสั่งซื้อ" on an order card (salechat/card.js): a short thank-you, even while a person is talking with them.
+    const confirmedNo = parseConfirmText(said);
+    if (confirmedNo) {
+      return replyMessage(ev.replyToken, [{ type: 'text', text: `ขอบคุณค่ะ ร้านได้รับการยืนยันคำสั่งซื้อ ${confirmedNo} แล้ว ทีมงานจะดำเนินการต่อและติดต่อกลับหากต้องการข้อมูลเพิ่มเติมค่ะ 🙏` }], token);
+    }
     // Setup helper: lets an admin find the id to put in the shop file / ADMIN_USER_IDS.
     if (isWhoAmI(said)) {
       return replyMessage(ev.replyToken, [{ type: 'text', text: `ไอดี LINE ของคุณคือ\n${userId}` }], token);
