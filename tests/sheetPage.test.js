@@ -26,9 +26,12 @@ test('ตารางใบงาน: คิวจริง ไม่มีเ�
   assert.ok(page.includes("const PATCH_KEYS = ['customer_name', 'customer_phone', 'job_name', 'job_date', 'due_date', 'fulfillment', 'note']"));
   assert.ok(page.includes('data-k="job_date" type="date"'), 'ช่องวันที่รับแก้ในตารางได้');
   assert.ok(page.includes('if (!PATCH_KEYS.includes(key)) return;'));
-  for (const bad of ['paid_amount', 'payment_status', 'subtotal']) {
-    assert.ok(!page.includes(bad), `คีย์เงินต้องไม่อยู่ในหน้า: ${bad}`);
-  }
+  /* เดิมแบนคำว่า paid_amount/payment_status ทั้งหน้า — [4 ธ.ค. 69] โมดัลจัดการงาน
+   * ต้อง "อ่าน" ช่องพวกนี้มาโชว์ (ยอด/รับแล้ว/ค้าง ที่เซิร์ฟเวอร์คิดแล้ว) การเขียน
+   * เงินยังห้ามผ่าน PATCH เหมือนเดิม (PATCH_KEYS ด้านบนคุมอยู่) — เขียนได้ทาง
+   * /status /payments ซึ่งเป็นเส้นเงินเดิมของระบบเท่านั้น */
+  assert.ok(!page.includes('subtotal'), 'คีย์เงินที่ไม่มีใครอ่านต้องไม่อยู่ในหน้า');
+  assert.ok(!/PATCH_KEYS[^\]]*paid_amount/.test(page), 'ห้ามเงินหลุดเข้า PATCH_KEYS');
   // เพิ่มงาน: สัญญาเดียวกับใบจด (เงินเป็นเรื่องของหน้าม่วงจดเดิม)
   assert.ok(page.includes("clientRef: 'sheet-' + crypto.randomUUID()"));
   assert.ok(page.includes('paidAmount: 0'));
@@ -72,7 +75,8 @@ test('ตารางใบงาน: ครบตามภาพต้นแบ
   for (const id of ['d-open', 'd-got', 'd-owe']) assert.ok(page.includes(`id="${id}"`), id);
   assert.ok(page.includes("await api('/ledger')"));
   assert.ok(!/api\('\/ledger'[^)]*method/.test(page), 'เส้นเงินเป็นการอ่านอย่างเดียว');
-  assert.ok(page.includes('if (err.status === 403) return;'), 'ทีมไม่เห็นแผ่นเงิน');
+  // [4 ธ.ค. 69] 403 เดิมแค่ return — ตอนนี้จำไว้ใน isMember ด้วย ให้โมดัลจัดการงานซ่อนส่วนเงินตาม
+  assert.ok(page.includes('if (err.status === 403) { isMember = true; return; }'), 'ทีมไม่เห็นแผ่นเงิน');
   // ทางลัดเทสต์ ?e2e-token เป็นของสโมคเท่านั้น — เซิร์ฟเวอร์ยังตรวจโทเคนจริงทุกคำขอ
   assert.ok(page.includes("get('e2e-token')"));
 });
@@ -134,6 +138,35 @@ test('ตารางใบงาน: รูปใบงานไม่ขึ้
   assert.ok(page.includes("$('#ji-work').checked = false;"));
   assert.ok(page.includes("$('#ji-work').addEventListener('change', drawJobImg)"));
   assert.ok(page.includes('อย่าส่งแบบนี้ให้ลูกค้า'), 'ป้ายกำกับเตือนบนสวิตช์');
+});
+
+test('ตารางใบงาน: ✏️ จัดการงานตามลำดับ — สถานะ → เงิน (จ่ายแล้ว/ลงบัญชี) → ใบแจ้งยอด/ใบเสร็จ (ร้านขอ 4 ธ.ค. 69)', () => {
+  /* "ขอปุ่มการแก้ไข หน้านี้ด้วยค่ะ และเพิ่มให้ไปเลือกว่า จ่ายแล้ว ลงบัญชี และช่วยออก
+   * หน้าใบแจ้งยอดและใบเสร็จให้ด้วยค่ะ ทำให้มันเป็นตามลำดับงานอ่ะคะ"
+   * สมองเงินอยู่ฝั่งเซิร์ฟเวอร์เดิมทั้งหมด (statusPatch/recordPayment/bill) —
+   * หน้านี้แค่เรียกเส้นที่มีอยู่ 3 เส้น · พฤติกรรมกดจริงยืนยันใน sheet-smoke.mjs */
+  for (const id of ['jobman', 'jm-no', 'jm-sub', 'jm-statwrap', 'jm-pay', 'jm-total', 'jm-paid', 'jm-owe',
+    'jm-amt', 'jm-amt-save', 'jm-doc', 'jm-pic', 'jm-doc-links', 'jm-member', 'jm-close']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes('class="rowman" data-man'), 'ปุ่ม ✏️ ประจำแถว');
+  // ชิปเงินสี่ตัวตรงกับ MONEY_CHOICES ของเซิร์ฟเวอร์เป๊ะ
+  for (const m of ['data-money="cash"', 'data-money="transfer"', 'data-money="account"', 'data-money="unpaid"']) {
+    assert.ok(page.includes(m), m);
+  }
+  // สามเส้นเดิมของระบบ — หน้าห้ามคิดสูตรเงินเอง แค่โชว์ช่องที่เซิร์ฟเวอร์คิดแล้ว
+  assert.ok(page.includes("encodeURIComponent(jmJob) + '/status'"));
+  assert.ok(page.includes("encodeURIComponent(jmJob) + '/payments'"));
+  assert.ok(page.includes("encodeURIComponent(jmJob) + '/receipt'"));
+  assert.ok(page.includes('jmMoneyState'), 'ไฮไลต์ชิปสะท้อน jobStatus ของเซิร์ฟเวอร์');
+  // ใบเดียวสองหน้าที่: ค้างอยู่ = ใบแจ้งยอด · ครบแล้ว = ใบเสร็จรับเงิน (หน้า /r สลับหัวเอง)
+  assert.ok(page.includes('ออกใบเสร็จรับเงิน') && page.includes('ออกใบแจ้งยอด'));
+  // ลำดับงานบนโมดัล: สถานะ → เงิน → เอกสาร
+  assert.ok(page.indexOf('id="jm-statwrap"') < page.indexOf('id="jm-pay"')
+    && page.indexOf('id="jm-pay"') < page.indexOf('id="jm-docwrap"'), 'เรียงตามลำดับงาน');
+  // สมาชิกทีม: ส่วนเงิน/เอกสารถูกซ่อน (เงินเป็นของเจ้าของ — กติกาเดิมของหน้านี้)
+  assert.ok(page.includes("$('#jm-pay').hidden = isMember"));
+  assert.ok(page.includes('isMember = true'));
 });
 
 test('ตารางใบงาน: เรียลไทม์ — ดึงของใหม่เองทุก 15 วิ + ตอนสลับกลับมา โดยไม่ทับที่กำลังพิมพ์ (3 ธ.ค. 69)', () => {

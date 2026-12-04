@@ -89,6 +89,40 @@
   .rowcalc:hover { opacity: 1; }
   .rowpic { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 2px; opacity: .75; cursor: pointer; padding: 0; }
   .rowpic:hover { opacity: 1; }
+  .rowman { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 4px; opacity: .75; cursor: pointer; padding: 0; }
+  .rowman:hover { opacity: 1; }
+  /* โมดัลจัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69) */
+  .jobman { position: fixed; inset: 0; z-index: 70; background: rgba(31, 43, 69, .55);
+    display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px; overflow: auto; }
+  .jobman .mbox { background: #fff; border-radius: 14px; width: min(94vw, 470px);
+    padding: 14px 16px 18px; box-shadow: 0 18px 50px rgba(31, 43, 69, .35); }
+  .jobman .mhead { display: flex; align-items: flex-start; gap: 10px; }
+  .jobman .mhead b { font-size: 18px; }
+  .jobman .msub { font-size: 13px; color: #5E6E8C; margin-top: 2px; }
+  .jobman #jm-close { margin-left: auto; border: 0; background: #EFF1F5; border-radius: 8px;
+    font: inherit; font-size: 14px; padding: 6px 10px; cursor: pointer; }
+  .jobman .mstep { font-size: 13px; font-weight: 700; color: #8A2C4C; margin: 14px 0 7px; }
+  .jobman select { font: inherit; font-size: 15px; width: 100%; padding: 9px 11px;
+    border: 1.5px solid #E2E6EE; border-radius: 9px; background: #fff; }
+  .jobman .mrow { display: flex; justify-content: space-between; font-size: 14px; padding: 2.5px 0; }
+  .jobman .mrow.owe b { color: #B3402F; }
+  .jobman .mchips { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+  .jobman .mchip { border: 1.5px solid #E2E6EE; border-radius: 999px; background: #fff; color: #5E6E8C;
+    font: inherit; font-weight: 700; font-size: 13.5px; padding: 8px 13px; cursor: pointer; }
+  .jobman .mchip[aria-pressed="true"] { background: #EE7B2F; border-color: #EE7B2F; color: #fff; }
+  .jobman .mamt { display: flex; gap: 7px; margin-top: 9px; }
+  .jobman .mamt input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 11px;
+    border: 1.5px solid #E2E6EE; border-radius: 9px; }
+  .jobman .mamt button { border: 1.5px solid #35486E; border-radius: 9px; background: #fff; color: #35486E;
+    font: inherit; font-weight: 700; padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+  .jobman .mdocs { display: flex; gap: 7px; flex-wrap: wrap; }
+  .jobman .mdocs button { border: 0; border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px;
+    padding: 11px 14px; cursor: pointer; background: #35486E; color: #fff; }
+  .jobman .mdocs #jm-pic { background: #EFF1F5; color: #35486E; }
+  .jobman .mlinks { margin-top: 9px; display: grid; gap: 6px; font-size: 14.5px; }
+  .jobman .mlinks a { color: #2E7D5B; font-weight: 700; }
+  .jobman .mnote { font-size: 13px; color: #8E8E93; margin: 10px 0 0; }
+  .jobman button:disabled { opacity: .55; }
   /* ใบงานเป็นรูป (ร้านขอ 1 ธ.ค. 69 "มันควรจะดูรายละเอียดเป็นรูปภาพได้ เพราะส่งราคา
      ให้ลูกค้า") — ราคาในโมดัลพิมพ์ลงรูปอย่างเดียว ไม่บันทึกเข้าระบบ (ตารางไม่แตะเงิน) */
   .imgview { position: fixed; inset: 0; z-index: 60; background: rgba(31, 43, 69, .93);
@@ -167,6 +201,7 @@
     #grid .c-no { order: 10; font-size: 14px; padding: 1px 0 0; }
     #grid .rowcalc { font-size: 17px; margin-left: 8px; opacity: 1; padding: 2px 4px; }
     #grid .rowpic { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
+    #grid .rowman { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
     #grid .c-cust { order: 30; grid-column: 1 / -1; }
     #grid .c-title { order: 40; grid-column: 1 / -1; }
@@ -269,6 +304,44 @@
     </div>
   </section>
 </main>
+
+<!-- จัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69: "ขอปุ่มการแก้ไข
+     ... เลือกว่า จ่ายแล้ว ลงบัญชี ... ใบแจ้งยอดและใบเสร็จ ... ตามลำดับงาน") -->
+<div class="jobman" id="jobman" hidden>
+  <div class="mbox">
+    <div class="mhead">
+      <div><b id="jm-no"></b><div class="msub" id="jm-sub"></div></div>
+      <button type="button" id="jm-close">✕ ปิด</button>
+    </div>
+    <div class="mstep">① สถานะงาน</div>
+    <div id="jm-statwrap"></div>
+    <div id="jm-pay">
+      <div class="mstep">② การจ่ายเงิน</div>
+      <div class="mrow"><span>ยอดงาน</span><b id="jm-total">—</b></div>
+      <div class="mrow"><span>รับแล้ว</span><b id="jm-paid">—</b></div>
+      <div class="mrow owe"><span>ค้าง</span><b id="jm-owe">—</b></div>
+      <div class="mchips">
+        <button type="button" class="mchip" data-money="cash">💵 จ่ายสดครบ</button>
+        <button type="button" class="mchip" data-money="transfer">🏦 โอนครบ</button>
+        <button type="button" class="mchip" data-money="account">📒 ลงบัญชี</button>
+        <button type="button" class="mchip" data-money="unpaid">↩ ยังไม่ได้รับ</button>
+      </div>
+      <div class="mamt">
+        <input id="jm-amt" type="number" inputmode="decimal" min="0" placeholder="รับเงินเพิ่ม/มัดจำ ฿" />
+        <button type="button" id="jm-amt-save">บันทึกรับเงิน</button>
+      </div>
+    </div>
+    <div id="jm-docwrap">
+      <div class="mstep">③ เอกสารส่งลูกค้า</div>
+      <div class="mdocs">
+        <button type="button" id="jm-doc">🧾 ออกใบแจ้งยอด</button>
+        <button type="button" id="jm-pic">🖼 รูปใบงาน</button>
+      </div>
+      <div class="mlinks" id="jm-doc-links" hidden></div>
+    </div>
+    <p class="mnote" id="jm-member" hidden>ส่วนเงินและใบแจ้งยอด/ใบเสร็จ เปิดเฉพาะเจ้าของร้านค่ะ 💜</p>
+  </div>
+</div>
 
 <!-- ใบงานเป็นรูป — รายละเอียด+ราคาส่งลูกค้าเป็นภาพเดียว (1 ธ.ค. 69) -->
 <div class="imgview" id="jobimg" hidden>
@@ -379,6 +452,7 @@ async function pairFlow() {
 
 /* ── ข้อมูล ── */
 let jobs = []; // จาก /game/jobs (ไม่มีช่องเงินตั้งแต่ต้นทาง)
+let isMember = false; // สมาชิกทีม (เจอ 403 ของเงิน) — ส่วนเงิน/ใบเสร็จในโมดัลถูกซ่อน
 const detail = new Map(); // id -> แถวเต็มจาก /jobs/:id (เบอร์/รับแบบ/หมายเหตุ โหลดเมื่อถูกแตะ)
 let customers = [];
 let custFilter = '';
@@ -406,7 +480,7 @@ function rowHtml(j) {
   const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`;
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
-      <td class="c-no ro no">${esc(j.no || '')}<a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
+      <td class="c-no ro no">${esc(j.no || '')}<button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
       <td class="c-rec" data-l="วันที่รับ"><input data-k="job_date" type="date" value="${esc(j.received || '')}" /></td>
       <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
       <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
@@ -457,7 +531,7 @@ async function loadLedger() {
     $('#d-got').textContent = thb(led.total);
     $('#d-owe').textContent = thb(led.carry?.owed);
   } catch (err) {
-    if (err.status === 403) return; // สมาชิกทีม — เงินไม่ใช่ของหน้านี้
+    if (err.status === 403) { isMember = true; return; } // สมาชิกทีม — เงินไม่ใช่ของหน้านี้
     // โหลดพังขีดไว้ ไม่เดาตัวเลขเงิน
   }
   for (const el of document.querySelectorAll('.dash .money')) el.hidden = false;
@@ -732,6 +806,139 @@ async function openJobImg(id) {
 }
 $('#ji-price').addEventListener('input', drawJobImg);
 $('#ji-work').addEventListener('change', drawJobImg);
+
+/* ── ✏️ จัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69) ──
+ * สมองเงินอยู่ฝั่งเซิร์ฟเวอร์ทั้งหมด (เส้นเดียวกับระบบเดิมทุกปุ่ม):
+ *   POST /jobs/:id/status  {money: cash|transfer|account|unpaid} — แสตมป์ครบ/
+ *     ลงบัญชี/ถอยกลับ เองตามกติกา statusPatch (มัดจำไม่หาย paid_at เดินถูกวัน)
+ *   POST /jobs/:id/payments {amount} — รับเงินเพิ่ม/มัดจำ (recordPayment)
+ *   POST /jobs/:id/receipt — ออก/เปิดใบเดิม: หน้า /r ใบเดียว เปลี่ยนหัวเองเป็น
+ *     "ใบแจ้งยอด" ตอนยังค้าง และ "ใบเสร็จรับเงิน" เมื่อครบ
+ * หน้านี้แค่โชว์ช่องที่เซิร์ฟเวอร์คิดแล้ว (total/paid_amount/balance_due) */
+let jmJob = null;
+// สะท้อน jobStatus ฝั่งเซิร์ฟเวอร์ ใช้เฉพาะไฮไลต์ชิป/สลับป้ายปุ่มเอกสาร
+function jmMoneyState(d) {
+  const total = Number(d.total) || 0;
+  const paidFull = total > 0 && (Number(d.balance_due) || 0) <= 0.009;
+  if (paidFull) return d.pay_method === 'cash' || d.pay_method === 'transfer' ? d.pay_method : 'paid';
+  if (d.booked_at) return 'account';
+  return (Number(d.paid_amount) || 0) > 0 ? 'partial' : 'unpaid';
+}
+function renderJobMan() {
+  const j = jobs.find((x) => x.id === jmJob);
+  if (!j) return;
+  const d = detail.get(jmJob) || {};
+  $('#jm-no').textContent = j.no || 'งาน';
+  $('#jm-sub').textContent = [j.customer, j.title].filter(Boolean).join(' · ') || '—';
+  $('#jm-statwrap').innerHTML = statSelect(j);
+  $('#jm-pay').hidden = isMember;
+  $('#jm-docwrap').hidden = isMember;
+  $('#jm-member').hidden = !isMember;
+  if (isMember) return;
+  const hasMoney = d.total !== undefined;
+  $('#jm-total').textContent = hasMoney ? thb(d.total) : '—';
+  $('#jm-paid').textContent = hasMoney ? thb(d.paid_amount) : '—';
+  $('#jm-owe').textContent = hasMoney ? thb(d.balance_due) : '—';
+  const st = hasMoney ? jmMoneyState(d) : '';
+  document.querySelectorAll('#jobman .mchip').forEach((c) => {
+    c.setAttribute('aria-pressed', String(c.dataset.money === st || (st === 'partial' && c.dataset.money === 'unpaid')));
+  });
+  $('#jm-doc').textContent = st === 'cash' || st === 'transfer' || st === 'paid'
+    ? '🧾 ออกใบเสร็จรับเงิน'
+    : '🧾 ออกใบแจ้งยอด';
+}
+async function openJobMan(id) {
+  jmJob = id;
+  $('#jm-amt').value = '';
+  $('#jm-doc-links').hidden = true;
+  $('#jm-doc-links').innerHTML = '';
+  if (!detail.get(id)) {
+    try {
+      const got = await api('/jobs/' + encodeURIComponent(id));
+      detail.set(id, got.job || got);
+      paintJobs();
+    } catch {} // โหลดเงินไม่ได้ก็ยังจัดการสถานะได้ — ช่องเงินขึ้น — แทนตัวเลขมั่ว
+  }
+  renderJobMan();
+  $('#jobman').hidden = false;
+}
+// ① สถานะ: ตัวเลือก+เส้นทางเดียวกับช่องในแถวเป๊ะ (กติกาเดินสถานะอยู่ที่เซิร์ฟเวอร์)
+$('#jm-statwrap').addEventListener('change', async (e) => {
+  const to = e.target.value;
+  try {
+    const got = await api('/game/jobs/' + encodeURIComponent(jmJob) + '/work', {
+      method: 'POST', body: JSON.stringify({ to }),
+    });
+    const j = jobs.find((x) => x.id === jmJob);
+    if (j && got.job) j.status = got.job.status;
+    paintJobs();
+    toast(`→ ${STATUS[to]?.label || to} แล้วค่ะ`);
+  } catch (err) {
+    toast(err.message || 'เปลี่ยนสถานะไม่ได้ค่ะ', true);
+  }
+  renderJobMan();
+});
+// ② เงิน: ชิปเลือกสถานะ + ช่องรับเงินเพิ่ม — คำตอบจากเซิร์ฟเวอร์คือความจริง เขียนทับ detail ทันที
+async function jmRefresh(job) {
+  if (job) detail.set(jmJob, { ...(detail.get(jmJob) || {}), ...job });
+  renderJobMan();
+  loadLedger();
+}
+document.querySelectorAll('#jobman .mchip').forEach((c) => {
+  c.onclick = async () => {
+    try {
+      const got = await api('/jobs/' + encodeURIComponent(jmJob) + '/status', {
+        method: 'POST', body: JSON.stringify({ money: c.dataset.money }),
+      });
+      await jmRefresh(got.job);
+      toast('บันทึกการจ่ายเงินแล้วค่ะ');
+    } catch (err) {
+      toast(err.message || 'บันทึกไม่สำเร็จค่ะ', true);
+    }
+  };
+});
+$('#jm-amt-save').onclick = async () => {
+  const amt = Number($('#jm-amt').value);
+  if (!(amt > 0)) return toast('ใส่จำนวนเงินก่อนนะคะ', true);
+  try {
+    const got = await api('/jobs/' + encodeURIComponent(jmJob) + '/payments', {
+      method: 'POST', body: JSON.stringify({ amount: amt }),
+    });
+    $('#jm-amt').value = '';
+    await jmRefresh(got.job);
+    toast('รับเงินเข้าแล้วค่ะ');
+  } catch (err) {
+    toast(err.message || 'บันทึกไม่สำเร็จค่ะ', true);
+  }
+};
+// ③ เอกสาร: ใบเดิมใช้ซ้ำ (เลขใบไม่งอกใหม่) — โชว์ลิงก์ให้แตะเอง กันป๊อปอัปโดนบล็อก
+$('#jm-doc').onclick = async () => {
+  const btn = $('#jm-doc');
+  btn.disabled = true;
+  try {
+    const got = await api('/jobs/' + encodeURIComponent(jmJob) + '/receipt', { method: 'POST' });
+    const box = $('#jm-doc-links');
+    box.innerHTML = '';
+    const a = document.createElement('a');
+    a.href = got.url; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = `📄 เปิดใบของลูกค้า${got.billNumber ? ` (${got.billNumber})` : ''} — ส่งต่อได้เลย →`;
+    box.append(a);
+    if (got.shopUrl) {
+      const s = document.createElement('a');
+      s.href = got.shopUrl; s.target = '_blank'; s.rel = 'noopener';
+      s.textContent = '🔎 ฉบับร้าน (เห็นราคาก่อนปัด) →';
+      box.append(s);
+    }
+    box.hidden = false;
+    toast('ออกใบให้แล้วค่ะ แตะลิงก์เปิดได้เลย');
+  } catch (err) {
+    toast(err.message || 'ออกใบไม่สำเร็จค่ะ', true);
+  }
+  btn.disabled = false;
+};
+$('#jm-pic').onclick = () => { $('#jobman').hidden = true; openJobImg(jmJob); };
+$('#jm-close').onclick = () => { $('#jobman').hidden = true; };
+$('#jobman').addEventListener('click', (e) => { if (e.target.id === 'jobman') $('#jobman').hidden = true; });
 $('#ji-close').onclick = () => { $('#jobimg').hidden = true; };
 $('#ji-share').onclick = async () => {
   try {
@@ -788,6 +995,11 @@ $('#rows').addEventListener('click', (e) => {
   if (e.target.matches('[data-pic]')) {
     const id = e.target.closest('tr')?.dataset.id;
     if (id) openJobImg(id);
+    return;
+  }
+  if (e.target.matches('[data-man]')) {
+    const id = e.target.closest('tr')?.dataset.id;
+    if (id) openJobMan(id);
     return;
   }
   if (e.target.matches('[data-hydrate]')) {
