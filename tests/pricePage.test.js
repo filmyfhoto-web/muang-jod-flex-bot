@@ -11,6 +11,10 @@ import { POSTBACK_ACTIONS } from '../src/utils/validation.js';
  * หลักที่ปักไว้:
  *   1. เป็นหน้าจำลองทั้งใบ อยู่ฝั่งเครื่องล้วน: ไม่ยิง /api สักเส้น ไม่แตะ
  *      คิวงาน/บัญชีจริง — เรทเก็บใน localStorage ของเครื่องนั้น
+ *      [แก้ขอบเขต 4 ธ.ค. 69] ร้านอนุมัติ "หน้าเดียวจบ จด+คิดราคา": การคิดเลข
+ *      ยังอยู่ฝั่งเครื่องล้วนเหมือนเดิม แต่เพิ่มทางบันทึกเป็นงานจริงตอนกดปุ่ม
+ *      (POST /api/jobs สัญญาเดียวกับหน้าจดทุกช่อง) — /api จึงโผล่ได้เฉพาะ
+ *      เส้นทางบันทึกเท่านั้น และ LIFF โหลดแบบขี้เกียจเฉพาะตอนบันทึกใน LINE
  *   2. คณิตตามภาพตัวอย่าง: ตร.ม.×เรท + งานเก็บ, ขั้นต่ำ/ชิ้น, ปัดขึ้นทีละ 10
  *      (เคส 108→110 ของภาพ), งานด่วน %, ค่าออกแบบบวกท้าย
  *      (ตัวเลขจริงยืนยันด้วย Playwright smoke: price-smoke.mjs)
@@ -21,12 +25,21 @@ import { POSTBACK_ACTIONS } from '../src/utils/validation.js';
 
 const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
 
-test('คิดราคา: หน้าอยู่ฝั่งเครื่องล้วน ไม่แตะ API/ระบบจริง และเก็บเรทในเครื่อง', () => {
-  assert.ok(!page.includes("fetch('/api"), 'หน้าจำลองห้ามยิง API');
-  assert.ok(!page.includes('liff.init'), 'ไม่ต้องล็อกอิน — เปิดปุ๊บคิดได้เลยหน้าเคาน์เตอร์');
+test('คิดราคา: คิดเลขฝั่งเครื่องล้วน — /api มีได้เฉพาะเส้นทางกดบันทึก และไม่ล็อกอินก่อนเวลา', () => {
+  /* เดิมปัก "ไม่ยิง /api สักเส้น / ไม่มี liff.init" — ร้านอนุมัติหน้าเดียวจบ
+   * (4 ธ.ค. 69 "ขึ้นระบบเลยค่ะ" หลังดูม็อก) จึงเปิดช่องแคบ ๆ: บันทึกงานจริง
+   * เท่านั้นที่แตะระบบ — เปิดหน้ามาคิดราคายังไม่ต้องล็อกอิน/ไม่ยิงอะไรเลย */
+  const apiCalls = page.match(/fetch\('\/api/g) || [];
+  assert.equal(apiCalls.length, 2, 'แตะ /api แค่ 2 จุด: config (หา liffId) + jobs (บันทึก)');
+  assert.ok(page.includes("fetch('/api/jobs'"), 'บันทึกเป็นงานจริงผ่านสัญญาเดียวกับหน้าจด');
+  assert.ok(page.includes("fetch('/api/config')"));
+  // LIFF ไม่มี <script src> ในหัวหน้า — inject เฉพาะตอนกดบันทึกใน LINE เท่านั้น
+  assert.ok(!page.includes('<script src="https://static.line-scdn.net'), 'ห้ามโหลด SDK ตั้งแต่เปิดหน้า');
+  assert.ok(page.includes("sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'"));
+  assert.ok(page.includes("localStorage.getItem('mj-sess')"), 'เครื่องจับคู่แล้วบันทึกได้เลย ไม่ต้องพึ่ง LINE');
   assert.ok(page.includes("localStorage.setItem(KEY"));
   assert.ok(page.includes("const KEY = 'mj-price-v1'"));
-  assert.ok(page.includes('ระบบจำลอง'), 'บอกตรง ๆ บนหน้าว่าเป็นระบบจำลอง');
+  assert.ok(page.includes('ระบบจำลอง'), 'บอกตรง ๆ บนหน้าว่าเรทที่ตั้งเป็นระบบจำลองของร้าน');
 });
 
 test('คิดราคา: กติกาเงินตามภาพตัวอย่างถูกปักไว้ในโค้ด', () => {
@@ -54,8 +67,10 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   }
   // ร้านขอสลับข้าง (29 พ.ย. 69): ราคาอยู่ซ้าย ฟอร์มกรอกอยู่ขวามือ (sticky)
   assert.ok(page.includes('grid-template-columns: 1fr 430px'));
-  assert.ok(page.includes('#card-form { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 10px; }'));
+  // [4 ธ.ค. 69] เพิ่มการ์ดจ่ายเงินแถว 2 ฝั่งซ้าย — ฟอร์มขวาเลยยืดเป็น span 5
+  assert.ok(page.includes('#card-form { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 10px; }'));
   assert.ok(page.includes('#card-total { grid-column: 1; grid-row: 1; }'));
+  assert.ok(page.includes('#card-pay { grid-column: 1; grid-row: 2; }'));
   assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
   assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
   // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
@@ -129,4 +144,34 @@ test('คิดราคา: ช่องชื่อลูกค้า/ชื�
   assert.ok(page.includes("jot.searchParams.set('w', String(r2(inp.w * toM[inp.unit])))"));
   assert.ok(page.includes("jot.searchParams.set('qty', String(inp.qty))"));
   assert.ok(page.includes("jot.searchParams.set('rate', String(c.p.rate))"));
+});
+
+test('คิดราคา: หน้าเดียวจบ — ชิปจ่ายเงิน + บันทึกเป็นงานจริง (ร้านอนุมัติ 4 ธ.ค. 69)', () => {
+  /* "เอาเป็นหน้าเดียวกันเลยได้ไหมคะ ชอบการจดแล้วเห็นราคาเลยในภาพแรกมากๆ
+   * แต่เพิ่มช้อยลงบัญชีเหมือนภาพ2" → "ขึ้นระบบเลยค่ะ"
+   * พฤติกรรมกดจริง (กรอก→เลือกจ่าย→บันทึก→payload) ยืนยันใน price-smoke.mjs */
+  for (const id of ['card-pay', 'p-paid', 'p-charge', 'p-jobdate', 'p-due', 'p-ship', 'p-note',
+    'btn-save', 'save-total', 'save-chip', 'savedbox', 'pay-got', 'pay-owe']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  // ชิปจ่ายเงินชุดเดียวกับหน้าจดเป๊ะ: '' ยังไม่จ่าย · account ลงบัญชี · cash/transfer จ่ายครบ
+  for (const v of ['data-pay=""', 'data-pay="account"', 'data-pay="cash"', 'data-pay="transfer"']) {
+    assert.ok(page.includes(v), v);
+  }
+  assert.ok(page.includes("payMethod === 'cash' || payMethod === 'transfer'"), 'จ่ายครบ = รับเท่ายอดเก็บ');
+  assert.ok(page.includes('payFull() ? chargeAmt : Math.min('), 'มัดจำห้ามเกินยอดเก็บ (กติกาเดียวกับหน้าจด)');
+  // สัญญา /api/jobs แบบเดียวกับหน้าจด: เซิร์ฟเวอร์เป็นคนแสตมป์สถานะเงินเอง — หน้านี้ห้ามเดา
+  assert.ok(!page.includes('payment_status'), 'ห้ามส่ง/คิดสถานะเงินเองจากหน้านี้');
+  assert.ok(page.includes("'pricejot-' + crypto.randomUUID()"), 'clientRef กันบันทึกซ้ำ');
+  assert.ok(page.includes("Authorization: 'Bearer ' + token"));
+  // รายการจากตะกร้า = บรรทัดละป้าย จำนวน 1 ราคาเท่าที่เห็น (เลขที่แก้มือคือตัวจริง ไม่มีเศษหาร)
+  assert.ok(page.includes('quantity: 1, unit_price: r2(Number(it.price) || 0)'));
+  assert.ok(page.includes("item_name: 'ค่าส่ง'"), 'ค่าส่งเป็นรายการแยก เห็นชัดในตาราง');
+  // วิธีคิดติดไปในหมายเหตุงาน รูปแบบเดียวกับหน้าจด (ตาราง 🖼 ในหน้าตารางอ่านต่อได้เลย)
+  assert.ok(page.includes("'คิดตาม ตร.ม. — ' + works.join(' | ')"));
+  // ราคาที่ลูกค้าจ่ายจริง (ปัดราคา) → customerTotal; เว้นว่าง = ตามยอดรวม (เซิร์ฟเวอร์เติม)
+  assert.ok(page.includes('customerTotal: charge'));
+  // นอกไลน์ไม่มีเครื่องจับคู่ → พาไปหน้าจับคู่แล้วกลับมาที่เดิม (ร่างค้างเครื่องไว้แล้ว)
+  assert.ok(page.includes("'/app/sheet/?back=' + encodeURIComponent('/app/price/')"));
+  assert.ok(page.includes("const HEAD_KEY = 'mj-price-head'"), 'หัวใบร่างค้างเครื่องกันหาย');
 });
