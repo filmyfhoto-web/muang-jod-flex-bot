@@ -31,9 +31,11 @@ test('คิดราคา: คิดเลขฝั่งเครื่อง
   /* เดิมปัก "ไม่ยิง /api สักเส้น / ไม่มี liff.init" — ร้านอนุมัติหน้าเดียวจบ
    * (4 ธ.ค. 69 "ขึ้นระบบเลยค่ะ" หลังดูม็อก) จึงเปิดช่องแคบ ๆ: บันทึกงานจริง
    * เท่านั้นที่แตะระบบ — เปิดหน้ามาคิดราคายังไม่ต้องล็อกอิน/ไม่ยิงอะไรเลย */
-  // [4 ธ.ค. 69] +2 จุดของร่างจากแชต (GET ตอนเปิดด้วย ?draft=1 · DELETE หลังบันทึก)
+  /* [4 ธ.ค. 69] +2 จุดของร่างจากแชต (GET ตอนเปิดด้วย ?draft=1 · DELETE หลังบันทึก)
+   * [4 ธ.ค. 69 รอบบ่าย] +5 จุดของใบเสนอราคา รอจัดทำ: ลิสต์ · เปิดใบ · เก็บ/ทับ
+   * (POST/PATCH เส้นเดียว) · ลบจากลิสต์ · ลบหลังกลายเป็นงานจริง */
   const apiCalls = page.match(/fetch\('\/api/g) || [];
-  assert.equal(apiCalls.length, 4, 'แตะ /api 4 จุด: config + jobs + draft GET/DELETE — ห้ามงอกเงียบ ๆ');
+  assert.equal(apiCalls.length, 9, 'แตะ /api 9 จุดตามรายการในคอมเมนต์ — ห้ามงอกเงียบ ๆ');
   assert.ok(page.includes("fetch('/api/jobs'"), 'บันทึกเป็นงานจริงผ่านสัญญาเดียวกับหน้าจด');
   assert.ok(page.includes("fetch('/api/config')"));
   assert.ok(page.includes("fetch('/api/draft', { headers:"), 'ดึงร่างจากแชต');
@@ -75,9 +77,11 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   // ร้านขอสลับข้าง (29 พ.ย. 69): ราคาอยู่ซ้าย ฟอร์มกรอกอยู่ขวามือ (sticky)
   assert.ok(page.includes('grid-template-columns: 1fr 430px'));
   // [4 ธ.ค. 69] เพิ่มการ์ดจ่ายเงินแถว 2 ฝั่งซ้าย — ฟอร์มขวาเลยยืดเป็น span 5
-  assert.ok(page.includes('#card-form { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 10px; }'));
+  // [4 ธ.ค. 69 รอบบ่าย] เพิ่มกล่องใบเสนอราคา รอจัดทำ แถว 6 → ฟอร์มยืดเป็น span 6
+  assert.ok(page.includes('#card-form { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 10px; }'));
   assert.ok(page.includes('#card-total { grid-column: 1; grid-row: 1; }'));
   assert.ok(page.includes('#card-pay { grid-column: 1; grid-row: 2; }'));
+  assert.ok(page.includes('#card-pq { grid-column: 1; grid-row: 6; }'));
   assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
   assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
   // [4 ธ.ค. 69] หน้าจดเดิมเกษียณ — ห้ามมีลิงก์/ทางเด้งไปหน้านั้นเหลือในหน้านี้
@@ -188,4 +192,24 @@ test('คิดราคา: หน้าเดียวจบ — ชิปจ�
   // นอกไลน์ไม่มีเครื่องจับคู่ → พาไปหน้าจับคู่แล้วกลับมาที่เดิม (ร่างค้างเครื่องไว้แล้ว)
   assert.ok(page.includes("'/app/sheet/?back=' + encodeURIComponent('/app/price/')"));
   assert.ok(page.includes("const HEAD_KEY = 'mj-price-head'"), 'หัวใบร่างค้างเครื่องกันหาย');
+});
+
+test('คิดราคา: ใบเสนอราคา รอจัดทำ — เก็บทั้งใบขึ้นระบบ เปิดแก้ได้ แปลงเป็นงานแล้วใบหาย (ร้านขอ 4 ธ.ค. 69)', () => {
+  /* "เพิ่มหน้า ออกใบเสนอราคา รอจัดทำ เผื่อเราจะได้กลับมาแก้ไขทีหลัง"
+   * ตามแนวหน้าเดียวจบ: กล่อง 📋 อยู่ในหน้านี้เลย + ปุ่ม 📝 ที่แถบล่าง
+   * พฤติกรรมกดจริง (เก็บ→ลิสต์→เปิดแก้→ทับ→เป็นงานจริง→ใบถูกลบ) อยู่ใน price-smoke.mjs */
+  for (const id of ['card-pq', 'pq-box', 'pq-n', 'pq-list', 'btn-quote']) {
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  assert.ok(page.includes("fetch('/api/pquotes'"), 'คุยกับเส้นใบเสนอราคาของตัวเอง');
+  // ป้ายเดียวบนฟอร์มยังไม่ได้เก็บ → กด 📝 แล้วเก็บลงรายการให้เองก่อน (ราคานิ่ง ไม่ไหลตามเรท)
+  assert.ok(page.includes('if (!cart.length && !pushCurrentLine())'));
+  // แก้ใบเดิมอยู่ → ปุ่มกลายเป็น บันทึกทับ (PATCH ใบเดิม ไม่งอกใบใหม่)
+  assert.ok(page.includes("method: pqId ? 'PATCH' : 'POST'"));
+  assert.ok(page.includes('บันทึกทับ'));
+  // กดบันทึกเป็นงานจริงแล้ว ใบรอจัดทำถูกลบ — กันมีสองสำเนาให้งง
+  assert.ok(page.includes("fetch('/api/pquotes/' + pqId, { method: 'DELETE'"));
+  // ลิสต์โหลดเมื่อจำเป็น: เปิดหน้ามาคิดเลขไม่ล็อกอิน (sess ค่อยโหลดเงียบ ๆ)
+  assert.ok(page.includes("$('#pq-box').addEventListener('toggle'"));
+  assert.ok(page.includes("if (localStorage.getItem('mj-sess')) pqRefresh()"));
 });
