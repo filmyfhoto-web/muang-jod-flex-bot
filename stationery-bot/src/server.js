@@ -24,6 +24,7 @@ import { createOrdersStore } from './orders/store.js';
 import { createOrderIngest } from './orders/ingest.js';
 import { createChannelRegistry } from './orders/channels.js';
 import { createDraftAck } from './orders/ack.js';
+import { createWebCards, createWebCardsStore, webCardsFromEnv } from './webcards.js';
 import { chatDraftsFromEnv } from './orders/config.js';
 import { summarize } from './orders/draft.js';
 import { createAppFlow } from './app/flow.js';
@@ -859,6 +860,32 @@ if (saleDb) {
   }
   botSwitch = createBotSwitch({ db: saleDb }); // read-only on the bot's side apart from bot_seen_at; a missing table just means "on"
   botSwitch.start();
+}
+
+// The web order's cards (webcards.js): "ได้รับคำสั่งซื้อแล้ว" when a storefront order is saved, "ร้านยืนยันออเดอร์แล้ว" when it is done.
+// They use the sale chat's database connection (the shop's own database, where the orders are). Off unless shop.json webCards.mode or
+// WEBCARDS_MODE says pilot or on; WEBCARDS_TICK_MS sets how often the orders are looked at (a minute by default).
+if (saleDb) {
+  const webOrderCards = createWebCards({
+    store: createWebCardsStore(saleDb),
+    push: (uid, messages) => pushMessage(uid, send(messages), token),
+    getConfig: () => webCardsFromEnv(loadShop().webCards, process.env),
+    shop: () => loadShop(),
+    log: console,
+  });
+  setInterval(
+    () => {
+      let shop = null;
+      try {
+        shop = loadShop();
+      } catch {
+        return; // an unreadable shop file is reported by the message handler
+      }
+      if (isPaused(shop, process.env) || quiet.allPaused()) return;
+      webOrderCards.tick().catch((e) => console.error('[webcards]', e.message));
+    },
+    Number(process.env.WEBCARDS_TICK_MS) > 0 ? Number(process.env.WEBCARDS_TICK_MS) : 60_000,
+  ).unref();
 }
 
 // WEBHOOK_LOG_MODE=on: each LINE event is written down (migration 010) before LINE is answered, and an event LINE sends again is not handled twice.
