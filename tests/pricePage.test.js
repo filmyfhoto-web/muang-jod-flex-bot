@@ -262,3 +262,27 @@ test('คิดราคา: หมวดสินค้าตามบอร์
   // จำหมวดล่าสุดไว้ในเครื่อง — เปิดมาเจอหมวดที่ใช้ประจำเลย
   assert.ok(page.includes("localStorage.setItem('mj-price-mode', mode)"));
 });
+
+test('คิดราคา: ปุ่ม 🧹 เริ่มใบใหม่ + ออกใบงานจากใบรอจัดทำแล้วไปหน้าใบงานเลย (ร้านขอ 4 ธ.ค. 69)', () => {
+  /* "เพิ่มปุ่มรีเซทหน้าว่าง โดยล้างการคำนวนทั้งหมด" และ "ตรงใบรอจัด หากกด
+   * ออกใบงานแล้วควรไปเป็นเอกสารใบงานได้เลย" — พฤติกรรมกดจริงอยู่ใน price-smoke */
+  assert.ok(page.includes('id="btn-reset"'), 'ปุ่มเริ่มใบใหม่บนหัวฟอร์ม');
+  assert.ok(page.includes('function resetBill()'));
+  // ล้างครบทุกก้อนของใบ: หัวใบ ตะกร้า ชิปเงิน ใบที่เปิดแก้ ร่าง ชื่อจากลิงก์
+  assert.ok(page.includes("for (const id of HEAD_IDS) $('#' + id).value = ''"));
+  assert.ok(page.includes('ล้างใบนี้ทั้งหมดแล้วเริ่มใบใหม่เลยนะคะ'), 'มี confirm กันมือลั่น');
+  // เรทตั้งค่าของร้านต้องไม่ถูกแตะ — resetBill ห้ามยุ่งกับ S/persist
+  const resetBody = page.slice(page.indexOf('function resetBill()'), page.indexOf("$('#btn-reset').onclick"));
+  assert.ok(!resetBody.includes('persist('), 'ห้ามล้างเรทของร้าน');
+  assert.ok(!resetBody.includes('S.products'), 'ห้ามแตะสินค้าในตั้งค่า');
+
+  // ออกใบงานหนึ่งแตะจากลิสต์: เปิดใบแบบเงียบ → ท่อบันทึกเดิม → พาไปหน้าใบงาน
+  assert.ok(page.includes('class="pq-job"'), 'ปุ่มออกใบงานบนแถวใบรอจัดทำ');
+  assert.ok(page.includes('pqOpen(q.id, { quiet: true })'));
+  assert.ok(page.includes('await saveAsJob()'));
+  assert.ok(page.includes('const fromPq = Boolean(pqId)'));
+  assert.ok(page.includes("location.href = '/app/sheet/' + (payload.customerName"), 'เซฟจากใบรอจัดทำแล้วไปหน้าใบงาน');
+  // กำลังจะย้ายหน้า — ลบใบ/ร่างต้องรอให้เสร็จก่อน ไม่งั้นใบค้างเป็นซอมบี้
+  assert.ok(page.includes("await fetch('/api/pquotes/' + pqId, { method: 'DELETE'"));
+  assert.ok(page.includes("await fetch('/api/draft', { method: 'DELETE'"));
+});
