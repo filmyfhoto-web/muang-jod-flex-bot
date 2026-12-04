@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createApiRouter } from '../src/routes/api.js';
 import { statusPatch, jobStatus } from '../src/utils/jobState.js';
+import { memberApiAllowed } from '../src/utils/teamGate.js';
 import { buildLedger } from '../src/utils/ledger.js';
 
 /* ร้านขอ: "แก้ไข · ทำเสร็จ · ลูกค้ารับแล้ว · ได้รับเงิน (จ่ายสด) · ยังไม่ได้รับเงิน (ลงบัญชี)"
@@ -126,6 +127,36 @@ test('API: POST /jobs/:id/status เขียนจริงและตอบ�
     assert.equal((await post('j1', {})).status, 400);
     assert.equal((await post('j1', { money: 'x' })).status, 400);
     assert.equal((await post('nope', { done: true })).status, 404);
+  } finally {
+    server.close();
+  }
+});
+
+test('API: GET /pay-states — กองเงินทั้งคิวสำหรับแท็บบนตาราง (ร้านขอ 4 ธ.ค. 69) เจ้าของเท่านั้น', async () => {
+  /* "ด้านบน จะมี งานหน้าร้าน งานลงบัญชี งานจ่ายสด" — ตอบแค่ป้ายกอง (jobStatus().money)
+   * ไม่มีจำนวนเงิน และสมาชิกทีมต้องเรียกไม่ได้ (สถานะจ่ายเป็นเรื่องของเจ้าของ) */
+  assert.equal(memberApiAllowed('GET', '/pay-states'), false, 'อยู่นอกรายการของสมาชิกทีมโดยตั้งใจ');
+  const app = express();
+  app.use(express.json());
+  app.use('/api', createApiRouter({
+    verify: async () => ({ userId: 'U1' }),
+    resolveProfile: async () => ({ id: 'user-1', line_user_id: 'U1' }),
+    getQueueJobs: async () => [
+      { id: 'a', total: 100, paid_amount: 100, balance_due: 0, pay_method: 'cash' },
+      { id: 'b', total: 100, paid_amount: 0, balance_due: 100, booked_at: '2026-12-04T00:00:00Z' },
+      { id: 'c', total: 100, paid_amount: 30, balance_due: 70 },
+      { id: 'd', total: 100, paid_amount: 0, balance_due: 100 },
+    ],
+  }));
+  const server = app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/pay-states`, {
+      headers: { Authorization: 'Bearer t' },
+    });
+    assert.equal(res.status, 200);
+    const { states } = await res.json();
+    assert.deepEqual(states, { a: 'cash', b: 'account', c: 'partial', d: 'unpaid' });
   } finally {
     server.close();
   }
