@@ -186,7 +186,10 @@ test('คิดราคา: หน้าเดียวจบ — ชิปจ�
   assert.ok(page.includes('quantity: 1, unit_price: r2(Number(it.price) || 0)'));
   assert.ok(page.includes("item_name: 'ค่าส่ง'"), 'ค่าส่งเป็นรายการแยก เห็นชัดในตาราง');
   // วิธีคิดติดไปในหมายเหตุงาน รูปแบบเดียวกับหน้าจด (ตาราง 🖼 ในหน้าตารางอ่านต่อได้เลย)
-  assert.ok(page.includes("'คิดตาม ตร.ม. — ' + works.join(' | ')"));
+  // [4 ธ.ค. 69 รอบค่ำ] หัวเลือกตามของในใบ: ตร.ม. ล้วน (ป้าย/สติ๊กเกอร์) ใช้หัวเดิม
+  // มีของคิดต่อใบ/ต่อชิ้นปน (โปสการ์ด/กรอบลอย) ใช้ "วิธีคิด" — หน้าใบงานรู้จักทั้งคู่
+  assert.ok(page.includes("works.every((w) => / ตร\\.ม\\. × /.test(w)) ? 'คิดตาม ตร.ม. — ' : 'วิธีคิด — '"));
+  assert.ok(page.includes("works.length ? workHead + works.join(' | ')"));
   // ราคาที่ลูกค้าจ่ายจริง (ปัดราคา) → customerTotal; เว้นว่าง = ตามยอดรวม (เซิร์ฟเวอร์เติม)
   assert.ok(page.includes('customerTotal: charge'));
   // นอกไลน์ไม่มีเครื่องจับคู่ → พาไปหน้าจับคู่แล้วกลับมาที่เดิม (ร่างค้างเครื่องไว้แล้ว)
@@ -212,4 +215,50 @@ test('คิดราคา: ใบเสนอราคา รอจัดท�
   // ลิสต์โหลดเมื่อจำเป็น: เปิดหน้ามาคิดเลขไม่ล็อกอิน (sess ค่อยโหลดเงียบ ๆ)
   assert.ok(page.includes("$('#pq-box').addEventListener('toggle'"));
   assert.ok(page.includes("if (localStorage.getItem('mj-sess')) pqRefresh()"));
+});
+
+test('คิดราคา: หมวดสินค้าตามบอร์ดราคา 3 ใบของร้าน (ร้านส่งบอร์ด 4 ธ.ค. 69)', () => {
+  /* "ใส่เรทราคาพวกนี้ให้หน่อยในหน้า จดและคิดราคา โดยแยกเป็นหมวดหมู่ให้หน่อยนะคะ
+   * จะได้ใช้งานง่าย ออกแบบให้โอเคน่าใช้ด้วยค่ะ" — แถวแท็บ 4 หมวดบนการ์ดฟอร์ม
+   * ป้าย ตร.ม. (เดิม) · โปสการ์ด · สติ๊กเกอร์แผ่น · กรอบลอย — เลขทุกตัวลอกจากบอร์ด
+   * พฤติกรรมกดจริง (สลับหมวด คิดเลข ลงตะกร้า บันทึก) อยู่ใน price-smoke.mjs */
+  for (const m of ['sign', 'pc', 'st', 'fr']) {
+    assert.ok(page.includes(`data-mode="${m}"`), `แท็บหมวด ${m}`);
+    assert.ok(page.includes(`id="pane-${m}"`), `ชุดช่องกรอกหมวด ${m}`);
+  }
+  // โปสการ์ด: บาท/ใบ ตามช่วงจำนวน — ตารางบนบอร์ด "โปสการ์ด UPDATE 2025" ทั้ง 4 แถว
+  assert.ok(page.includes('const PC_QTY_STEPS = [100, 300, 500, 1000, 2000]'));
+  assert.ok(page.includes("'4x6-1': [7, 6, 5, 4, 3]"));
+  assert.ok(page.includes("'4x6-2': [8, 7, 6, 5, 4]"));
+  assert.ok(page.includes("'5x7-1': [8, 7, 6, 5, 4]"));
+  assert.ok(page.includes("'5x7-2': [9, 8, 7, 6, 5]"));
+  assert.ok(page.includes('(ใบละ ${per}) = ${total}'), 'วิธีคิดโปสการ์ดลงหมายเหตุงาน');
+  // สติ๊กเกอร์กระดาษ: บาท/ตร.ม. ตามยอดรวม + 6 แผ่น = 1 ตร.ม. ตามบอร์ด
+  assert.ok(page.includes('const SHEETS_PER_SQM = 6'));
+  assert.ok(page.includes('[15, 180,'));
+  assert.ok(page.includes('[10, 200,'));
+  assert.ok(page.includes('[4, 250,'));
+  assert.ok(page.includes('[0, 300,'));
+  // ห้ามปัด ตร.ม. ก่อนคูณ — 20 แผ่น ต้องได้ 1,000 พอดีแบบบอร์ด (ไม่ใช่ 999)
+  assert.ok(page.includes('const total = r2(sqmX * rate)'));
+  assert.ok(page.includes("stFrom === 'sqm'"), 'ช่องแผ่น/ตร.ม. ผูกกัน ช่องที่พิมพ์เป็นตัวตั้ง');
+  // กรอบลอย: ราคาตายตัว 10 ขนาด รวมอัดรูปแล้ว — ครบตามบอร์ด
+  for (const pin of ["['4×6', 90]", "['5×7', 120]", "['6×8', 150]", "['8×10', 200]",
+    "['8×12', 240]", "['12×18', 400]", "['16×20', 580]", "['16×24', 650]",
+    "['20×24', 1000]", "['20×30', 1200]"]) {
+    assert.ok(page.includes(pin), `กรอบลอย ${pin}`);
+  }
+  assert.ok(page.includes('(ชิ้นละ ${p}) = ${total}'), 'วิธีคิดกรอบลอยลงหมายเหตุงาน');
+  // ของหมวดใหม่เข้าท่อเดียวกับป้ายทุกจุด: ตะกร้า/ยอดใบ/บันทึก — ไม่มีท่อเงินใหม่
+  assert.ok(page.includes('cart.push({ label: catCalc.label, price: catCalc.price, work: catCalc.work })'));
+  assert.ok(page.includes('catCalc ? catCalc.price : 0'), 'ยอดใบนับหมวดใหม่ตอนยังไม่ลงตะกร้า');
+  assert.ok(page.includes('item_name: catCalc.label'), 'บันทึกเป็นงานได้โดยไม่ต้องลงตะกร้าก่อน');
+  // การ์ดเฉพาะงานป้าย (มุมกำไร/ไซซ์ยอดนิยม) พักตอนอยู่หมวดอื่น — กันงง
+  assert.ok(page.includes("$('#card-shop').hidden = mode !== 'sign'"));
+  assert.ok(page.includes("$('#card-pop').hidden = mode !== 'sign'"));
+  // ตารางเรทอ้างอิงในหน้า วาดจากชุดตัวเลขเดียวกับที่ใช้คิดจริง (ไม่พิมพ์ซ้ำสองที่)
+  assert.ok(page.includes("$('#pc-table tbody').innerHTML = Object.entries(PC_PRICE)"));
+  assert.ok(page.includes("$('#st-table tbody').innerHTML = ST_TIERS"));
+  // จำหมวดล่าสุดไว้ในเครื่อง — เปิดมาเจอหมวดที่ใช้ประจำเลย
+  assert.ok(page.includes("localStorage.setItem('mj-price-mode', mode)"));
 });

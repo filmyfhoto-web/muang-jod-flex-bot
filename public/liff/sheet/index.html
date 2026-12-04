@@ -849,7 +849,9 @@ function jobImage(j, d, price, showWork) {
   const noteRaw = String(d?.note || '').trim();
   const noteDraw = [];
   const noteLines = noteRaw.split('\n').map((s) => s.trim()).filter(Boolean);
-  const workIdx = noteLines.findIndex((l) => l.includes('|') || /^คิดตาม ตร\.ม\. — /.test(l));
+  // [4 ธ.ค. 69 รอบค่ำ] หน้า จด+คิดราคา มีหมวดคิดต่อใบ/ต่อชิ้น (โปสการ์ด/กรอบลอย)
+  // — ใบที่มีของพวกนั้นใช้หัว "วิธีคิด — " แทน ต้องเข้าโหมดตารางเหมือนกัน
+  const workIdx = noteLines.findIndex((l) => l.includes('|') || /^(คิดตาม ตร\.ม\.|วิธีคิด) — /.test(l));
   if (workIdx >= 0) {
     noteDraw.push(['nl', 'หมายเหตุ']);
     meas.font = F(400, 20);
@@ -863,8 +865,9 @@ function jobImage(j, d, price, showWork) {
       const head = first.slice(0, dash).trim();
       first = first.slice(dash + 3).trim();
       /* เรทต่อ ตร.ม. เป็นเลขของร้าน (กติกา 29 พ.ย. 69: ลูกค้าไม่เห็นราคา ตร.ม.)
-       * ค่าเริ่มต้นของรูปจึงไม่ขึ้นหัว "คิดตาม ตร.ม." — ติ๊ก ji-work ค่อยโชว์ */
-      if (showWork || !/ตร\.ม\./.test(head)) {
+       * ค่าเริ่มต้นของรูปจึงไม่ขึ้นหัว "คิดตาม ตร.ม." — ติ๊ก ji-work ค่อยโชว์
+       * [4 ธ.ค. 69 รอบค่ำ] หัว "วิธีคิด" ของหมวดใหม่ซ่อนแบบเดียวกัน (กันรก) */
+      if (showWork || !(/ตร\.ม\./.test(head) || head === 'วิธีคิด')) {
         for (const l of wrap(head, W - 2 * M)) noteDraw.push(['nh', l]);
       }
     }
