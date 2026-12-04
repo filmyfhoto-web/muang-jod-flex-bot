@@ -146,8 +146,15 @@
     border: 0; background: transparent; padding: 7px 9px; }
   td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
   td input[type="date"] { min-width: 120px; }
-  /* [4 ธ.ค. 69] "ขอให้เห็นตัวหนังสือหน่อย" — ช่องหมายเหตุกว้างพออ่านได้จริง (ตารางเลื่อนในกรอบอยู่แล้ว) */
-  td.c-note input { min-width: 240px; }
+  /* [4 ธ.ค. 69] "ขอให้เห็นตัวหนังสือหน่อย" + "ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน" —
+   * จอคอม: ตารางมีความกว้างขั้นต่ำ คอลัมน์ชื่อ/งาน/หมายเหตุไม่ถูกบีบจนตัวหนังสือ
+   * ขาด (เกินจอเลื่อนในกรอบ .wrap ได้อยู่แล้ว) · โหมดการ์ดมือถือรีเซ็ตเป็น 0
+   * ในบล็อก 739px เพราะการ์ดกว้างเต็มจออ่านครบทุกช่องอยู่แล้ว */
+  #grid { min-width: 1560px; }
+  td.c-cust input { min-width: 230px; }
+  td.c-title input { min-width: 220px; }
+  td.c-phone input { min-width: 110px; }
+  td.c-note input { min-width: 280px; }
   td.late input[type="date"] { color: var(--red); font-weight: 700; }
   td .lz { color: var(--grey); cursor: pointer; text-align: left; }
   td select { appearance: auto; cursor: pointer; }
@@ -200,7 +207,7 @@
     #grid td { display: block; border: 0; background: none; padding: 0; min-width: 0; }
     #grid td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--grey); margin-top: 6px; }
     #grid td input, #grid td select, #grid td .lz { padding: 3px 0 4px; border-bottom: 1px solid var(--line); width: 100%; }
-    #grid td input[type="date"] { min-width: 0; }
+    #grid td input, #grid td select { min-width: 0; } /* ความกว้างขั้นต่ำของจอคอมไม่ลามเข้าการ์ด */
     /* ทุกกฎนำหน้าด้วย #grid — ไม่งั้นแพ้ #grid td ด้านบน (เคยทำให้ช่องว่าง
        c-pad ไม่หาย ไปแย่งช่องแรกของกริดจนแถวครีมเพี้ยนทั้งใบ) */
     #grid .c-no { order: 10; font-size: 14px; padding: 1px 0 0; }

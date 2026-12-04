@@ -67,7 +67,16 @@ test('ตารางใบงาน: ตัวหนังสือ เบอ�
   assert.ok(page.includes('.slice(0, 80)'), 'เพดานกันคิวยาวผิดปกติยิงรัว');
   assert.ok(page.includes('hydrateAll(); // ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามมาเอง'), 'เรียกหลังโหลดคิว');
   assert.ok(page.includes('if (!editing) paintJobs();'), 'ไม่วาดทับตอนกำลังพิมพ์');
-  assert.ok(page.includes('td.c-note input { min-width: 240px; }'), 'ช่องหมายเหตุกว้างพออ่าน');
+  /* [4 ธ.ค. 69 รอบสอง] "ปรับพรีวิวตาราง ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน ทั้งจอคอม
+   * และมือถือ" — จอคอม: ตารางกว้างขั้นต่ำ + คอลัมน์ชื่อ/งาน/เบอร์/หมายเหตุ
+   * มีพื้นที่พอคำจริง (เกินจอเลื่อนในกรอบ .wrap) · การ์ดมือถือรีเซ็ตเป็น 0
+   * ตัวเลขจริงยืนยันใน shot-grid: ชื่อโรงเรียนยาว clipped-fields = 0 ทั้งสองจอ */
+  assert.ok(page.includes('#grid { min-width: 1560px; }'), 'ตารางจอคอมไม่บีบคอลัมน์จนตัวหนังสือขาด');
+  assert.ok(page.includes('td.c-cust input { min-width: 230px; }'));
+  assert.ok(page.includes('td.c-title input { min-width: 220px; }'));
+  assert.ok(page.includes('td.c-note input { min-width: 280px; }'), 'ช่องหมายเหตุกว้างพออ่าน');
+  assert.ok(page.includes('#grid, #grid tbody { display: block; min-width: 0; }'), 'โหมดการ์ดมือถือไม่โดนความกว้างจอคอมลาม');
+  assert.ok(page.includes('#grid td input, #grid td select { min-width: 0; }'));
 });
 
 test('ตารางใบงาน: ครบตามภาพต้นแบบ — แถวเพิ่มบนหัว แก้ในช่อง แถวรายละเอียดโหลดทีหลัง แท็บลูกค้า', () => {
