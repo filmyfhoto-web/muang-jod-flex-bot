@@ -38,7 +38,8 @@ test('ชื่อประเภทที่ร้านตั้งเป็�
 
   // ของระบบเดิมห้ามเพี้ยน — คำค้นฐานยังทำงานทุกตัว (#180/#182 ยังศักดิ์สิทธิ์)
   assert.equal(tax.classifyItem('กรอบรูป 12x18')?.type?.id, 'frame');
-  assert.equal(tax.classifyItem('การ์ดแต่งงาน')?.type?.id, 'print');
+  // [5 ธ.ค. 69] การ์ดเป็นประเภทโปสการ์ดของตัวเองแล้ว (สาย PRN เดิม)
+  assert.equal(tax.classifyItem('การ์ดแต่งงาน')?.type?.id, 'postcard');
   assert.equal(tax.classifyItem('ปริ้นโฟมบอร์ด 60x160')?.type?.id, 'foamboard');
 });
 

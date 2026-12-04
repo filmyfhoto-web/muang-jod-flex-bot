@@ -65,7 +65,8 @@ test('เปลี่ยนชื่อ ไอคอน สี ของหม�
   const tax = buildTaxonomy(config);
   const g = tax.findGroup('print');
   assert.deepEqual([g.label, g.icon, g.color], ['งานปริ้นท์', '🖨', '#112233']);
-  assert.deepEqual(g.types.map((t) => t.id), ['copy', 'print', 'binding', 'scan'], 'ประเภทข้างในไม่หาย');
+  // [5 ธ.ค. 69] โปสการ์ดเป็นประเภทแรกของหมวดพิมพ์ (หมวดขายหลักบนหน้า จด+คิดราคา)
+  assert.deepEqual(g.types.map((t) => t.id), ['postcard', 'copy', 'print', 'binding', 'scan'], 'ประเภทข้างในไม่หาย');
 
   const m = group(editorModel(config).groups, 'print');
   assert.deepEqual(m.base, { label: 'งานพิมพ์', icon: '🖨️', color: '#A78BFA' });
@@ -160,7 +161,8 @@ test('เพิ่มคำค้นให้ประเภทตั้งต�
   assert.equal(tax.classifyItem('xerox 10 แผ่น').type.id, 'copy');
   assert.equal(tax.classifyItem('ซีร็อกซ์ A4').type.id, 'copy');
   assert.equal(tax.classifyItem('ถ่ายเอกสาร').type.id, 'copy', 'คำตั้งต้นไม่หาย');
-  assert.deepEqual(group(editorModel(config).groups, 'print').types[0].keys, ['xerox', 'ซีร็อกซ์']);
+  // [5 ธ.ค. 69] อ้างด้วย id ไม่อิงตำแหน่ง — โปสการ์ดแทรกเป็นประเภทแรกแล้ว
+  assert.deepEqual(group(editorModel(config).groups, 'print').types.find((t) => t.id === 'copy').keys, ['xerox', 'ซีร็อกซ์']);
 });
 
 test('เพิ่มประเภทของร้านเองใต้หมวดตั้งต้น', () => {
@@ -396,10 +398,12 @@ test('editorModel: มีทุกอย่างที่หน้าแก้�
   const print = group(m.groups, 'print');
   assert.equal(print.code, 'PRN');
   assert.equal(print.custom, false);
+  // [5 ธ.ค. 69] ประเภทแรกของหมวดพิมพ์คือโปสการ์ด (สอดคล้องหน้า จด+คิดราคา)
   assert.deepEqual(print.types[0], {
-    id: 'copy', label: 'ถ่ายเอกสาร', icon: '📄', hidden: false, custom: false, keys: [],
-    builtinKeys: ['ถ่ายเอกสาร', 'ถ่ายเอก', 'copy'], base: { label: 'ถ่ายเอกสาร', icon: '📄' },
+    id: 'postcard', label: 'โปสการ์ด / การ์ด', icon: '💌', hidden: false, custom: false, keys: [],
+    builtinKeys: ['โปสการ์ด', 'การ์ด', 'postcard'], base: { label: 'โปสการ์ด / การ์ด', icon: '💌' },
   });
+  assert.deepEqual(print.types.find((t) => t.id === 'copy').builtinKeys, ['ถ่ายเอกสาร', 'ถ่ายเอก', 'copy']);
   assert.equal(group(m.groups, 'other').locked, true);
 });
 

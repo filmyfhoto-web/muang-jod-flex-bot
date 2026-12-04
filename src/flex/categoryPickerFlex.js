@@ -81,6 +81,11 @@ function hintOf(group, tax) {
 }
 
 // Step 1 — pick the kind of work. `tax` คือชุดหมวดของร้าน (ที่ร้านเพิ่ม/ซ่อน/เปลี่ยนชื่อไว้)
+//
+// [5 ธ.ค. 69] ร้านสั่ง "ปรับหมวดงานให้สอดคล้องกับระบบ มันดูเยอะไปเวลาใช้งาน"
+// — แตะหมวดเดียวจัดเข้าหมวดทันที (type= ว่าง = หมวดใหญ่พอ ซึ่งไม่เสียอะไรเลย:
+// เลขงาน MJ-SGN/STK/… รันตามหมวดใหญ่อยู่แล้ว) ประเภทย่อยกลายเป็นทางเลือก
+// ต่อท้ายบนการ์ดยืนยัน ไม่ใช่ด่านบังคับชั้นที่สอง
 export function categoryGroupsFlex(jobId, tax = BASE_TAXONOMY) {
   const q = jobId ? `&jobId=${encodeURIComponent(jobId)}` : '';
   const rows = [...tax.groups, tax.other].map((g) =>
@@ -88,7 +93,7 @@ export function categoryGroupsFlex(jobId, tax = BASE_TAXONOMY) {
       icon: g.icon,
       label: g.label,
       hint: hintOf(g, tax),
-      data: `action=pick_category&group=${g.id}${q}`,
+      data: `action=pick_category&group=${g.id}&type=${q}`,
     })
   );
 
@@ -97,7 +102,7 @@ export function categoryGroupsFlex(jobId, tax = BASE_TAXONOMY) {
     altText: 'เลือกหมวดงาน',
     contents: bubble({
       title: 'เลือกหมวดงานให้ตรงประเภท',
-      subtitle: 'เลือกประเภทงานที่ต้องการ แล้วม่วงจดจะจัดให้อัตโนมัติค่ะ',
+      subtitle: 'แตะหมวดเดียว ม่วงจัดให้ทันทีค่ะ — อยากระบุประเภทย่อย กดต่อจากการ์ดยืนยันได้',
       rows,
     }),
   };

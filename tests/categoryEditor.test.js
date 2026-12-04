@@ -30,7 +30,8 @@ test('ตัวเลือกหมวดในแชต: โชว์หมว
   const json = JSON.stringify(categoryGroupsFlex('job-1', tax));
 
   assert.ok(json.includes('แก้วสกรีน'));
-  assert.ok(json.includes(`action=pick_category&group=${mine.id}&jobId=job-1`));
+  // [5 ธ.ค. 69] แตะหมวดเดียวจัดทันที — postback พก type= ว่างด้วย
+  assert.ok(json.includes(`action=pick_category&group=${mine.id}&type=&jobId=job-1`));
   assert.ok(json.includes('ป้ายและโฆษณา'), 'ชื่อที่ร้านเปลี่ยน');
   assert.ok(!json.includes('งานป้าย'), 'ไม่เหลือชื่อเดิม');
   assert.ok(!json.includes('group=stamp'), 'หมวดที่ซ่อนไม่ขึ้นให้เลือก');

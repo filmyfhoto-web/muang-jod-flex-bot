@@ -254,6 +254,9 @@ function yesNo(text) {
 
 // เรียงตามลำดับที่ถาม — งานจะเสร็จเมื่อทุกช่องในชุดมีค่าหรือถูกข้ามแล้ว
 const SETS = {
+  // [5 ธ.ค. 69] โปสการ์ดเป็นประเภทของตัวเองแล้ว (หมวดขายหลักบนหน้า จด+คิดราคา)
+  // — ถามแบบงานการ์ด: ขนาด/ด้าน/จำนวน ไม่ใช่ ขาวดำหรือสี แบบถ่ายเอกสาร
+  postcard: ['size', 'sides', 'qty', 'unitPrice', 'customer', 'due', 'attach'],
   frame: ['size', 'qty', 'unitPrice', 'customer', 'due', 'attach'],
   vinyl: ['size', 'qty', 'eyelet', 'unitPrice', 'customer', 'due', 'attach'],
   photo: ['size', 'qty', 'background', 'unitPrice', 'customer', 'due', 'attach'],
@@ -264,6 +267,7 @@ const SETS = {
 
 // ประเภทงานที่ระบบรู้จัก → ชุดคำถาม ที่เหลือใช้ชุดพื้นฐาน
 const TYPE_TO_SET = {
+  postcard: 'postcard',
   frame: 'frame',
   vinyl: 'vinyl',
   banner: 'vinyl',
@@ -285,6 +289,7 @@ export function questionSet(workType) {
 
 // คำถามของช่องนี้ ปรับถ้อยคำตามประเภทงานให้ตรงกับของที่ร้านกำลังสั่ง
 const ASK_OVERRIDES = {
+  postcard: { size: 'ขนาดการ์ดเท่าไหร่คะ? (เช่น 4×6 นิ้ว)', qty: 'จำนวนกี่ใบคะ?', unitPrice: 'ราคาใบละเท่าไหร่คะ?' },
   frame: { qty: 'จำนวนกี่กรอบคะ?', unitPrice: 'ราคากรอบละเท่าไหร่คะ?' },
   vinyl: { size: 'ขนาดกว้าง × สูงเท่าไหร่คะ?', qty: 'จำนวนกี่ป้ายคะ?', unitPrice: 'ราคาป้ายละเท่าไหร่คะ?' },
   photo: { size: 'ต้องการรูปขนาดเท่าไหร่คะ?', qty: 'จำนวนกี่ชุดคะ?', unitPrice: 'ราคาชุดละเท่าไหร่คะ?' },

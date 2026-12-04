@@ -34,7 +34,8 @@ test('filing a job into a category is untouched — different question, same lis
   const rows = categoryGroupsFlex('job-1').contents.body.contents.slice(1);
   for (const r of rows) {
     assert.equal(r.action.type, 'postback');
-    assert.match(r.action.data, /action=pick_category&group=[a-z]+&jobId=job-1/);
+    // [5 ธ.ค. 69] แตะหมวดเดียวจัดทันที — type= ว่างติดไปด้วย (หมวดใหญ่พอ)
+    assert.match(r.action.data, /action=pick_category&group=[a-z]+&type=&jobId=job-1/);
   }
 });
 
