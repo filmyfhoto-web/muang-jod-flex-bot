@@ -48,8 +48,24 @@ function fulfilRows(order) {
   return out;
 }
 
+// the pictures attached to the order (up to 3 https links), side by side; tapping one opens it in full
+function imageRow(images) {
+  const urls = (images || []).filter((u) => /^https:\/\//.test(String(u)) && String(u).length <= 1900).slice(0, 3);
+  if (!urls.length) return [];
+  return [
+    sep(),
+    {
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'sm',
+      margin: 'md',
+      contents: urls.map((u) => ({ type: 'image', url: u, size: 'full', aspectMode: 'cover', aspectRatio: '1:1', flex: 1, action: { type: 'uri', label: 'ดูรูป', uri: u } })),
+    },
+  ];
+}
+
 // the customer's card: the shop's name, what was ordered, the totals, and what to check
-export function buildCustomerCard({ order, items = [] }, { shopName = 'ร้านของเรา', payNote = '' } = {}) {
+export function buildCustomerCard({ order, items = [], images = [] }, { shopName = 'ร้านของเรา', payNote = '' } = {}) {
   const vat = Number(order.vat_rate || 0) > 0 ? Number(order.vat_amount || 0) : 0;
   const body = [
     row('เลขที่', order.order_no || '-'),
@@ -73,6 +89,7 @@ export function buildCustomerCard({ order, items = [] }, { shopName = 'ร้า
     },
     ...fulfilRows(order),
     ...(order.note ? [sep(), text(`หมายเหตุ: ${clip(order.note, 300)}`, { size: 'sm', color: COLOR.muted })] : []),
+    ...imageRow(images),
     ...(payNote ? [sep(), text(clip(payNote, 300), { size: 'sm', color: COLOR.muted })] : []),
   ];
   return {

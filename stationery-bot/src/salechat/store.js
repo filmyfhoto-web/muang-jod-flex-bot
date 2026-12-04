@@ -61,7 +61,7 @@ export function createSaleChatStore({ url, key, fetch: doFetch = fetch, bucket =
     async orderCard(orderId) {
       const o = await db
         .from('sale_orders')
-        .select('id, order_no, order_type, order_date, customer_name, phone, subtotal, vat_rate, vat_amount, total, note, fulfil, need_date, created_at')
+        .select('id, order_no, order_type, order_date, customer_name, phone, subtotal, vat_rate, vat_amount, total, note, fulfil, need_date, created_at, attach')
         .eq('id', orderId)
         .maybeSingle();
       if (o.error) throw new Error(`order card: ${o.error.message}`);

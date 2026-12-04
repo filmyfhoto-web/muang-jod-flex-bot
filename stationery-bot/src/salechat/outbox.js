@@ -55,7 +55,17 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
       const orderId = await store.outboxOrderId(job.id);
       if (orderId) {
         const data = await store.orderCard(orderId);
-        if (data) return [buildCustomerCard(data, { shopName: shopName(), payNote: cfg.card?.payNote ?? '' })];
+        if (data) {
+          // pictures attached to the order go in the card too (links last a year: LINE fetches them again whenever the customer opens one)
+          let images = [];
+          try {
+            const pics = (Array.isArray(data.order?.attach) ? data.order.attach : []).filter((a) => a?.path && /^image\//.test(String(a.type || ''))).slice(0, 3);
+            images = await Promise.all(pics.map((a) => store.signedLink(a.path)));
+          } catch (e) {
+            log.error?.('[salechat] order pictures not added to the card:', e.message);
+          }
+          return [buildCustomerCard({ ...data, images }, { shopName: shopName(), payNote: cfg.card?.payNote ?? '' })];
+        }
       }
     } catch (e) {
       log.error?.('[salechat] card for', job.id, 'not built, the text is sent:', e.message);

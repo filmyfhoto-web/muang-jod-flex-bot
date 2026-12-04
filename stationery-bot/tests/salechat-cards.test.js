@@ -86,3 +86,17 @@ test('the retry key LINE uses is a UUID, the same for the same order and person,
   assert.notEqual(retryKeyFor('team', 'o1', 'U2'), a);
   assert.notEqual(retryKeyFor('team', 'o2', 'U1'), a);
 });
+
+import { test as __t2 } from 'node:test';
+import __a2 from 'node:assert/strict';
+__t2('customer card: order pictures are shown as up to 3 tappable images', () => {
+  const order = { order_no: 'ORD-1', order_date: '2026-12-04', customer_name: 'A', subtotal: 800, total: 800, vat_rate: 0, fulfil: 'pickup' };
+  const items = [{ name: 'ป้าย', qty: 2, unit_price: 400, line_total: 800 }];
+  const none = JSON.stringify(buildCustomerCard({ order, items }, {}));
+  __a2.ok(!none.includes('"type":"image"'));
+  const imgs = ['https://x.test/a.jpg', 'https://x.test/b.jpg', 'https://x.test/c.jpg', 'https://x.test/d.jpg', 'http://bad.test/e.jpg'];
+  const c = JSON.stringify(buildCustomerCard({ order, items, images: imgs }, {}));
+  __a2.equal((c.match(/"type":"image"/g) || []).length, 3);
+  __a2.ok(c.includes('"uri":"https://x.test/a.jpg"'));
+  __a2.ok(!c.includes('d.jpg') && !c.includes('bad.test'));
+});
