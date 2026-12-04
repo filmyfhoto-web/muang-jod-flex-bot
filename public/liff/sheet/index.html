@@ -98,6 +98,9 @@
   .jprice { display: flex; gap: 8px; align-items: center; width: min(94vw, 430px); }
   .jprice span { color: #fff; font-size: 13px; white-space: nowrap; }
   .jprice input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 11px; border: 0; }
+  .jwork { cursor: pointer; }
+  .jwork input { flex: 0 0 auto; width: 20px; height: 20px; padding: 0; accent-color: #EE7B2F; }
+  .jwork span { white-space: normal; }
   .ivb { display: flex; gap: 8px; width: min(94vw, 430px); }
   .ivb button, .ivb a { flex: 1; border: 0; font: inherit; font-weight: 700; font-size: 13.5px; padding: 11px 6px;
     cursor: pointer; text-align: center; text-decoration: none; background: #fff; color: var(--ink); }
@@ -272,6 +275,9 @@
   <img id="ji-img" alt="ใบงาน" />
   <div class="jprice"><span>ราคา (ขึ้นบนรูป · ไม่บันทึก)</span>
     <input id="ji-price" type="number" inputmode="decimal" min="0" placeholder="เว้นได้" /></div>
+  <!-- 4 ธ.ค. 69 ร้านสั่ง "ไม่ขึ้นราคาตรม ได้ไหม หรือสร้างปุ่มเพิ่มว่าเลือกขึ้นหรือไม่ขึ้น" -->
+  <label class="jprice jwork"><input id="ji-work" type="checkbox" />
+    <span>โชว์วิธีคิด ตร.ม. × เรท (ฉบับร้าน — อย่าส่งแบบนี้ให้ลูกค้า)</span></label>
   <p>ส่งรูปนี้ให้ลูกค้าในไลน์ได้เลยค่ะ — ปุ่มใช้ไม่ได้ให้<b>แตะรูปค้างไว้</b>แล้วเลือก "บันทึกรูปภาพ"</p>
   <div class="ivb">
     <button type="button" id="ji-share">📤 แชร์รูป</button>
@@ -579,7 +585,7 @@ async function hydrate(id) {
  * เพราะส่งราคาให้ลูกค้าค่ะ") — กด 🖼 ท้ายเลขงานได้รูปใบงานทั้งใบไว้ส่งลูกค้า
  * ช่องราคา: เลขที่พิมพ์ขึ้นบนรูปอย่างเดียว ไม่บันทึกเข้าระบบ (ตารางไม่เขียนเงิน) ── */
 let jiJob = null;
-function jobImage(j, d, price) {
+function jobImage(j, d, price, showWork) {
   const W = 680, M = 40, SCALE = 2, L = 150;
   const F = (w, s) => `${w} ${s}px 'Noto Sans Thai', 'Thonburi', sans-serif`;
   const meas = document.createElement('canvas').getContext('2d');
@@ -607,29 +613,46 @@ function jobImage(j, d, price) {
   add('สถานะ', STATUS[j.status]?.label);
   // หมายเหตุที่จดหลายท่อนคั่นด้วย | → แตกเป็นข้อ ๆ แบบตาราง ตัวเลขท้ายชิดขวา
   // (ร้านขอ 2 ธ.ค. 69 "ทำเป็นตารางให้อ่านง่าย แบ่งชื่องานเป็นข้อๆให้หน่อยค่ะ")
+  // [4 ธ.ค. 69] หน้า จด+คิดราคา เก็บหมายเหตุที่พิมพ์เองขึ้นบรรทัดแรก แล้วค่อย
+  // ตามด้วยบรรทัดวิธีคิด "คิดตาม ตร.ม. — …" จึงต้องแยกบรรทัดจริงก่อน และงาน
+  // ป้ายเดียว (ไม่มี |) ก็ต้องเข้าโหมดตารางด้วย ไม่งั้นหลุดไปโชว์เรทแบบข้อความดิบ
   const noteRaw = String(d?.note || '').trim();
   const noteDraw = [];
-  if (noteRaw.includes('|')) {
-    const segs = noteRaw.split('|').map((s) => s.trim()).filter(Boolean);
-    let first = segs[0] || '';
+  const noteLines = noteRaw.split('\n').map((s) => s.trim()).filter(Boolean);
+  const workIdx = noteLines.findIndex((l) => l.includes('|') || /^คิดตาม ตร\.ม\. — /.test(l));
+  if (workIdx >= 0) {
     noteDraw.push(['nl', 'หมายเหตุ']);
+    meas.font = F(400, 20);
+    for (const plain of noteLines.filter((_, i) => i !== workIdx)) {
+      for (const l of wrap(plain, W - 2 * M)) noteDraw.push(['nh', l]);
+    }
+    const segs = noteLines[workIdx].split('|').map((s) => s.trim()).filter(Boolean);
+    let first = segs[0] || '';
     const dash = first.indexOf(' — ');
     if (dash > 0) {
-      meas.font = F(400, 20);
-      for (const l of wrap(first.slice(0, dash).trim(), W - 2 * M)) noteDraw.push(['nh', l]);
+      const head = first.slice(0, dash).trim();
       first = first.slice(dash + 3).trim();
+      /* เรทต่อ ตร.ม. เป็นเลขของร้าน (กติกา 29 พ.ย. 69: ลูกค้าไม่เห็นราคา ตร.ม.)
+       * ค่าเริ่มต้นของรูปจึงไม่ขึ้นหัว "คิดตาม ตร.ม." — ติ๊ก ji-work ค่อยโชว์ */
+      if (showWork || !/ตร\.ม\./.test(head)) {
+        for (const l of wrap(head, W - 2 * M)) noteDraw.push(['nh', l]);
+      }
     }
     [first, ...segs.slice(1)].filter(Boolean).forEach((s, i) => {
       const m = s.match(/^(.*?)=\s*([\d,]+(?:\.\d+)?)\s*$/);
       const right = m ? m[2] : '';
+      let label = (m ? m[1] : s).trim();
+      // ร้านสั่ง 4 ธ.ค. 69 "ไม่ขึ้นราคาตรม" — ตัดท่อนวิธีคิด "6.75 ตร.ม. × 165"
+      // ออกจากข้อ เหลือ ชื่อป้าย = ราคา (ติ๊กโชว์ฉบับร้านค่อยคงไว้)
+      if (!showWork) label = label.replace(/:\s*[\d.,]+\s*ตร\.ม\.\s*×\s*[\d.,]+\s*$/, '').trim();
       meas.font = F(700, 20);
       const rw = right ? meas.measureText(right).width + 16 : 0;
       meas.font = F(400, 20);
-      const ls = wrap(`${i + 1}) ${(m ? m[1] : s).trim()}`, W - 2 * M - rw);
+      const ls = wrap(`${i + 1}) ${label}`, W - 2 * M - rw);
       noteDraw.push(['nih', ls[0], right]);
       for (const l of ls.slice(1)) noteDraw.push(['niw', l]);
     });
-  } else {
+  } else if (noteRaw) {
     add('หมายเหตุ', noteRaw);
   }
   const lineCount = pairs.reduce((s, p) => s + p[1].length, 0);
@@ -687,7 +710,7 @@ function jobImage(j, d, price) {
 function drawJobImg() {
   const j = jobs.find((x) => x.id === jiJob);
   if (!j) return;
-  const src = jobImage(j, detail.get(jiJob), $('#ji-price').value);
+  const src = jobImage(j, detail.get(jiJob), $('#ji-price').value, $('#ji-work').checked);
   $('#ji-img').src = src;
   const dl = $('#ji-dl');
   dl.href = src;
@@ -703,10 +726,12 @@ async function openJobImg(id) {
   }
   jiJob = id;
   $('#ji-price').value = ''; // ราคาเริ่มว่างทุกครั้ง — ไม่จำ ไม่บันทึก
+  $('#ji-work').checked = false; // เปิดมาเป็นฉบับลูกค้าเสมอ — เรท ตร.ม. ไม่หลุดเพราะลืมติ๊กออก
   drawJobImg();
   $('#jobimg').hidden = false;
 }
 $('#ji-price').addEventListener('input', drawJobImg);
+$('#ji-work').addEventListener('change', drawJobImg);
 $('#ji-close').onclick = () => { $('#jobimg').hidden = true; };
 $('#ji-share').onclick = async () => {
   try {
