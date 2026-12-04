@@ -52,8 +52,10 @@ test('menu buttons that only open a page go straight there', () => {
 
   // จดงาน used to be: post "จดงาน" into the chat, wait for two greeting lines
   // and a carousel, then tap "กรอกในฟอร์ม" inside it. Three steps to the form.
+  // [4 ธ.ค. 69] หน้าจดเดิมเกษียณ ("เอาจดเดิมออกค่ะ จด คิดราคาเป็นหน้าหลักเลย")
+  // — ปุ่มเดียวกันเปิดหน้าหลักใหม่ จด+คิดราคา ตรง ๆ แทน /jot?quick=1
   assert.equal(by('จดงาน').type, 'uri');
-  assert.match(by('จดงาน').uri, /\/jot\?quick=1$/);
+  assert.match(by('จดงาน').uri, /\/price$/);
   assert.match(by('ตั้งค่า').uri, /\?tab=settings$/);
   assert.match(by('งานค้าง').uri, /\?tab=pending$/);
   assert.match(by('รายการล่าสุด\/แก้ไข').uri, /\?tab=today$/);

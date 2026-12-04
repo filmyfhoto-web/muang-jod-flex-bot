@@ -19,6 +19,8 @@ import { POSTBACK_ACTIONS } from '../src/utils/validation.js';
  *      (เคส 108→110 ของภาพ), งานด่วน %, ค่าออกแบบบวกท้าย
  *      (ตัวเลขจริงยืนยันด้วย Playwright smoke: price-smoke.mjs)
  *   3. ปุ่ม "จดเป็นงาน" พาเข้าฟอร์มจดปกติ (quick=1&name=) — คนเป็นผู้ยืนยัน
+ *      [ยกเลิก 4 ธ.ค. 69] หน้าจดเดิมเกษียณ — หน้านี้บันทึกเองแล้ว ปุ่มจึงหายไป
+ *      และรับหน้าที่กลับทาง: ?draft=1 ดึงร่างจากแชต (ปุ่ม ✏️ แก้ไข บนการ์ดร่าง)
  *   4. ทางเข้า: action open_price + คำพิมพ์ คิดราคา/คิดเงิน ... (ยังไม่แตะ
  *      ริชเมนู — ร้านขอ "จำลองให้ดู" ก่อน ค่อยเลือกที่วางปุ่มจริง)
  */
@@ -29,10 +31,13 @@ test('คิดราคา: คิดเลขฝั่งเครื่อง
   /* เดิมปัก "ไม่ยิง /api สักเส้น / ไม่มี liff.init" — ร้านอนุมัติหน้าเดียวจบ
    * (4 ธ.ค. 69 "ขึ้นระบบเลยค่ะ" หลังดูม็อก) จึงเปิดช่องแคบ ๆ: บันทึกงานจริง
    * เท่านั้นที่แตะระบบ — เปิดหน้ามาคิดราคายังไม่ต้องล็อกอิน/ไม่ยิงอะไรเลย */
+  // [4 ธ.ค. 69] +2 จุดของร่างจากแชต (GET ตอนเปิดด้วย ?draft=1 · DELETE หลังบันทึก)
   const apiCalls = page.match(/fetch\('\/api/g) || [];
-  assert.equal(apiCalls.length, 2, 'แตะ /api แค่ 2 จุด: config (หา liffId) + jobs (บันทึก)');
+  assert.equal(apiCalls.length, 4, 'แตะ /api 4 จุด: config + jobs + draft GET/DELETE — ห้ามงอกเงียบ ๆ');
   assert.ok(page.includes("fetch('/api/jobs'"), 'บันทึกเป็นงานจริงผ่านสัญญาเดียวกับหน้าจด');
   assert.ok(page.includes("fetch('/api/config')"));
+  assert.ok(page.includes("fetch('/api/draft', { headers:"), 'ดึงร่างจากแชต');
+  assert.ok(page.includes("fetch('/api/draft', { method: 'DELETE'"), 'บันทึกแล้วลบร่าง กันการ์ดเดิมบันทึกซ้ำ');
   // LIFF ไม่มี <script src> ในหัวหน้า — inject เฉพาะตอนกดบันทึกใน LINE เท่านั้น
   assert.ok(!page.includes('<script src="https://static.line-scdn.net'), 'ห้ามโหลด SDK ตั้งแต่เปิดหน้า');
   assert.ok(page.includes("sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'"));
@@ -55,10 +60,12 @@ test('คิดราคา: กติกาเงินตามภาพตั
 });
 
 test('คิดราคา: ของครบตามภาพ — ป้ายราคาใหญ่ ข้อความไลน์ ตารางไซซ์ มุมของร้าน ตั้งค่า', () => {
+  // [4 ธ.ค. 69] btn-jot ออกจากลิสต์ — หน้าจดเดิมเกษียณ หน้านี้บันทึกเองแล้ว
   for (const id of ['p-product', 'p-w', 'p-h', 'p-unit', 'p-qty', 'p-addon1', 'p-addon2', 'p-rush', 'p-design',
-    'out-total', 'out-break', 'out-line', 'btn-copy', 'btn-jot', 'pop-table', 'shop-rows', 'set-box', 'set-save', 'set-reset']) {
+    'out-total', 'out-break', 'out-line', 'btn-copy', 'pop-table', 'shop-rows', 'set-box', 'set-save', 'set-reset']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
+  assert.ok(!page.includes('btn-jot'), 'ปุ่มจดเป็นงานต้องไม่เหลือซาก');
   assert.ok(page.includes('ราคาไซซ์ยอดนิยม'));
   // จอคอม (ร้านถาม 29 พ.ย. 69): จัดสองคอลัมน์แบบภาพต้นแบบ — ฟอร์มซ้าย ราคาขวา
   assert.ok(page.includes('@media (min-width: 980px)'));
@@ -73,9 +80,8 @@ test('คิดราคา: ของครบตามภาพ — ป้า�
   assert.ok(page.includes('#card-pay { grid-column: 1; grid-row: 2; }'));
   assert.ok(page.includes('สำหรับร้าน (ไม่ต้องโชว์ลูกค้า)'));
   assert.ok(page.includes('ไม่ต่ำกว่าทุน'));
-  // ปุ่มจดเป็นงานเข้าฟอร์มจดปกติ (คนยืนยันก่อนบันทึก)
-  assert.ok(page.includes("new URL('/app/jot/', location.origin)"));
-  assert.ok(page.includes("jot.searchParams.set('quick', '1')"));
+  // [4 ธ.ค. 69] หน้าจดเดิมเกษียณ — ห้ามมีลิงก์/ทางเด้งไปหน้านั้นเหลือในหน้านี้
+  assert.ok(!page.includes('/app/jot'), 'ร่องรอยหน้าจดเดิมต้องหมด');
 
   /* ร้านขอเพิ่ม (29 พ.ย. 69): กรอกพื้นที่เป็น ตร.ม. ตรง ๆ ได้ · บันทึกเป็น
    * รูปภาพใบเสนอราคา (มีขนาด/รายละเอียดรายบรรทัด + ยอดเป็นตัวอักษรไทย)
@@ -134,16 +140,24 @@ test('คิดราคา: รายการหลายป้ายรวม
   assert.ok(page.includes("rows.unshift(['cust', `สำหรับ: ${ctxLine()}`])"), 'ชื่อลูกค้าขึ้นบนรูปด้วย');
 });
 
-test('คิดราคา: ช่องชื่อลูกค้า/ชื่องาน + จดเป็นงานพกเลขไปหน้าจด (ร้านขอ 2 ธ.ค. 69)', () => {
-  /* "ใส่ชื่อคนที่สั่งละชื่อไวนิลงานตรงนี้เลยได้ไหม หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย" */
+test('คิดราคา: ช่องชื่อลูกค้า/ชื่องาน (ร้านขอ 2 ธ.ค. 69) — หน้าหลักใหม่ แถบ 3 ปุ่ม + รับร่างจากแชต', () => {
+  /* "ใส่ชื่อคนที่สั่งละชื่อไวนิลงานตรงนี้เลยได้ไหม หากกดจดเป็นงานจะได้ขึ้นหน้านั้นเลย"
+   * [แก้ขอบเขต 4 ธ.ค. 69] การพกเลขไปหน้าจดถูกยกเลิกพร้อมหน้าจดเดิม ("เอาจดเดิม
+   * ออกค่ะ") — หน้านี้บันทึกเองจบในตัว และรับช่วงปุ่ม ✏️ แก้ไข บนการ์ดร่างในแชต
+   * (รวมร่างที่ม่วงอ่านจากรูป) ผ่าน ?draft=1 · พฤติกรรมกดจริงอยู่ใน price-smoke.mjs */
   assert.ok(page.includes('id="p-cust"') && page.includes('id="p-job"'));
   // ชื่อที่พิมพ์ติดหัวข้อความ/รูปทันที — ลิงก์ ?cust/?job จากตารางเทลงช่องให้
   assert.ok(page.includes("($('#p-cust').value || '').trim()"));
-  // จดเป็นงาน: customer + ชื่องาน + ขนาดเป็นเมตร + จำนวน + เรท ตามไปครบ
-  assert.ok(page.includes("jot.searchParams.set('customer', pcust)"));
-  assert.ok(page.includes("jot.searchParams.set('w', String(r2(inp.w * toM[inp.unit])))"));
-  assert.ok(page.includes("jot.searchParams.set('qty', String(inp.qty))"));
-  assert.ok(page.includes("jot.searchParams.set('rate', String(c.p.rate))"));
+  // แถบล่าง 3 ปุ่ม หน้านี้เป็นแท็บแรก (พินรวมของทั้งแถบอยู่ใน webApp.test.js)
+  assert.ok(page.includes('จด+คิดราคา'));
+  // ร่างจากแชต: โหลดเมื่อ ?draft=1 เท่านั้น ยอดบรรทัดลงตะกร้าตรง ๆ ไม่คิดทับ
+  assert.ok(page.includes("if (qp.get('draft') === '1') loadChatDraft()"));
+  assert.ok(page.includes('const total = it.total != null ? Number(it.total) || 0 : r2((Number(it.unit_price) || 0) * qty)'),
+    'ยอดจากแชตคือเลขจริง — ห้ามให้ฟอร์มคำนวณทับ (กติกาเดียวกับหน้าจดเดิม)');
+  // ไม่เจอร่าง (บันทึก/ยกเลิกไปแล้ว) ต้องบอกตรง ๆ ไม่ใช่เงียบ
+  assert.ok(page.includes('ไม่เจอร่างในแชตแล้วค่ะ'));
+  // นอกไลน์ยังไม่จับคู่: เด้งไปจับคู่แล้วกลับมาพร้อม ?draft=1 เดิม (ร่างไม่หาย)
+  assert.ok(page.includes("encodeURIComponent('/app/price/?draft=1')"));
 });
 
 test('คิดราคา: หน้าเดียวจบ — ชิปจ่ายเงิน + บันทึกเป็นงานจริง (ร้านอนุมัติ 4 ธ.ค. 69)', () => {

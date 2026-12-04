@@ -260,7 +260,6 @@
     <div class="btns">
       <button type="button" id="btn-copy">📋 คัดลอกข้อความ</button>
       <button type="button" id="btn-img">💾 บันทึกเป็นรูป</button>
-      <a class="main" id="btn-jot">✏️ จดเป็นงาน</a>
     </div>
   </div>
 
@@ -312,10 +311,10 @@
   <button type="button" class="save" id="btn-save">💾 บันทึกเป็นงานจริง</button>
 </div></div>
 
+<!-- 4 ธ.ค. 69 ร้านสั่ง "จด คิดราคาเป็นหน้าหลักเลย เอาจดเดิมออก ใช้ 3 ปุ่มก็พอ" -->
 <nav class="appbar" aria-label="เมนูหลัก">
-  <a href="/app/jot/"><span>✏️</span>จด</a>
+  <a class="on" href="/app/price/"><span>✏️</span>จด+คิดราคา</a>
   <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
-  <a class="on" href="/app/price/"><span>🧮</span>คิดราคา</a>
   <a href="/app/quote/"><span>🧾</span>ขอราคา</a>
 </nav>
 
@@ -566,21 +565,6 @@ function paint() {
   $('#out-break').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
 
   renderOutLine({ c, inp });
-
-  // จดเป็นงาน: พกชื่อลูกค้า ชื่องาน ขนาด(เมตร) จำนวน เรท ไปขึ้นหน้าจดให้เลย
-  // (ร้านขอ 2 ธ.ค. 69) — หน้าจดคำนวณต่อด้วยเลขชุดเดียวกัน คนยืนยันก่อนบันทึกเสมอ
-  const jot = new URL('/app/jot/', location.origin);
-  jot.searchParams.set('quick', '1');
-  jot.searchParams.set('name', ($('#p-job').value || '').trim() || c.p.name);
-  const pcust = ($('#p-cust').value || '').trim();
-  if (pcust) jot.searchParams.set('customer', pcust);
-  if (inp.unit !== 'sqm' && inp.w > 0 && inp.h > 0) {
-    jot.searchParams.set('w', String(r2(inp.w * toM[inp.unit])));
-    jot.searchParams.set('h', String(r2(inp.h * toM[inp.unit])));
-  }
-  jot.searchParams.set('qty', String(inp.qty));
-  jot.searchParams.set('rate', String(c.p.rate));
-  $('#btn-jot').href = jot.pathname + '?' + jot.searchParams.toString();
 
   const sh = [];
   if (c.fit) sh.push(['วางได้ (ชิ้น/แถว)', String(c.fit)]);
@@ -991,6 +975,12 @@ $('#btn-save').onclick = async () => {
     payMethod = '';
     document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === '')));
     clearHead();
+    if (draftMode) {
+      // ลบร่างในแชต — กันการ์ด "ตรวจสอบก่อนบันทึก" ใบเดิมกดบันทึกซ้ำได้อีก
+      fetch('/api/draft', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+      draftMode = false;
+      history.replaceState(null, '', location.pathname);
+    }
     paint();
     toast('งานขึ้นตารางแล้วค่ะ 💜');
   } catch (err) {
@@ -998,6 +988,59 @@ $('#btn-save').onclick = async () => {
   }
   btn.disabled = false;
 };
+
+/* ── ✏️ แก้ไข จากการ์ดร่างในแชต (?draft=1) ──────────────────────────────
+ * หน้าจดเดิมเกษียณ (ร้านสั่ง 4 ธ.ค. 69) — ปุ่มแก้ร่างบนการ์ด "ตรวจสอบก่อน
+ * บันทึก" (รวมร่างที่ม่วงอ่านจากรูปเอกสาร) เปิดหน้านี้แทน: ดึงร่างจาก
+ * GET /api/draft ลงตะกร้า+หัวใบ แก้บรรทัดที่ผิดแล้วกดบันทึกจบ
+ * ยอดบรรทัดจากแชตคือเลขที่คิดเสร็จแล้ว — ลงตะกร้าตรง ๆ ไม่คิดทับ (กติกา
+ * เดียวกับหน้าจดเดิม) · ห้ามล้าง ?draft=1 ออกจาก URL ก่อนโหลดสำเร็จ:
+ * liff.login เด้งกลับมาที่ URL ปัจจุบัน ถ้าล้างก่อนร่างจะหาย */
+let draftMode = false;
+async function loadChatDraft() {
+  let token = null;
+  try { token = await getToken(); } catch {}
+  if (!token) {
+    location.href = '/app/sheet/?back=' + encodeURIComponent('/app/price/?draft=1');
+    return;
+  }
+  let draft = null;
+  try {
+    const r = await fetch('/api/draft', { headers: { Authorization: 'Bearer ' + token } });
+    if (r.ok) draft = (await r.json()).draft;
+  } catch {}
+  if (!draft) {
+    toast('ไม่เจอร่างในแชตแล้วค่ะ (อาจบันทึกหรือยกเลิกไปแล้ว) — จดใหม่ตรงนี้ได้เลยนะคะ');
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+  draftMode = true;
+  cart = (draft.items || []).map((it) => {
+    const qty = Number(it.quantity) || 1;
+    const total = it.total != null ? Number(it.total) || 0 : r2((Number(it.unit_price) || 0) * qty);
+    return {
+      label: `${it.item_name || 'งาน'}${it.size ? ' ' + it.size : ''}${qty > 1 ? ` × ${qty}` : ''}`,
+      price: r2(total),
+    };
+  });
+  saveCart();
+  if (draft.customerName) $('#p-cust').value = draft.customerName;
+  if (draft.jobName) $('#p-job').value = draft.jobName;
+  if (draft.jobDate) $('#p-jobdate').value = draft.jobDate;
+  if (draft.dueDate) $('#p-due').value = draft.dueDate;
+  if (draft.note) $('#p-note').value = draft.note;
+  if (Number(draft.paidAmount) > 0) $('#p-paid').value = String(Number(draft.paidAmount));
+  payMethod = ['account', 'cash', 'transfer'].includes(draft.payMethod) ? draft.payMethod : '';
+  document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === payMethod)));
+  // ร่างตั้ง "เก็บลูกค้าจริง" ต่างจากยอดรวมบรรทัดไว้ → พกมาลงช่องปัดราคา
+  if (draft.customerTotal != null && Math.abs(Number(draft.customerTotal) - cartTotal()) > 0.01) {
+    $('#p-charge').value = String(Number(draft.customerTotal));
+  }
+  saveHead();
+  paintCart();
+  paint();
+  toast('ดึงร่างจากแชตมาแล้วค่ะ แก้ตรงไหนแก้เลย เสร็จแล้วกด 💾 บันทึก');
+}
 
 document.body.addEventListener('input', (e) => {
   if (e.target.closest('#set-box')) return; // ตั้งค่า มีผลเมื่อกดบันทึก
@@ -1023,6 +1066,7 @@ if (!$('#p-jobdate').value) {
 }
 paintCart();
 paint();
+if (qp.get('draft') === '1') loadChatDraft(); // ✏️ แก้ไข จากการ์ดร่างในแชต
 </script>
 </body>
 </html>
