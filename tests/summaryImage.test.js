@@ -291,3 +291,27 @@ test('บิลเปล่า ยังทำรูปได้ ไม่พั
   assert.ok(drawn.some((d) => d.text === 'ยังไม่มีรายการในใบนี้'));
   assert.deepEqual(drawn.filter((d) => d.x + d.width > SHEET_RIGHT + 0.5).map((d) => d.text), []);
 });
+
+test('[4 ธ.ค. 69] รูปใบสรุป: ใบไม่มีแผ่น/ค่าส่ง ส่งช่องว่างเป็น "" และสคริปต์ข้ามช่องนั้น', async () => {
+  const { summaryImageData, SUMMARY_IMAGE_JS } = await import('../src/routes/summaryImage.js');
+  const data = summaryImageData({
+    bill_number: 'MJ-B-20261204-0004',
+    customer_name: 'โรงเรียนอนุบาลภูกามยาว',
+    total: 700,
+    jobs: [{
+      job_date: '2026-11-29',
+      job_name: 'สติ๊กเกอร์ติดรถตู้',
+      total: 700,
+      items: [{ item_name: 'สติ๊กเกอร์ PVC 40×40 ซม. × 1', quantity: 1, unit: null, total: 700 }],
+    }],
+  }, {});
+  assert.equal(data.grand.sheets, '', 'ไม่มีของนับแผ่น ต้องไม่โชว์ 0');
+  assert.equal(data.grand.shipping, '', 'ไม่มีค่าส่ง ต้องไม่โชว์ ฿0');
+  assert.equal(data.grand.total, '฿700');
+
+  // สคริปต์วาด: ช่องสร้างตามข้อมูลจริง และกล่องเตี้ยลงตามจำนวนแถว
+  assert.ok(SUMMARY_IMAGE_JS.includes("if (data.grand.sheets) cells.push(['จำนวนแผ่น (รวม)'"));
+  assert.ok(SUMMARY_IMAGE_JS.includes("if (data.grand.shipping) cells.push(['ค่าส่ง'"));
+  assert.ok(SUMMARY_IMAGE_JS.includes('var grandCells = 2 + (data.grand.sheets ? 1 : 0) + (data.grand.shipping ? 1 : 0)'));
+  assert.ok(SUMMARY_IMAGE_JS.includes('roundRect(ctx, INNER, y, CW, L.grandH, 14, C.tint)'));
+});

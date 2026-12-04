@@ -398,7 +398,13 @@ export async function recordBillPayment(userId, billId, amount, client = supabas
   const bill = await getBillById(userId, billId, client);
   if (!bill) return null;
 
-  const newPaid = round2((Number(bill.paid_amount) || 0) + (Number(amount) || 0));
+  /* [4 ธ.ค. 69] ห้ามบันทึกรับเกินยอดบิล — ร้านเจอใบเสร็จขึ้น "รับชำระ 1,400"
+   * ทั้งที่บิล 700 เพราะยอดบวกทับได้ไม่มีเพดาน (ท่อนเกลี่ยลงงานข้างล่าง cap
+   * รายงานอยู่แล้ว เงินส่วนเกินเลยลอยค้างบนบิลใบเดียว) — เพดานคือยอดบิล และ
+   * ของเดิมที่เกินอยู่ก่อนไม่ถูกลดเองเงียบ ๆ (เพดานเป็น max ของสองค่า) */
+  const paidBefore = round2(Number(bill.paid_amount) || 0);
+  const payCap = Math.max(round2(Number(bill.total) || 0), paidBefore);
+  const newPaid = Math.min(round2(paidBefore + (Number(amount) || 0)), payCap);
   const money = derivePaymentFields(bill.total, newPaid);
   const nowIso = new Date().toISOString();
 
@@ -438,6 +444,53 @@ export async function recordBillPayment(userId, billId, amount, client = supabas
 
   logger.info('bill.paid', { billNumber: updated.bill_number, status: updated.payment_status });
   return attachJobs(updated, client);
+}
+
+/* บิลคือเงาของงานในบิล — ยอดบิลต้องเท่าผลรวมของงานเสมอ (นิยามเดียวกับตอน createBill)
+ *
+ * [4 ธ.ค. 69] ร้านเจอใบเสร็จค้างเลขเก่า: เงินของงานขยับหลังออกบิล (จ่ายผ่านตาราง/
+ * โมดัล ✏️) แล้วบิลไม่ขยับตาม — ฟังก์ชันนี้ดึงบิลกลับมาตรงกับงาน เรียกทุกครั้งที่
+ * เงินงานเปลี่ยนและตอนกำลังจะเปิดใบเสร็จ · แตะเฉพาะบิล active และบิลที่ยังมีงานอยู่
+ * (บิลว่างเป็นเรื่องของเส้นแยก/ยกเลิก ไม่ใช่ของเส้นนี้) */
+export async function resyncBillFromJobs(userId, billId, client = supabase) {
+  if (!billId) return null;
+  const { data: bill } = await client
+    .from('bills')
+    .select('*')
+    .eq('id', billId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!bill || bill.status !== 'active') return bill || null;
+
+  const { data: jobs, error } = await client
+    .from('jobs')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('bill_id', billId)
+    .in('status', ACTIVE_JOB_STATUSES);
+  if (error) {
+    logger.error('bill.resync_jobs_failed', { billId, message: error.message });
+    throw error;
+  }
+  if (!jobs || !jobs.length) return bill;
+
+  const money = summarizeBill(jobs);
+  const { data: updated, error: upErr } = await client
+    .from('bills')
+    .update({
+      ...money,
+      // บิลเพิ่งครบผ่านเส้นงาน → ประทับวันออกใบเสร็จแบบเดียวกับ recordBillPayment
+      ...(money.payment_status === 'paid' && !bill.issued_at ? { issued_at: new Date().toISOString() } : {}),
+    })
+    .eq('id', billId)
+    .eq('user_id', userId)
+    .select('*')
+    .maybeSingle();
+  if (upErr) {
+    logger.error('bill.resync_failed', { billId, message: upErr.message });
+    throw upErr;
+  }
+  return updated || bill;
 }
 
 /* บิลที่ยังแยกเป็นคนละคนได้ ใหม่สุดก่อน

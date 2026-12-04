@@ -12,7 +12,7 @@ import { jobCardMessage, jobPreviewMessage } from '../flex/jobCard.js';
 import { paymentConfirmationFlex } from '../flex/paymentFlex.js';
 import { searchResultsFlex } from '../flex/searchResultsFlex.js';
 import { billReceiptFlex } from '../flex/billFlex.js';
-import { recordBillPayment } from '../services/billService.js';
+import { recordBillPayment, resyncBillFromJobs } from '../services/billService.js';
 import { resolveMenuCommand, splitLeadingAddJob, suggestMenuCommand, labelForAction } from '../utils/menuCommands.js';
 import { matchCustomer } from '../utils/customerMatch.js';
 import { parseChatIntent } from '../utils/chatIntent.js';
@@ -846,6 +846,14 @@ async function handlePaymentAmount(replyToken, profile, state, text) {
 
   if (!job) {
     return reply(replyToken, { type: 'text', text: 'ไม่พบงานนี้ค่ะ' });
+  }
+
+  if (job.bill_id) {
+    // งานอยู่ในบิลแล้ว — ใบเสร็จอ่านยอดจากบิล ต้องขยับตามเงินงานเสมอ
+    // (ตามไม่ทันก็ไม่กินคำตอบรับเงิน: เปิดใบเสร็จครั้งหน้าดึงให้เองอีกชั้น)
+    try {
+      await resyncBillFromJobs(profile.id, job.bill_id);
+    } catch { /* บันทึกเงินสำเร็จไปแล้ว */ }
   }
 
   return reply(replyToken, [

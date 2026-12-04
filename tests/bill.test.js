@@ -10,6 +10,7 @@ import {
   getBillById,
   getBillByToken,
   recordBillPayment,
+  resyncBillFromJobs,
   getOpenBills,
 } from '../src/services/billService.js';
 import { billFlex, billReceiptFlex, billCustomersFlex, receiptUrl, shareReceiptUrl } from '../src/flex/billFlex.js';
@@ -360,4 +361,53 @@ test('picking the unnamed pile does not sweep in everybody else', async () => {
   const customers = await getBillableCustomers('u1', client);
   const pile = customers.find((c) => c.customerName === null);
   assert.equal(pile.jobCount, 2, 'กองที่ยังไม่ได้ใส่ชื่อนับผิด');
+});
+
+/* [4 ธ.ค. 69] ใบเสร็จร้านขึ้น "รับชำระ 1,400" ทั้งที่บิล 700 — เงินงานถูกบันทึกซ้ำ
+ * จนเกินยอด แล้ว createBill อบเลขนั้นเข้าบิล · สองเทสต์นี้ปักกติกากันเกิดซ้ำ:
+ * บันทึกรับเกินยอดบิลไม่ได้ และบิลดึงกลับมาตรงกับผลรวมของงานได้เสมอ */
+test('บันทึกรับเกินยอดบิลไม่ได้ — กดซ้ำยอดต้องนิ่ง และของเกินยุคเก่าไม่ถูกลดเองเงียบ ๆ', async () => {
+  const client = db();
+  const bill = await createBill(USER, ['1', '2'], {}, client); // 300
+
+  const over = await recordBillPayment(USER, bill.id, 999, client);
+  assert.equal(over.paid_amount, 300, 'เพดานคือยอดบิล');
+  assert.equal(over.payment_status, 'paid');
+  assert.equal(over.balance_due, 0);
+
+  // การ์ดเก่าในแชตกดซ้ำได้เรื่อย ๆ — ยอดต้องนิ่ง ไม่ใช่โตเป็น 600
+  const again = await recordBillPayment(USER, bill.id, 300, client);
+  assert.equal(again.paid_amount, 300);
+
+  // ข้อมูลที่เกินค้างมาก่อนมีเพดาน: ห้ามถูกลดเองเงียบ ๆ จากการบันทึกครั้งใหม่
+  client._store.tables.bills.find((b) => b.id === bill.id).paid_amount = 1400;
+  const legacy = await recordBillPayment(USER, bill.id, 50, client);
+  assert.equal(legacy.paid_amount, 1400);
+});
+
+test('resyncBillFromJobs: ดึงบิลกลับมาเท่าผลรวมของงาน — ทั้งเลขผีบนบิล และเงินที่จ่ายผ่านตารางหลังออกบิล', async () => {
+  const client = db();
+  const bill = await createBill(USER, ['1', '2'], {}, client); // 300 ยังไม่จ่าย
+
+  // เคสจริง 4 ธ.ค. 69: บิลค้างเลขผีที่งานไม่มีจริง → กลับมาเท่างาน (ยังไม่จ่าย)
+  Object.assign(client._store.tables.bills.find((b) => b.id === bill.id), {
+    paid_amount: 1400, balance_due: 0, payment_status: 'paid',
+  });
+  const fixed = await resyncBillFromJobs(USER, bill.id, client);
+  assert.equal(fixed.paid_amount, 0);
+  assert.equal(fixed.payment_status, 'pending');
+  assert.equal(fixed.balance_due, 300);
+
+  // จ่ายครบที่ตัวงาน (ทางตาราง/โมดัล ✏️) → บิลครบตาม + ได้วันออกใบเสร็จ
+  for (const j of client._store.tables.jobs) {
+    if (['1', '2'].includes(j.id)) Object.assign(j, { paid_amount: j.total, balance_due: 0, payment_status: 'paid' });
+  }
+  const settled = await resyncBillFromJobs(USER, bill.id, client);
+  assert.equal(settled.paid_amount, 300);
+  assert.equal(settled.payment_status, 'paid');
+  assert.ok(settled.issued_at, 'ครบผ่านเส้นงานก็ต้องประทับวันออกใบเสร็จ');
+
+  // ขอบเขต: บิลของคนอื่น/ไม่บอกบิล → ไม่แตะอะไร
+  assert.equal(await resyncBillFromJobs(OTHER, bill.id, client), null);
+  assert.equal(await resyncBillFromJobs(USER, null, client), null);
 });

@@ -177,3 +177,72 @@ test('ไม่ได้บอกว่าจ่ายทางไหน ไม�
     s.server.close();
   }
 });
+
+/* [4 ธ.ค. 69] เงินงานขยับแล้ว บิลที่ครอบต้องขยับตาม (ใบเสร็จ /r อ่านยอดจากบิล)
+ * — เส้นของหน้าตาราง: รับเงินเพิ่มในโมดัล ✏️ และชิปจ่ายเงิน ต้องเรียก resync บิล */
+test('รับเงินผ่านหน้าตารางแล้วบิลของงานถูกดึงให้ตรงตาม', async () => {
+  const synced = [];
+  const s = serve(
+    { j1: job({ bill_id: 'bill-9' }) },
+    {
+      recordPayment: async () => ({ id: 'j1', bill_id: 'bill-9', total: 960, paid_amount: 960, balance_due: 0 }),
+      resyncBillFromJobs: async (userId, billId) => { synced.push(billId); return {}; },
+    }
+  );
+  await s.ready;
+  try {
+    const res = await fetch(`http://127.0.0.1:${s.server.address().port}/api/jobs/j1/payments`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'content-type': 'application/json' },
+      body: JSON.stringify({ amount: 960 }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(synced, ['bill-9']);
+  } finally {
+    s.server.close();
+  }
+});
+
+test('ชิปจ่ายเงิน (สถานะเงิน) บนงานที่มีบิลแล้ว → บิลถูกดึงตาม · งานไม่มีบิลไม่เรียก', async () => {
+  const synced = [];
+  const s = serve(
+    { j1: job({ bill_id: 'bill-9' }), j2: { ...job(), id: 'j2' } },
+    { resyncBillFromJobs: async (userId, billId) => { synced.push(billId); return {}; } }
+  );
+  await s.ready;
+  try {
+    const base = `http://127.0.0.1:${s.server.address().port}/api/jobs`;
+    const headers = { Authorization: 'Bearer t', 'content-type': 'application/json' };
+    const paid = await fetch(`${base}/j1/status`, { method: 'POST', headers, body: JSON.stringify({ money: 'cash' }) });
+    assert.equal(paid.status, 200);
+    assert.deepEqual(synced, ['bill-9'], 'แพตช์เงิน + งานมีบิล → ดึงบิลตาม');
+
+    const noBill = await fetch(`${base}/j2/status`, { method: 'POST', headers, body: JSON.stringify({ money: 'cash' }) });
+    assert.equal(noBill.status, 200);
+    assert.deepEqual(synced, ['bill-9'], 'งานไม่มีบิล ไม่มีอะไรให้ดึง');
+  } finally {
+    s.server.close();
+  }
+});
+
+test('บิลดึงตามไม่สำเร็จ ต้องไม่กินคำตอบว่าเงินลงแล้ว (เปิดใบเสร็จครั้งหน้าดึงให้เองอีกชั้น)', async () => {
+  const s = serve(
+    { j1: job({ bill_id: 'bill-9' }) },
+    {
+      recordPayment: async () => ({ id: 'j1', bill_id: 'bill-9', total: 960, paid_amount: 960, balance_due: 0 }),
+      resyncBillFromJobs: async () => { throw new Error('bill db down'); },
+    }
+  );
+  await s.ready;
+  try {
+    const res = await fetch(`http://127.0.0.1:${s.server.address().port}/api/jobs/j1/payments`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'content-type': 'application/json' },
+      body: JSON.stringify({ amount: 960 }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).job.paid_amount, 960);
+  } finally {
+    s.server.close();
+  }
+});

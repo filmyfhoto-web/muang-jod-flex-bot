@@ -221,3 +221,42 @@ test('ชื่อที่ลูกค้าตั้งเอง ไม่ก�
   assert.ok(!html.includes('<img src=x onerror'));
   assert.ok(html.includes('&lt;script&gt;'), 'ต้องถูก escape ไม่ใช่ถูกลบ');
 });
+
+/* [4 ธ.ค. 69] ร้านเปิดใบสรุปของงานที่ไม่ใช่สายนับแผ่น (สติ๊กเกอร์ติดรถตู้ —
+ * ขนาดอยู่ในชื่อรายการ ไม่มี unit แผ่น) แล้วเจอ ขนาด/ตร.ม./แผ่น เป็น "–" ทั้งใบ
+ * กับ "จำนวนแผ่น 0 · ค่าส่ง ฿0" ค้างในกล่องสรุปจนงงว่าใบนี้ของใคร —
+ * ใบที่ไม่มีข้อมูลหมวดไหน ต้องไม่โชว์หมวดนั้นเลย (ใบสายแผ่นเดิมครบเหมือนเดิม) */
+test('ใบของงานไม่มีข้อมูลแผ่น/ขนาด/ค่าส่ง → คอลัมน์และช่องสรุปพวกนั้นหายทั้งใบ', async () => {
+  const { renderSummaryHtml } = await import('../src/routes/summary.js');
+  const html = renderSummaryHtml({
+    bill_number: 'MJ-B-20261204-0004',
+    customer_name: 'โรงเรียนอนุบาลภูกามยาว',
+    total: 700,
+    jobs: [{
+      job_date: '2026-11-29',
+      job_name: 'สติ๊กเกอร์ติดรถตู้',
+      total: 700,
+      items: [
+        { item_name: 'สติ๊กเกอร์ PVC 40×40 ซม. × 1', quantity: 1, unit: null, total: 300 },
+        { item_name: 'สติ๊กเกอร์ PVC 7×80 ซม. × 2', quantity: 1, unit: null, total: 200 },
+        { item_name: 'สติ๊กเกอร์ PVC 70×20 ซม. × 1', quantity: 1, unit: null, total: 200 },
+      ],
+    }],
+  }, {});
+  // เช็กที่ markup ของช่องจริง — ตัวสคริปต์วาดรูปที่ฝังในหน้าก็มีคำพวกนี้อยู่
+  for (const gone of ['>ขนาด</th>', '>ตร.ม.</th>', '>แผ่น</th>',
+    '<div class="k">จำนวนแผ่น (รวม)</div>', '<div class="k">ค่าส่ง (บาท)</div>']) {
+    assert.ok(!html.includes(gone), `ต้องไม่มี ${gone}`);
+  }
+  for (const want of ['>ลำดับ</th>', '>รายการ</th>', '>ราคา</th>', 'ค่าสินค้า (บาท)', 'รวมทั้งหมด (บาท)', '฿700']) {
+    assert.ok(html.includes(want), `ขาด ${want}`);
+  }
+  assert.ok(!html.includes('>–<'), 'ไม่เหลือช่องขีดว่างให้งง');
+
+  // ใบสายแผ่นของเดิม (มีแผ่น มีขนาด มีค่าส่ง) ยังครบทุกคอลัมน์ — กันถอยหลัง
+  const full = renderSummaryHtml(BILL, {});
+  for (const col of ['>ขนาด</th>', '>ตร.ม.</th>', '>แผ่น</th>',
+    '<div class="k">จำนวนแผ่น (รวม)</div>', '<div class="k">ค่าส่ง (บาท)</div>']) {
+    assert.ok(full.includes(col), `ใบสายแผ่นขาด ${col}`);
+  }
+});
