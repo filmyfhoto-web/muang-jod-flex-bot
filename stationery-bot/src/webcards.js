@@ -1,8 +1,8 @@
 // The cards a web order's customer gets on LINE (www.nattagroup.com → the storefront's order):
 //   · "ได้รับคำสั่งซื้อแล้ว" — as soon as the order is saved
-//   · "ร้านยืนยันออเดอร์แล้ว" — once the shop has confirmed it (the order is "done")
+//   · "แอดมินยืนยันแล้ว" — once the admin has confirmed it (the order is "done")
 // These are the two cards the bot already sends when the customer asks for them ("ขอการ์ดยืนยัน …", app/bot.js). Here the bot
-// sends them on its own, once each. Every minute it looks at the storefront orders of the last three days (or from shop.json
+// sends them on its own, once each. Every few seconds it looks at the storefront orders of the last three days (or from shop.json
 // webCards.since, if that is later) and records what it sent in orders.line_notify as "c:sent" / "k:sent" — the same tags the
 // asking flow writes, so a card is never sent twice. A card LINE refuses for good (403: the customer blocked the shop) is recorded
 // as "c:refused" / "k:refused" and not tried again; any other failure is tried again on the next pass.
@@ -127,6 +127,11 @@ export function createWebCards({ store, push, getConfig, shop = () => ({}), now 
         try {
           const od = await store.view(row.order_no);
           if (!od) continue;
+          // the order's lines are written just after the order row: until they are there, the card would be wrong, so wait for the next pass
+          if (!od.items || od.items.length === 0) {
+            out.retry++;
+            continue;
+          }
           const view = orderView(od, shop(), '');
           let tags = prev;
           if (wantReceived) {

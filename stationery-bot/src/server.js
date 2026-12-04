@@ -862,9 +862,9 @@ if (saleDb) {
   botSwitch.start();
 }
 
-// The web order's cards (webcards.js): "ได้รับคำสั่งซื้อแล้ว" when a storefront order is saved, "ร้านยืนยันออเดอร์แล้ว" when it is done.
+// The web order's cards (webcards.js): "ได้รับคำสั่งซื้อแล้ว" when a storefront order is saved, "แอดมินยืนยันแล้ว" when it is done.
 // They use the sale chat's database connection (the shop's own database, where the orders are). Off unless shop.json webCards.mode or
-// WEBCARDS_MODE says pilot or on; WEBCARDS_TICK_MS sets how often the orders are looked at (a minute by default).
+// WEBCARDS_MODE says pilot or on; WEBCARDS_TICK_MS sets how often the orders are looked at (5 seconds by default).
 if (saleDb) {
   const webOrderCards = createWebCards({
     store: createWebCardsStore(saleDb),
@@ -884,7 +884,7 @@ if (saleDb) {
       if (isPaused(shop, process.env) || quiet.allPaused()) return;
       webOrderCards.tick().catch((e) => console.error('[webcards]', e.message));
     },
-    Number(process.env.WEBCARDS_TICK_MS) > 0 ? Number(process.env.WEBCARDS_TICK_MS) : 60_000,
+    Number(process.env.WEBCARDS_TICK_MS) > 0 ? Number(process.env.WEBCARDS_TICK_MS) : 5_000,
   ).unref();
 }
 

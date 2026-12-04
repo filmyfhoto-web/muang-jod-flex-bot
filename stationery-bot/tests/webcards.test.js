@@ -42,7 +42,7 @@ function fakeStore(orders) {
     rows.get(no).status = status;
     views.get(no).status = status;
   };
-  return { store, rows, setStatus };
+  return { store, rows, setStatus, views };
 }
 
 // a push that records each call; plan(to, messages) → 'ok', or the HTTP status LINE answers with
@@ -92,7 +92,7 @@ test('pilot: when the shop confirms (status done) the confirmation card goes onc
   setStatus('NT-0002', 'done');
   assert.equal((await wc.tick()).sent, 1);
   assert.deepEqual(calls.map((c) => c.type), ['flex']);
-  assert.match(calls[0].altText, /^ร้านยืนยันออเดอร์ NT-0002 แล้ว/);
+  assert.match(calls[0].altText, /^แอดมินยืนยันออเดอร์ NT-0002 แล้ว/);
   assert.equal(rows.get('NT-0002').line_notify, 'c:sent k:sent');
   await wc.tick();
   assert.equal(calls.length, 1);
@@ -105,7 +105,7 @@ test('an order already done when first seen gets both cards in one pass, receive
   await wc.tick();
   assert.equal(calls.length, 2);
   assert.ok(calls[0].altText.startsWith('ได้รับคำสั่งซื้อ'));
-  assert.ok(calls[1].altText.startsWith('ร้านยืนยันออเดอร์'));
+  assert.ok(calls[1].altText.startsWith('แอดมินยืนยันออเดอร์'));
   assert.equal(rows.get('NT-0003').line_notify, 'c:sent k:sent');
 });
 
@@ -170,4 +170,17 @@ test('a confirmation that fails is kept for the next pass, and the received card
   assert.equal((await wc.tick()).sent, 1);
   assert.equal(rows.get('NT-0009').line_notify, 'c:sent k:sent');
   assert.equal(calls.length, 2);
+});
+
+test('a card waits until the order lines are written: no lines yet means no card this pass', async () => {
+  const { store, rows, views } = fakeStore([order('NT-0010')]);
+  views.get('NT-0010').items = [];
+  const { push, calls } = fakePush();
+  const wc = createWebCards({ store, push, getConfig: () => ON, now: () => NOW });
+  assert.equal((await wc.tick()).retry, 1);
+  assert.equal(calls.length, 0);
+  assert.equal(rows.get('NT-0010').line_notify, null);
+  views.get('NT-0010').items = LINES;
+  assert.equal((await wc.tick()).sent, 1);
+  assert.equal(rows.get('NT-0010').line_notify, 'c:sent');
 });

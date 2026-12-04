@@ -385,7 +385,8 @@
     "card": { "mode": "on", "payNote": "" }
   },
   "webCards": {
-    "mode": "off",
+    "mode": "on",
+    "since": "2026-12-04T06:00:00+00:00",
     "pilotUserIds": ["U4f9825c8c6430b03ed959b81ebb9f07e"]
   },
   "chatDrafts": {
