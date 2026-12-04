@@ -38,11 +38,27 @@ test('ตารางใบงาน: คิวจริง ไม่มีเ�
   assert.ok(page.includes('payMethod: null'));
 });
 
-test('ตารางใบงาน: สถานะใช้กฎของเกมไฟล์เดียวกัน และตัวเลือกมีเฉพาะทางที่ไปได้', () => {
+test('ตารางใบงาน: สถานะใช้กฎของเกมไฟล์เดียวกัน — โชว์ทุกขั้นที่ไปถึงได้ และเดินข้ามขั้นทีละก้าวจริง', () => {
+  /* เดิมปัก "ตัวเลือกมีเฉพาะทางถัดไป" — [แทนที่ 4 ธ.ค. 69] ร้านทัก "สถานะตรงนี้
+   * ไม่มีคำว่า เสร็จแล้ว / รับแล้ว": ช่องเลยโชว์ทุกขั้นที่เดินถึงได้ (ไล่หาแบบ
+   * กว้างบน TRANSITIONS เดิม เรียงตามลำดับงาน) และตอนเลือกข้ามขั้น moveStatus
+   * เดินผ่านเส้น /work เดิมทีละก้าว — กติกาเกม/เซิร์ฟเวอร์ไม่ถูกแตะสักบรรทัด */
   assert.ok(page.includes("import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js'"));
-  assert.ok(page.includes('const nexts = TRANSITIONS[cur] || []'));
+  assert.ok(page.includes('function reachable(cur)'));
+  assert.ok(page.includes("STATUSES.map((s) => s.id).filter((id) => set.has(id))"), 'เรียงตามลำดับงานจริง ไม่ใช่ลำดับไล่หา');
+  assert.ok(page.includes('function pathTo(cur, to)'));
+  assert.ok(page.includes('for (const step of path) {'), 'ข้ามขั้น = เดินทุกก้าวผ่านกติกาเดิม');
   assert.ok(page.includes("api('/game/jobs/' + encodeURIComponent(id) + '/work'"));
   assert.ok(page.includes("err.code === 'bad_transition'"), 'ข้ามขั้นถูกปัดพร้อมคำอธิบาย ไม่พังเงียบ');
+});
+
+test('ตารางใบงาน: ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามโหลดมาเอง ไม่ต้องแตะ ··· (ร้านขอ 4 ธ.ค. 69)', () => {
+  // "ปรับแก้ตรงตาราง ขอให้เห็นตัวหนังสือหน่อยค่ะ" — พฤติกรรมจริงยืนยันใน sheet-smoke
+  assert.ok(page.includes('async function hydrateAll()'));
+  assert.ok(page.includes('.slice(0, 80)'), 'เพดานกันคิวยาวผิดปกติยิงรัว');
+  assert.ok(page.includes('hydrateAll(); // ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามมาเอง'), 'เรียกหลังโหลดคิว');
+  assert.ok(page.includes('if (!editing) paintJobs();'), 'ไม่วาดทับตอนกำลังพิมพ์');
+  assert.ok(page.includes('td.c-note input { min-width: 240px; }'), 'ช่องหมายเหตุกว้างพออ่าน');
 });
 
 test('ตารางใบงาน: ครบตามภาพต้นแบบ — แถวเพิ่มบนหัว แก้ในช่อง แถวรายละเอียดโหลดทีหลัง แท็บลูกค้า', () => {

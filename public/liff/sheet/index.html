@@ -146,6 +146,8 @@
     border: 0; background: transparent; padding: 7px 9px; }
   td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
   td input[type="date"] { min-width: 120px; }
+  /* [4 ธ.ค. 69] "ขอให้เห็นตัวหนังสือหน่อย" — ช่องหมายเหตุกว้างพออ่านได้จริง (ตารางเลื่อนในกรอบอยู่แล้ว) */
+  td.c-note input { min-width: 240px; }
   td.late input[type="date"] { color: var(--red); font-weight: 700; }
   td .lz { color: var(--grey); cursor: pointer; text-align: left; }
   td select { appearance: auto; cursor: pointer; }
@@ -471,10 +473,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const todayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // เวลาไทย
 const thDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 
+/* [4 ธ.ค. 69] ร้านทัก "สถานะตรงนี้ไม่มีคำว่า เสร็จแล้ว / รับแล้ว" — เดิมช่องโชว์
+ * เฉพาะขั้นถัดไปตามกติกาเกม จาก รอคิว เลยไปคำว่า รับแล้ว ไม่ได้ · ตอนนี้โชว์
+ * ทุกขั้นที่เดินถึงได้ (ไล่หาแบบกว้างบนกติกาเดิม) เรียงตามลำดับงานจริง และตอน
+ * เลือกข้ามขั้น moveStatus เดินให้ทีละขั้นผ่านเส้น /work เดิม — กติกาเกมไม่ถูกแตะ */
+function reachable(cur) {
+  const seen = [cur];
+  for (let i = 0; i < seen.length; i++) {
+    for (const n of TRANSITIONS[seen[i]] || []) if (!seen.includes(n)) seen.push(n);
+  }
+  const set = new Set(seen);
+  return STATUSES.map((s) => s.id).filter((id) => set.has(id));
+}
 function statSelect(j) {
   const cur = j.status;
-  const nexts = TRANSITIONS[cur] || [];
-  const opts = [cur, ...nexts].map((id) => `<option value="${id}"${id === cur ? ' selected' : ''}>${STATUS[id]?.label || id}</option>`);
+  const opts = reachable(cur).map((id) => `<option value="${id}"${id === cur ? ' selected' : ''}>${STATUS[id]?.label || id}</option>`);
   return `<select data-k="status">${opts.join('')}</select>`;
 }
 
@@ -599,6 +612,7 @@ async function loadJobs() {
   const got = await api('/game/jobs');
   jobs = got.jobs || [];
   paintJobs();
+  hydrateAll(); // ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามมาเอง ไม่ต้องแตะ ···
 }
 
 /* ── เรียลไทม์ (ร้านขอ 3 ธ.ค. 69 "เรียลไทม์อัปเดตระบบ") — ตารางดึงของใหม่เอง
@@ -627,6 +641,7 @@ async function refreshLive() {
         liveSnap = snap;
         jobs = next;
         paintJobs();
+        hydrateAll(); // งานใหม่จากที่อื่นก็ต้องเห็นตัวหนังสือครบเหมือนกัน
       }
     }
   } catch { /* เน็ตสะดุดรอรอบหน้า */ }
@@ -673,15 +688,38 @@ async function saveCell(id, key, value, el) {
   }
 }
 
+// ทางเดินสั้นสุดจาก cur → to บนกติกาเกม (ไล่หาแบบกว้าง) — ไม่มีทาง = null
+function pathTo(cur, to) {
+  const prev = { [cur]: null };
+  const q = [cur];
+  for (let i = 0; i < q.length && !(to in prev); i++) {
+    for (const n of TRANSITIONS[q[i]] || []) {
+      if (!(n in prev)) { prev[n] = q[i]; q.push(n); }
+    }
+  }
+  if (!(to in prev)) return null;
+  const path = [];
+  for (let s = to; s !== cur; s = prev[s]) path.unshift(s);
+  return path;
+}
 async function moveStatus(id, to, selectEl, prev) {
   try {
-    await api('/game/jobs/' + encodeURIComponent(id) + '/work', { method: 'POST', body: JSON.stringify({ to }) });
     const j = jobs.find((x) => x.id === id);
-    if (j) j.status = to;
+    const path = pathTo(j?.status ?? prev, to);
+    if (!path) throw Object.assign(new Error('ข้ามขั้นแบบนั้นไม่ได้ค่ะ'), { code: 'bad_transition' });
+    // เลือกข้ามขั้น (เช่น รอคิว → รับแล้ว) = เดินผ่านทุกขั้นจริง ๆ ทีละก้าว
+    // เซิร์ฟเวอร์ตรวจกติกาเดิมทุกก้าว — ก้าวไหนพังคิวจริงยังตรงกับจุดที่ไปถึง
+    for (const step of path) {
+      const got = await api('/game/jobs/' + encodeURIComponent(id) + '/work', {
+        method: 'POST', body: JSON.stringify({ to: step }),
+      });
+      if (j && got.job) j.status = got.job.status;
+    }
     paintJobs();
     toast(`→ ${STATUS[to]?.label || to} แล้วค่ะ`);
   } catch (err) {
     selectEl.value = prev;
+    paintJobs(); // คิวบนจออาจเดินไปบางก้าวแล้ว — วาดตามจุดจริง
     toast(err.code === 'bad_transition' ? 'ข้ามขั้นแบบนั้นไม่ได้ค่ะ' : err.message, true);
   }
 }
@@ -694,6 +732,25 @@ async function hydrate(id) {
   } catch (err) {
     toast(err.message || 'โหลดรายละเอียดไม่สำเร็จค่ะ', true);
   }
+}
+
+/* [4 ธ.ค. 69] ร้านขอ "ปรับแก้ตรงตาราง ขอให้เห็นตัวหนังสือหน่อย" — เบอร์/
+ * รับงานแบบ/หมายเหตุ เคยเป็นปุ่ม ··· รอแตะ (คิวหลักโหลดไว) ตอนนี้ตามโหลด
+ * ให้เองหลังคิวขึ้น · เพดาน 80 ใบกันคิวยาวผิดปกติยิงรัว · เติมครบแล้ววาด
+ * รอบเดียว และไม่วาดทับตอนกำลังพิมพ์ (กติกาเดียวกับรีเฟรชสด — ของที่โหลด
+ * มาแล้วไปโผล่รอบวาดถัดไปเอง) ใบไหนโหลดพังยังเป็น ··· ให้แตะเองได้เหมือนเดิม */
+async function hydrateAll() {
+  const want = jobs.filter((j) => !detail.get(j.id)).slice(0, 80);
+  if (!want.length) return;
+  for (const j of want) {
+    try {
+      const got = await api('/jobs/' + encodeURIComponent(j.id));
+      detail.set(j.id, got.job || got);
+    } catch {}
+  }
+  const editing = document.activeElement
+    && (document.activeElement.closest('#rows') || document.activeElement.closest('#cust-rows'));
+  if (!editing) paintJobs();
 }
 
 /* ── ใบงานเป็นรูป (ร้านขอ 1 ธ.ค. 69: "มันควรจะดูรายละเอียดเป็นรูปภาพได้
@@ -905,18 +962,8 @@ async function openJobMan(id) {
 }
 // ① สถานะ: ตัวเลือก+เส้นทางเดียวกับช่องในแถวเป๊ะ (กติกาเดินสถานะอยู่ที่เซิร์ฟเวอร์)
 $('#jm-statwrap').addEventListener('change', async (e) => {
-  const to = e.target.value;
-  try {
-    const got = await api('/game/jobs/' + encodeURIComponent(jmJob) + '/work', {
-      method: 'POST', body: JSON.stringify({ to }),
-    });
-    const j = jobs.find((x) => x.id === jmJob);
-    if (j && got.job) j.status = got.job.status;
-    paintJobs();
-    toast(`→ ${STATUS[to]?.label || to} แล้วค่ะ`);
-  } catch (err) {
-    toast(err.message || 'เปลี่ยนสถานะไม่ได้ค่ะ', true);
-  }
+  // ก้อนเดียวกับช่องในแถวเป๊ะ (รวมการเดินข้ามขั้นทีละก้าว)
+  await moveStatus(jmJob, e.target.value, e.target, jobs.find((x) => x.id === jmJob)?.status);
   renderJobMan();
 });
 // ② เงิน: ชิปเลือกสถานะ + ช่องรับเงินเพิ่ม — คำตอบจากเซิร์ฟเวอร์คือความจริง เขียนทับ detail ทันที
