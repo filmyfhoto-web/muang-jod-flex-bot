@@ -38,18 +38,27 @@ test('ตารางใบงาน: คิวจริง ไม่มีเ�
   assert.ok(page.includes('payMethod: null'));
 });
 
-test('ตารางใบงาน: สถานะใช้กฎของเกมไฟล์เดียวกัน — โชว์ทุกขั้นที่ไปถึงได้ และเดินข้ามขั้นทีละก้าวจริง', () => {
-  /* เดิมปัก "ตัวเลือกมีเฉพาะทางถัดไป" — [แทนที่ 4 ธ.ค. 69] ร้านทัก "สถานะตรงนี้
-   * ไม่มีคำว่า เสร็จแล้ว / รับแล้ว": ช่องเลยโชว์ทุกขั้นที่เดินถึงได้ (ไล่หาแบบ
-   * กว้างบน TRANSITIONS เดิม เรียงตามลำดับงาน) และตอนเลือกข้ามขั้น moveStatus
-   * เดินผ่านเส้น /work เดิมทีละก้าว — กติกาเกม/เซิร์ฟเวอร์ไม่ถูกแตะสักบรรทัด */
+test('ตารางใบงาน: สถานะย่อเหลือ 4 ภาษาร้าน — เดินข้ามขั้นผ่านกติกาเกมเดิมทีละก้าว', () => {
+  /* เดิมปัก "เฉพาะทางถัดไป" → เปิดครบทุกขั้น → ร้านทักต่อ (4 ธ.ค. 69)
+   * "เยอะไปอ่ะ เอาแค่ เตรียมไฟล์ เสร็จแล้ว รับแล้ว รอรับเงิน" — ช่องเลยเหลือ
+   * 4 สถานะภาษาร้าน (+ ยกเลิก ท้ายสุดเผื่อจดผิดใบ) · ขั้นละเอียดยังครบในเกม
+   * หน้าร้าน · รับแล้ว/รอรับเงิน แยกด้วยกองเงินจริงจาก /pay-states (เจ้าของ) */
   assert.ok(page.includes("import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js'"));
-  assert.ok(page.includes('function reachable(cur)'));
-  assert.ok(page.includes("STATUSES.map((s) => s.id).filter((id) => set.has(id))"), 'เรียงตามลำดับงานจริง ไม่ใช่ลำดับไล่หา');
+  for (const lb of ["label: 'เตรียมไฟล์', target: 'preparing'", "label: 'เสร็จแล้ว', target: 'ready_for_pickup'",
+    "label: 'รับแล้ว', target: 'picked_up'", "label: 'รอรับเงิน', target: 'picked_up'",
+    "label: 'ยกเลิก', target: 'canceled'"]) {
+    assert.ok(page.includes(lb), lb);
+  }
+  assert.ok(page.includes("const OWED_SET = ['unpaid', 'partial', 'account']"));
+  assert.ok(page.includes('function shopStateOf(j)'));
+  assert.ok(page.includes("!isMember && OWED_SET.includes(payStates[j.id]) ? 'owed' : 'picked'"),
+    'รอรับเงิน = ของออกแล้ว+ยังค้าง (สมาชิกทีมไม่เห็นเงินจึงขึ้น รับแล้ว)');
   assert.ok(page.includes('function pathTo(cur, to)'));
   assert.ok(page.includes('for (const step of path) {'), 'ข้ามขั้น = เดินทุกก้าวผ่านกติกาเดิม');
   assert.ok(page.includes("api('/game/jobs/' + encodeURIComponent(id) + '/work'"));
-  assert.ok(page.includes("err.code === 'bad_transition'"), 'ข้ามขั้นถูกปัดพร้อมคำอธิบาย ไม่พังเงียบ');
+  assert.ok(page.includes("err.code === 'bad_transition'"), 'ย้อนขั้นถูกปัดพร้อมคำอธิบาย ไม่พังเงียบ');
+  // รูปใบงานพูดภาษาเดียวกับช่องในตาราง
+  assert.ok(page.includes("add('สถานะ', shopLabelOf(j))"));
 });
 
 test('ตารางใบงาน: ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามโหลดมาเอง ไม่ต้องแตะ ··· (ร้านขอ 4 ธ.ค. 69)', () => {

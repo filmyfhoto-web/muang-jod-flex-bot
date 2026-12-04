@@ -473,21 +473,35 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const todayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // เวลาไทย
 const thDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 
-/* [4 ธ.ค. 69] ร้านทัก "สถานะตรงนี้ไม่มีคำว่า เสร็จแล้ว / รับแล้ว" — เดิมช่องโชว์
- * เฉพาะขั้นถัดไปตามกติกาเกม จาก รอคิว เลยไปคำว่า รับแล้ว ไม่ได้ · ตอนนี้โชว์
- * ทุกขั้นที่เดินถึงได้ (ไล่หาแบบกว้างบนกติกาเดิม) เรียงตามลำดับงานจริง และตอน
- * เลือกข้ามขั้น moveStatus เดินให้ทีละขั้นผ่านเส้น /work เดิม — กติกาเกมไม่ถูกแตะ */
-function reachable(cur) {
-  const seen = [cur];
-  for (let i = 0; i < seen.length; i++) {
-    for (const n of TRANSITIONS[seen[i]] || []) if (!seen.includes(n)) seen.push(n);
+/* [4 ธ.ค. 69] ร้านทัก "สถานะตรงนี้ไม่มีคำว่า เสร็จแล้ว / รับแล้ว" แล้วพอโชว์ครบ
+ * ทุกขั้นก็ทักต่อ "เยอะไปอ่ะ เอาแค่ เตรียมไฟล์ เสร็จแล้ว รับแล้ว รอรับเงิน" —
+ * ช่องบนตารางจึงเหลือ 4 สถานะภาษาร้าน (+ ยกเลิก ท้ายสุดเผื่อจดผิดใบ):
+ *   ทุกขั้นก่อนเสร็จ (รอคิว/เตรียมไฟล์/ผลิต/ตรวจ/บ้านไวนิล) = เตรียมไฟล์
+ *   พร้อมรับ = เสร็จแล้ว · รับแล้ว/รอรับเงิน เป็นขั้นเดียวกันของงาน (ของออก
+ *   จากร้านแล้ว) แยกกันด้วยกองเงินจริง: ยังค้างอยู่ = รอรับเงิน (เจ้าของเห็น
+ *   กองจาก /pay-states · สมาชิกทีมไม่เห็นเงินจึงขึ้น รับแล้ว เฉย ๆ)
+ * ขั้นละเอียดยังอยู่ครบในเกมหน้าร้าน — เลือกข้ามขั้นที่นี่ moveStatus เดินให้
+ * ทีละก้าวผ่านเส้น /work เดิม กติกาเกม/เซิร์ฟเวอร์ไม่ถูกแตะ */
+const SHOP_STATES = [
+  { id: 'prep', label: 'เตรียมไฟล์', target: 'preparing' },
+  { id: 'done', label: 'เสร็จแล้ว', target: 'ready_for_pickup' },
+  { id: 'picked', label: 'รับแล้ว', target: 'picked_up' },
+  { id: 'owed', label: 'รอรับเงิน', target: 'picked_up' },
+  { id: 'off', label: 'ยกเลิก', target: 'canceled' },
+];
+const OWED_SET = ['unpaid', 'partial', 'account'];
+function shopStateOf(j) {
+  if (j.status === 'canceled') return 'off';
+  if (j.status === 'picked_up') {
+    return !isMember && OWED_SET.includes(payStates[j.id]) ? 'owed' : 'picked';
   }
-  const set = new Set(seen);
-  return STATUSES.map((s) => s.id).filter((id) => set.has(id));
+  if (j.status === 'ready_for_pickup') return 'done';
+  return 'prep';
 }
+const shopLabelOf = (j) => SHOP_STATES.find((s) => s.id === shopStateOf(j))?.label || '';
 function statSelect(j) {
-  const cur = j.status;
-  const opts = reachable(cur).map((id) => `<option value="${id}"${id === cur ? ' selected' : ''}>${STATUS[id]?.label || id}</option>`);
+  const cur = shopStateOf(j);
+  const opts = SHOP_STATES.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${s.label}</option>`);
   return `<select data-k="status">${opts.join('')}</select>`;
 }
 
@@ -702,25 +716,38 @@ function pathTo(cur, to) {
   for (let s = to; s !== cur; s = prev[s]) path.unshift(s);
   return path;
 }
-async function moveStatus(id, to, selectEl, prev) {
+async function moveStatus(id, shopId, selectEl) {
+  const j = jobs.find((x) => x.id === id);
+  const want = SHOP_STATES.find((s) => s.id === shopId);
+  if (!j || !want) return;
+  const prevShop = shopStateOf(j);
   try {
-    const j = jobs.find((x) => x.id === id);
-    const path = pathTo(j?.status ?? prev, to);
-    if (!path) throw Object.assign(new Error('ข้ามขั้นแบบนั้นไม่ได้ค่ะ'), { code: 'bad_transition' });
-    // เลือกข้ามขั้น (เช่น รอคิว → รับแล้ว) = เดินผ่านทุกขั้นจริง ๆ ทีละก้าว
-    // เซิร์ฟเวอร์ตรวจกติกาเดิมทุกก้าว — ก้าวไหนพังคิวจริงยังตรงกับจุดที่ไปถึง
-    for (const step of path) {
-      const got = await api('/game/jobs/' + encodeURIComponent(id) + '/work', {
-        method: 'POST', body: JSON.stringify({ to: step }),
-      });
-      if (j && got.job) j.status = got.job.status;
+    if (want.target !== j.status) {
+      const path = pathTo(j.status, want.target);
+      if (!path) throw Object.assign(new Error('ย้อนกลับขั้นแบบนั้นไม่ได้ค่ะ'), { code: 'bad_transition' });
+      // เลือกข้ามขั้น (เช่น เตรียมไฟล์ → รับแล้ว) = เดินผ่านทุกขั้นจริง ๆ ทีละก้าว
+      // เซิร์ฟเวอร์ตรวจกติกาเดิมทุกก้าว — ก้าวไหนพังคิวจริงยังตรงกับจุดที่ไปถึง
+      for (const step of path) {
+        const got = await api('/game/jobs/' + encodeURIComponent(id) + '/work', {
+          method: 'POST', body: JSON.stringify({ to: step }),
+        });
+        if (got.job) j.status = got.job.status;
+      }
     }
     paintJobs();
-    toast(`→ ${STATUS[to]?.label || to} แล้วค่ะ`);
+    // รับแล้ว/รอรับเงิน เป็นขั้นงานเดียวกัน — ป้ายจริงตามกองเงิน บอกตรง ๆ ถ้าไม่ตรงที่เลือก
+    const landed = shopStateOf(j);
+    if (shopId === 'owed' && landed === 'picked') {
+      toast('งานนี้รับเงินครบแล้ว เลยขึ้นเป็น รับแล้ว ให้ค่ะ');
+    } else if (shopId === 'picked' && landed === 'owed') {
+      toast('ของออกแล้วแต่ยังค้างเงินอยู่ เลยขึ้นเป็น รอรับเงิน — เก็บเงินได้กดที่ปุ่ม ✏️ นะคะ');
+    } else {
+      toast(`→ ${want.label} แล้วค่ะ`);
+    }
   } catch (err) {
-    selectEl.value = prev;
+    selectEl.value = prevShop;
     paintJobs(); // คิวบนจออาจเดินไปบางก้าวแล้ว — วาดตามจุดจริง
-    toast(err.code === 'bad_transition' ? 'ข้ามขั้นแบบนั้นไม่ได้ค่ะ' : err.message, true);
+    toast(err.code === 'bad_transition' ? 'ย้อนกลับขั้นแบบนั้นไม่ได้ค่ะ' : err.message, true);
   }
 }
 
@@ -782,7 +809,7 @@ function jobImage(j, d, price, showWork) {
   add('รับเมื่อ', thDate(j.received));
   add('นัดส่ง', j.due ? thDate(j.due) : '');
   add('รับงานแบบ', FUL[d?.fulfillment] || '');
-  add('สถานะ', STATUS[j.status]?.label);
+  add('สถานะ', shopLabelOf(j)); // ภาษาเดียวกับช่องในตาราง (เตรียมไฟล์/เสร็จแล้ว/รับแล้ว/รอรับเงิน)
   // หมายเหตุที่จดหลายท่อนคั่นด้วย | → แตกเป็นข้อ ๆ แบบตาราง ตัวเลขท้ายชิดขวา
   // (ร้านขอ 2 ธ.ค. 69 "ทำเป็นตารางให้อ่านง่าย แบ่งชื่องานเป็นข้อๆให้หน่อยค่ะ")
   // [4 ธ.ค. 69] หน้า จด+คิดราคา เก็บหมายเหตุที่พิมพ์เองขึ้นบรรทัดแรก แล้วค่อย
@@ -963,7 +990,7 @@ async function openJobMan(id) {
 // ① สถานะ: ตัวเลือก+เส้นทางเดียวกับช่องในแถวเป๊ะ (กติกาเดินสถานะอยู่ที่เซิร์ฟเวอร์)
 $('#jm-statwrap').addEventListener('change', async (e) => {
   // ก้อนเดียวกับช่องในแถวเป๊ะ (รวมการเดินข้ามขั้นทีละก้าว)
-  await moveStatus(jmJob, e.target.value, e.target, jobs.find((x) => x.id === jmJob)?.status);
+  await moveStatus(jmJob, e.target.value, e.target);
   renderJobMan();
 });
 // ② เงิน: ชิปเลือกสถานะ + ช่องรับเงินเพิ่ม — คำตอบจากเซิร์ฟเวอร์คือความจริง เขียนทับ detail ทันที
@@ -1101,10 +1128,7 @@ $('#rows').addEventListener('change', (e) => {
   const id = tr?.dataset.id;
   const k = e.target.dataset.k;
   if (!id || !k) return;
-  if (k === 'status') {
-    const j = jobs.find((x) => x.id === id);
-    return moveStatus(id, e.target.value, e.target, j?.status);
-  }
+  if (k === 'status') return moveStatus(id, e.target.value, e.target);
   saveCell(id, k, e.target.value, e.target);
 });
 $('#rows').addEventListener('keydown', (e) => {
