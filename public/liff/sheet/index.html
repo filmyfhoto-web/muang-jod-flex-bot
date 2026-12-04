@@ -91,6 +91,9 @@
   .rowpic:hover { opacity: 1; }
   .rowman { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 4px; opacity: .75; cursor: pointer; padding: 0; }
   .rowman:hover { opacity: 1; }
+  /* [4 ธ.ค. 69] ร้านขอ "ใส่ตัวแก้ไขไว้ด้านหลัง" — ปุ่มทั้งชุดย้ายไปท้ายแถว คอลัมน์เลขงานโล่ง */
+  .c-act { white-space: nowrap; text-align: center; }
+  .c-act .rowman, .c-act .rowcalc, .c-act .rowpic { margin: 0 3px; font-size: 15px; }
   /* โมดัลจัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69) */
   .jobman { position: fixed; inset: 0; z-index: 70; background: rgba(31, 43, 69, .55);
     display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px; overflow: auto; }
@@ -210,6 +213,8 @@
     #grid .c-phone { order: 70; }
     #grid .c-ful { order: 80; }
     #grid .c-note { order: 90; grid-column: 1 / -1; }
+    #grid .c-act { order: 95; grid-column: 1 / -1; text-align: left; }
+    #grid .c-act .rowman, #grid .c-act .rowcalc, #grid .c-act .rowpic { font-size: 18px; margin: 2px 10px 0 0; opacity: 1; }
     #grid .c-add { order: 100; grid-column: 1 / -1; }
     #grid .c-pad { display: none; }
     #grid tr.newrow .c-no { color: var(--gold); font-weight: 800; }
@@ -268,9 +273,14 @@
       <div class="dc money" hidden><span>รอเก็บทั้งหมด</span><b id="d-owe">—</b><i class="u gold"></i></div>
     </div>
     <div class="tabs">
-      <!-- ชื่อแท็บตามคำร้าน (2 ธ.ค. 69): ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี -->
+      <!-- ชื่อแท็บตามคำร้าน (2 ธ.ค. 69): ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี
+           [4 ธ.ค. 69] ร้านสั่งใหม่ "ด้านบน จะมี งานหน้าร้าน งานลงบัญชี งานจ่ายสด"
+           — สองแท็บเงินเป็นตัวกรองกองเงินของตารางงานจริง (ซ่อนจากสมาชิกทีม)
+           สมุดลูกค้าเดิมเลยกลับมาใช้ชื่อตรงตัว 👤 ลูกค้า ที่แท็บท้าย -->
       <button type="button" id="tabb-jobs" aria-selected="true">🏪 งานหน้าร้าน</button>
-      <button type="button" id="tabb-cust" aria-selected="false">📒 งานลงบัญชี</button>
+      <button type="button" id="tabb-acct" class="money" aria-selected="false" hidden>📒 งานลงบัญชี</button>
+      <button type="button" id="tabb-cash" class="money" aria-selected="false" hidden>💵 งานจ่ายสด</button>
+      <button type="button" id="tabb-cust" aria-selected="false">👤 ลูกค้า</button>
       <span class="stats" id="stats"></span>
     </div>
 
@@ -284,7 +294,7 @@
           <thead>
             <tr>
               <th>เลขงาน</th><th>วันที่รับ</th><th>ลูกค้า</th><th>เบอร์</th><th>ชื่องาน</th>
-              <th>นัดส่ง</th><th>รับงานแบบ</th><th>สถานะ</th><th>หมายเหตุ</th>
+              <th>นัดส่ง</th><th>รับงานแบบ</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไข</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -480,7 +490,7 @@ function rowHtml(j) {
   const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`;
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
-      <td class="c-no ro no">${esc(j.no || '')}<button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
+      <td class="c-no ro no">${esc(j.no || '')}</td>
       <td class="c-rec" data-l="วันที่รับ"><input data-k="job_date" type="date" value="${esc(j.received || '')}" /></td>
       <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
       <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
@@ -489,6 +499,7 @@ function rowHtml(j) {
       <td class="c-ful" data-l="รับงานแบบ">${lazy('fulfillment', d?.fulfillment)}</td>
       <td class="c-stat" data-l="สถานะ">${statSelect(j)}</td>
       <td class="c-note" data-l="หมายเหตุ">${lazy('note', d?.note, 'หมายเหตุ')}</td>
+      <td class="c-act ro no" data-l="แก้ไข"><button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
     </tr>`;
 }
 
@@ -503,11 +514,39 @@ const NEW_ROW = `
     <td class="c-ful" data-l="รับงานแบบ"><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></td>
     <td class="c-add ro" colspan="1"><button type="button" class="go" id="n-add">＋ เพิ่ม</button></td>
     <td class="c-pad ro"></td>
+    <td class="c-act ro"></td>
   </tr>`;
+
+/* แท็บเงิน (ร้านสั่ง 4 ธ.ค. 69 "ด้านบน จะมี งานหน้าร้าน งานลงบัญชี งานจ่ายสด")
+ * — กองเงินมาจาก /pay-states ที่เซิร์ฟเวอร์คิด (jobStatus เดิม ไม่มีจำนวนเงิน)
+ * เจ้าของเท่านั้น: สมาชิกทีมเจอ 403 → แท็บเงินสองปุ่มไม่โชว์เลย */
+let payStates = {}; // jobId → กองเงิน
+let payTab = ''; // '' ทั้งหมด · 'account' ลงบัญชี · 'paid' จ่ายครบ (สด/โอน)
+const PAID_SET = ['cash', 'transfer', 'paid'];
+async function loadPayStates() {
+  try {
+    const got = await api('/pay-states');
+    payStates = got.states || {};
+    for (const el of document.querySelectorAll('.tabs .money')) el.hidden = false;
+    paintTabCounts();
+    if (payTab) paintJobs(); // แท็บเงินเปิดอยู่ — กรองใหม่ตามกองล่าสุด
+  } catch (err) {
+    if (err.status === 403) { isMember = true; return; }
+    // โหลดพังเงียบ ๆ ได้ — แท็บเงินแค่ยังไม่ขึ้น ตารางหลักไม่กระทบ
+  }
+}
+function paintTabCounts() {
+  const acct = jobs.filter((j) => payStates[j.id] === 'account').length;
+  const paid = jobs.filter((j) => PAID_SET.includes(payStates[j.id])).length;
+  $('#tabb-acct').textContent = `📒 งานลงบัญชี${acct ? ` (${acct})` : ''}`;
+  $('#tabb-cash').textContent = `💵 งานจ่ายสด${paid ? ` (${paid})` : ''}`;
+}
 
 function visibleJobs() {
   const q = $('#q').value.trim().toLowerCase();
   return jobs.filter((j) => {
+    if (payTab === 'account' && payStates[j.id] !== 'account') return false;
+    if (payTab === 'paid' && !PAID_SET.includes(payStates[j.id])) return false;
     if (custFilter && j.customer !== custFilter) return false;
     if (!q) return true;
     return `${j.no} ${j.customer} ${j.title}`.toLowerCase().includes(q);
@@ -540,6 +579,7 @@ async function loadLedger() {
 function paintJobs() {
   const list = visibleJobs();
   $('#rows').innerHTML = NEW_ROW + list.map(rowHtml).join('');
+  paintTabCounts();
   $('#jobs-empty').hidden = jobs.length > 0;
   $('#clear-cust').hidden = !custFilter;
   if (custFilter) $('#clear-cust').textContent = `👤 ${custFilter} ✕`;
@@ -573,6 +613,7 @@ async function refreshLive() {
   liveBusy = true;
   try {
     loadLedger();
+    loadPayStates();
     loadCustomers();
     const editing = document.activeElement
       && (document.activeElement.closest('#rows') || document.activeElement.closest('#cust-rows'));
@@ -883,6 +924,7 @@ async function jmRefresh(job) {
   if (job) detail.set(jmJob, { ...(detail.get(jmJob) || {}), ...job });
   renderJobMan();
   loadLedger();
+  loadPayStates(); // แท็บเงิน (งานลงบัญชี/งานจ่ายสด) ขยับตามที่เพิ่งกด
 }
 document.querySelectorAll('#jobman .mchip').forEach((c) => {
   c.onclick = async () => {
@@ -1032,13 +1074,20 @@ $('#cust-rows').addEventListener('click', (e) => {
   paintJobs();
 });
 
-function showTab(which) {
-  $('#tab-jobs').hidden = which !== 'jobs';
-  $('#tab-cust').hidden = which !== 'cust';
+function showTab(which) { // 'jobs' | 'account' | 'paid' | 'cust'
+  const jobsView = which !== 'cust';
+  payTab = which === 'account' || which === 'paid' ? which : '';
+  $('#tab-jobs').hidden = !jobsView;
+  $('#tab-cust').hidden = jobsView;
   $('#tabb-jobs').setAttribute('aria-selected', String(which === 'jobs'));
+  $('#tabb-acct').setAttribute('aria-selected', String(which === 'account'));
+  $('#tabb-cash').setAttribute('aria-selected', String(which === 'paid'));
   $('#tabb-cust').setAttribute('aria-selected', String(which === 'cust'));
+  if (jobsView) paintJobs();
 }
 $('#tabb-jobs').onclick = () => showTab('jobs');
+$('#tabb-acct').onclick = () => showTab('account');
+$('#tabb-cash').onclick = () => showTab('paid');
 $('#tabb-cust').onclick = () => showTab('cust');
 
 /* ── เริ่ม: ล็อกอินไลน์ (ทางลัดเทสต์ ?e2e-token ใช้ในสโมคเท่านั้น —
@@ -1071,6 +1120,7 @@ $('#tabb-cust').onclick = () => showTab('cust');
     await loadJobs();
     loadCustomers();
     loadLedger();
+    loadPayStates();
   } catch (err) {
     const f = $('#fatal');
     f.textContent = (err && err.message) || 'เปิดหน้านี้ไม่สำเร็จค่ะ';

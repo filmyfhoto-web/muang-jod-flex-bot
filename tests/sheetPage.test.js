@@ -47,11 +47,25 @@ test('ตารางใบงาน: สถานะใช้กฎของเ
 
 test('ตารางใบงาน: ครบตามภาพต้นแบบ — แถวเพิ่มบนหัว แก้ในช่อง แถวรายละเอียดโหลดทีหลัง แท็บลูกค้า', () => {
   for (const id of ['rows', 'q', 'stats', 'n-cust', 'n-phone', 'n-title', 'n-due', 'n-ful', 'n-add',
-    'tabb-jobs', 'tabb-cust', 'cust-rows', 'clear-cust']) {
+    'tabb-jobs', 'tabb-acct', 'tabb-cash', 'tabb-cust', 'cust-rows', 'clear-cust']) {
     assert.ok(page.includes(`id="${id}"`), id);
   }
-  // 2 ธ.ค. 69 ร้านเปลี่ยนชื่อแท็บ: ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี (id เดิมทุกตัว)
-  assert.ok(page.includes('🏪 งานหน้าร้าน') && page.includes('📒 งานลงบัญชี'));
+  /* 2 ธ.ค. 69 ร้านเปลี่ยนชื่อแท็บ: ใบงาน → งานหน้าร้าน · ลูกค้า → งานลงบัญชี
+   * [แทนที่ 4 ธ.ค. 69] ร้านสั่ง "ด้านบน จะมี งานหน้าร้าน งานลงบัญชี งานจ่ายสด"
+   * — ชื่อ งานลงบัญชี ย้ายไปเป็นแท็บกรองกองเงินของตารางงานจริง (คู่กับ
+   * งานจ่ายสด) สมุดลูกค้าเดิมเลยกลับมาใช้ชื่อตรงตัว 👤 ลูกค้า */
+  assert.ok(page.includes('🏪 งานหน้าร้าน') && page.includes('📒 งานลงบัญชี')
+    && page.includes('💵 งานจ่ายสด') && page.includes('👤 ลูกค้า'));
+  // กองเงินมาจากเซิร์ฟเวอร์ (/pay-states = jobStatus เดิม ไม่มีจำนวนเงิน) — หน้าไม่คิดเอง
+  assert.ok(page.includes("api('/pay-states')"));
+  assert.ok(page.includes("const PAID_SET = ['cash', 'transfer', 'paid']"), 'งานจ่ายสด = จ่ายครบทุกช่องทาง');
+  assert.ok(page.includes("if (payTab === 'account' && payStates[j.id] !== 'account') return false;"));
+  // แท็บเงินซ่อนมาแต่แรก — โผล่เฉพาะเจ้าของที่โหลดกองสำเร็จ (สมาชิกทีม 403 ไม่เห็นเลย)
+  assert.ok(page.includes('class="money" aria-selected="false" hidden'));
+  // [4 ธ.ค. 69] "ใส่ตัวแก้ไขไว้ด้านหลัง" — ปุ่ม ✏️🧮🖼 ย้ายไปคอลัมน์ท้าย เลขงานโล่ง
+  assert.ok(page.includes('<td class="c-no ro no">${esc(j.no || \'\')}</td>'), 'คอลัมน์เลขงานไม่มีปุ่มแล้ว');
+  assert.ok(page.includes('<td class="c-act ro no" data-l="แก้ไข">'), 'ปุ่มทั้งชุดอยู่ท้ายแถว');
+  assert.ok(page.includes('<th>หมายเหตุ</th><th>แก้ไข</th>'), 'หัวตารางมีคอลัมน์แก้ไขท้ายสุด');
   assert.ok(page.includes('data-hydrate'), 'เบอร์/รับแบบ/หมายเหตุ โหลดเมื่อถูกแตะ (คิวโหลดไว)');
   // 2 ธ.ค. 69 เพิ่ม border-radius (โฉมน่าใช้) — กรอบเลื่อนในตัวเองเหมือนเดิม
   assert.ok(page.includes('.wrap { background: var(--card); border: 1px solid var(--line); overflow-x: auto; border-radius: 12px; }'),

@@ -1233,6 +1233,21 @@ export function createApiRouter(deps = {}) {
     }
   });
 
+  /* แท็บเงินบนตาราง (ร้านขอ 4 ธ.ค. 69: "ด้านบน จะมี งานหน้าร้าน งานลงบัญชี
+   * งานจ่ายสด") — บอกแค่ "กองเงิน" ของแต่ละงานในคิว (jobStatus().money เดิม)
+   * ไม่มีจำนวนเงินสักบาท · เจ้าของเท่านั้น: เส้นนี้อยู่นอกรูปแบบ /jobs/:id
+   * ที่สมาชิกเรียกได้ใน MEMBER_API โดยตั้งใจ เพราะสถานะจ่ายเป็นเรื่องของเจ้าของ */
+  router.get('/pay-states', async (req, res, next) => {
+    try {
+      const rows = await queueJobs(req.profile.id, 300);
+      const states = {};
+      for (const j of rows) states[j.id] = jobStatus(j).money;
+      res.json({ states });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   /* ปุ่มสามปุ่มบนคิวงาน: ✅ รับแล้ว · 📛 ค้างจ่าย · ❎ ยังไม่มารับ
    *
    * แยกจาก PATCH /jobs/:id เพราะนี่ไม่ใช่การแก้ข้อมูลงาน แต่เป็นการบอกว่า
