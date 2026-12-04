@@ -43,11 +43,22 @@ export function quickFormUrl(query = {}, env = process.env) {
     const qs = new URLSearchParams(clean).toString();
     return `https://liff.line.me/${id}${qs ? `?${qs}` : ''}`;
   }
-  return liffPage('jot', { quick: 1, ...clean }, env);
+  /* [4 ธ.ค. 69] หน้าจดเดิมเกษียณ — ทางถอย (ไม่มี LIFF_ID_QUICK) เปิดหน้ารวม
+   * จด+คิดราคา ตรง ๆ พร้อมแปลชื่อพารามิเตอร์ตามหน้าใหม่ (customer→cust,
+   * name→job, draft คงไว้) · ทาง LIFF_ID_QUICK ข้างบนคงพารามิเตอร์เดิมไว้
+   * เพราะ endpoint ใน LINE console ยังชี้ /app/jot — เซิร์ฟเวอร์เป็นคนเด้ง
+   * มาหน้าใหม่พร้อมแปลให้เองที่ด่านเกษียณ */
+  const map = { customer: 'cust', name: 'job' };
+  const q2 = {};
+  for (const [k, v] of Object.entries(clean)) {
+    if (k === 'quick') continue;
+    q2[map[k] || k] = v;
+  }
+  return liffPage('price', q2, env);
 }
 
 // A page inside the LIFF app: LINE appends the path to the endpoint URL, so
-// liffPage('jot') opens <endpoint>/jot — the "กรอกข้อมูลงาน" form.
+// liffPage('price') opens <endpoint>/price — the จด+คิดราคา page.
 export function liffPage(path, query = {}, env = process.env) {
   const base = liffUrl(query, env);
   if (!base) return null;

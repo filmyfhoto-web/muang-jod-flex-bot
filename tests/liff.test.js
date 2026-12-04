@@ -80,14 +80,16 @@ test('the quick form opens its own LIFF app when one is configured', () => {
   const both = { LIFF_ID: '1234567890-abcdefgh', LIFF_ID_QUICK: '9999999999-quickone' };
   assert.equal(quickFormUrl({}, both), 'https://liff.line.me/9999999999-quickone', 'the Tall sheet wins');
 
-  // Without a second LIFF app the same form still opens — full screen, and
-  // still in quick layout, so the link never dead-ends.
+  /* [4 ธ.ค. 69] หน้าจดเดิมเกษียณ ("เอาจดเดิมออกค่ะ") — ทางถอยไม่เด้งเข้า
+   * /jot?quick=1 แล้ว แต่เปิดหน้าหลักใหม่ จด+คิดราคา ตรง ๆ · ทาง LIFF_ID_QUICK
+   * ด้านบนยังพกพารามิเตอร์เดิม เพราะ endpoint ใน console ชี้ /app/jot ซึ่ง
+   * เซิร์ฟเวอร์เด้งพร้อมแปลชื่อให้เอง (พินไว้ใน webApp.test.js) */
   assert.equal(
     quickFormUrl({}, { LIFF_ID: '1234567890-abcdefgh' }),
-    'https://liff.line.me/1234567890-abcdefgh/jot?quick=1'
+    'https://liff.line.me/1234567890-abcdefgh/price'
   );
   assert.equal(quickFormUrl({}, { LIFF_ID: '1234567890-abcdefgh', LIFF_ID_QUICK: 'nonsense' }),
-    'https://liff.line.me/1234567890-abcdefgh/jot?quick=1', 'a malformed id is ignored, not used');
+    'https://liff.line.me/1234567890-abcdefgh/price', 'a malformed id is ignored, not used');
   assert.equal(quickFormUrl({}, {}), null, 'no LIFF at all');
 });
 
@@ -100,10 +102,10 @@ test('the quick form can be opened with the customer already filled in', () => {
     'https://liff.line.me/9999999999-quickone?customer=' + encodeURIComponent('ผู้ใหญ่สมศรี')
   );
 
-  // Same name, the full-screen fallback.
+  // Same name, the full-screen fallback — [4 ธ.ค. 69] หน้าใหม่ใช้ชื่อ ?cust=
   assert.ok(
     quickFormUrl({ customer: 'ผู้ใหญ่สมศรี' }, { LIFF_ID: '1234567890-abcdefgh' })
-      .includes('customer=' + encodeURIComponent('ผู้ใหญ่สมศรี'))
+      .includes('cust=' + encodeURIComponent('ผู้ใหญ่สมศรี'))
   );
 
   // An empty or missing name adds nothing — a stray "?customer=" would put an

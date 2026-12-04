@@ -11,10 +11,11 @@ import { readFileSync, existsSync } from 'node:fs';
  * บัญชีรายวัน, ขายหน้าร้าน, สมุดเขียนมือ, คิวละเอียด) ปิดทางเข้าที่เซิร์ฟเวอร์:
  * ลิงก์เก่าในแชต/ไอคอนที่เคยติดหน้าจอ เด้งเข้าระบบใหม่ ไม่แตก 404 และไม่มี
  * เมนู/การ์ดไหนพาไปอีก (ไฟล์หน้าเก่ายังอยู่ในโค้ดเผื่อร้านขอคืน แต่เสิร์ฟไม่ได้)
- * สองหน้าที่ไม่ใช่ "หน้าในเมนู" ยังเสิร์ฟตามเดิม: จดด่วน /app/jot (แผ่นฟอร์ม
- * ที่เด้งจากปุ่มในแชต — quickFormUrl/LIFF_ID_QUICK) และ /app/categories
- * (เปิดจากคำสั่ง "จัดหมวด" เท่านั้น)
- * เทสต์หน้าเก่ารายไฟล์ (bookPage/ledgerPage/posPage/handNotes/chatOrders ฯลฯ)
+ * [4 ธ.ค. 69] หน้าจด /app/jot เกษียณตามร้านสั่ง "เอาจดเดิมออกค่ะ ... ใช้ 3
+ * ปุ่มก็พอ" — จด+คิดราคา (/app/price) เป็นหน้าหลักแทน ลิงก์เก่าเด้งแบบแปล
+ * พารามิเตอร์ (customer→cust, name→job, draft คงไว้) · /app/categories
+ * (เปิดจากคำสั่ง "จัดหมวด" เท่านั้น) ยังเสิร์ฟตามเดิม
+ * เทสต์หน้าเก่ารายไฟล์ (jotForm/bookPage/ledgerPage/posPage ฯลฯ)
  * คงไว้เป็นบันทึกพฤติกรรมของโค้ดที่เก็บสำรอง */
 
 const read = (p) => readFileSync(new URL(`../public/liff/${p}`, import.meta.url), 'utf8');
@@ -22,9 +23,11 @@ const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8'
 
 test('เว็บแอป: manifest เปิดมาที่ตารางงาน (ระบบใหม่) และไอคอนมีไฟล์จริง', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
-  // 30 พ.ย. 69 "สร้างแอพเพื่อเข้าได้ทั้งหมด...ทุกหน้าในแอพเดียว" — ไอคอนแอป
-  // เปิดมาที่หน้ารวม (เดิม /app/jot/ → /app/sheet/ ตอนย้ายระบบ → /app/home/)
-  assert.equal(m.start_url, '/app/home/');
+  // ไอคอนแอปเปิดมาที่หน้าหลัก — เส้นทางย้ายตามคำสั่งร้านแต่ละยุค:
+  // /app/jot/ → /app/sheet/ (ย้ายระบบ) → /app/home/ (30 พ.ย. 69 "ทุกหน้าใน
+  // แอพเดียว") → /app/price/ (4 ธ.ค. 69 "ใช้เป็นตัวแรกเลยค่ะ จด คิดราคา
+  // เป็นหน้าหลักเลย")
+  assert.equal(m.start_url, '/app/price/');
   assert.equal(m.scope, '/app/');
   assert.equal(m.display, 'standalone');
   assert.equal(m.name, 'ม่วงจดให้');
@@ -52,20 +55,28 @@ test('เว็บแอป: หน้าเก่าปิดทางเข้
   // เบราว์เซอร์ใน LINE เคยจำ 302 ยุคกลืน state แล้วเสิร์ฟซ้ำ — คำตอบเด้งห้ามถูกจำ
   assert.ok(block.includes("res.set('Cache-Control', 'no-store')"), 'คำตอบเด้งต้อง no-store');
   assert.ok(block.includes("!state.startsWith('//') && !state.includes('..')"), 'รับเฉพาะเส้นทางภายใน');
-  // จดด่วนกับจัดหมวดไม่อยู่ในรายการปิด (ปุ่มในแชตยังใช้)
-  assert.ok(!/RETIRED = \{[^}]*jot/s.test(server));
+  // จัดหมวดไม่อยู่ในรายการปิด (เปิดจากคำสั่งในแชตเท่านั้น)
   assert.ok(!/RETIRED = \{[^}]*categories/s.test(server));
+  /* [4 ธ.ค. 69] จดเดิมเกษียณ แต่อยู่นอกตาราง RETIRED เพราะต้องแปลพารามิเตอร์
+   * ให้ปุ่มเก่าในแชต (ชีต LIFF_ID_QUICK ชี้ /app/jot?quick=1 อยู่ใน console):
+   * customer→cust, name→job และ draft=1 ต้องรอด เพื่อให้ปุ่ม ✏️ แก้ไข บน
+   * การ์ดร่าง (รวมร่างอ่านจากรูป) ไปโผล่หน้าใหม่พร้อมร่าง ไม่ใช่ฟอร์มเปล่า */
+  assert.ok(block.includes("if (seg === 'jot')"), 'จดเดิมต้องมีด่านเด้งของตัวเอง');
+  assert.ok(block.includes("q.set('cust', req.query.customer)"), 'แปล customer→cust');
+  assert.ok(block.includes("q.set('job', req.query.name)"), 'แปล name→job');
+  assert.ok(block.includes("if (req.query.draft === '1') q.set('draft', '1')"), 'draft=1 ต้องรอดข้ามด่าน');
+  assert.ok(block.includes("bounce('/app/price/'"), 'ปลายทางคือหน้าหลักใหม่');
   // /app/index.html ตรง ๆ ก็ต้องโดนด่านเดียวกัน
   assert.ok(block.includes("replace(/\\.html$/, '')"));
 });
 
-test('เว็บแอป: สี่หน้าผูกกันเป็นแถบเดียว จด·ใบงาน·คิดราคา·ขอราคา และไม่ชี้กลับหน้าเกษียณ', () => {
-  /* 30 พ.ย. 69 ร้านขอหน้าจดระบบเดิมกลับเข้าชุด ("ขอหน้าจดงานระบบเดิมได้ไหมคะ
-   * แต่ใบงานตารางให้เป็นอีกหน้าเป็นรวมใบจดงาน") — แถบล่างจึงเป็นสี่แท็บ
-   * และกฎ "ห้ามมีแท็บจด" ของวันก่อนหน้าถูกยกเลิก */
+test('เว็บแอป: สามหน้าผูกกันเป็นแถบเดียว จด+คิดราคา·ใบงาน·ขอราคา และไม่ชี้กลับหน้าเกษียณ', () => {
+  /* เดิมสี่แท็บ (30 พ.ย. 69 ขอหน้าจดระบบเดิมกลับเข้าชุด) — ร้านสั่งใหม่
+   * 4 ธ.ค. 69 หลังหน้ารวม จด+คิดราคา ขึ้นระบบ: "จด คิดราคาเป็นหน้าหลักเลย
+   * เอาจดเดิมออกค่ะ ... ใช้ 3 ปุ่มก็พอ" — แท็บแรกคือหน้าหลักใหม่ */
   const pages = {
-    'jot/index.html': '/app/jot/', 'sheet/index.html': '/app/sheet/',
-    'price/index.html': '/app/price/', 'quote/index.html': '/app/quote/',
+    'price/index.html': '/app/price/', 'sheet/index.html': '/app/sheet/',
+    'quote/index.html': '/app/quote/',
   };
   for (const [file, self] of Object.entries(pages)) {
     const html = read(file);
@@ -73,9 +84,11 @@ test('เว็บแอป: สี่หน้าผูกกันเป็น
     for (const href of Object.values(pages)) {
       assert.ok(nav.includes(`href="${href}"`), `${file} ขาดแท็บ ${href}`);
     }
+    assert.ok(nav.indexOf('/app/price/') < nav.indexOf('/app/sheet/'), `${file} จด+คิดราคาต้องเป็นแท็บแรก`);
+    assert.ok(nav.includes('จด+คิดราคา'), `${file} ป้ายแท็บแรกต้องบอกว่าจดได้ด้วย`);
     assert.ok(new RegExp(`class="on"[^>]*href="${self}"|href="${self}" class="on"`).test(nav),
       `${file} แท็บตัวเองต้องติดสว่าง`);
-    for (const old of ['href="/app/"', '/app/book/', '/app/ledger/', '/app/pos/', '/app/note/', '/app/orders/']) {
+    for (const old of ['href="/app/"', '/app/book/', '/app/ledger/', '/app/pos/', '/app/note/', '/app/orders/', '/app/jot/']) {
       assert.ok(!html.includes(old), `${file} ยังชี้หน้าเกษียณ ${old}`);
     }
     // แตะรูปม่วงที่หัวหน้า = กลับหน้ารวมทุกแอป (30 พ.ย. 69)
@@ -87,13 +100,16 @@ test('เว็บแอป: สี่หน้าผูกกันเป็น
   assert.ok(sheet.includes("qp.get('tab') === 'cust'"), 'เปิดแท็บลูกค้าจาก ?tab=cust');
 });
 
-test('หน้ารวมทุกแอป (/app/home): แผ่นครบหกหน้า ไม่แตะ API และสอนติดตั้งเป็นแอป', () => {
+test('หน้ารวมทุกแอป (/app/home): แผ่นครบห้าหน้า ไม่แตะ API และสอนติดตั้งเป็นแอป', () => {
   /* ร้านขอ (30 พ.ย. 69): "สร้างแอพเพื่อเข้าได้ทั้งหมดได้ไหม จะได้เข้าได้
-   * ทุกหน้าในแอพเดียว" — หน้ารวมเป็นหน้าแรกของแอปติดหน้าจอ แตะแผ่นเข้าหน้า */
+   * ทุกหน้าในแอพเดียว" — [4 ธ.ค. 69] แผ่นจดเดิมออกตามคำสั่ง แผ่นแรกคือ
+   * จด+คิดราคา (หน้าหลักใหม่) และไอคอนแอปก็เปิดมาที่หน้านั้นตรง ๆ แล้ว */
   const home = read('home/index.html');
-  for (const href of ['/app/jot/', '/app/sheet/', '/app/price/', '/app/quote/', '/app/game/', '/sign/']) {
+  for (const href of ['/app/price/', '/app/sheet/', '/app/quote/', '/app/game/', '/sign/']) {
     assert.ok(home.includes(`href="${href}"`), `หน้ารวมขาดแผ่น ${href}`);
   }
+  assert.ok(!home.includes('/app/jot/'), 'แผ่นหน้าจดเดิมต้องไม่อยู่แล้ว');
+  assert.ok(home.indexOf('/app/price/') < home.indexOf('/app/sheet/'), 'จด+คิดราคาต้องเป็นแผ่นแรก');
   // หน้ารวมเป็นหน้าสถิตล้วน: ไม่มี API ไม่มี LIFF — เปิดได้ทันทีไม่ต้องล็อกอิน
   assert.ok(!home.includes("fetch('/api"), 'หน้ารวมต้องไม่แตะ API');
   assert.ok(!home.includes('static.line-scdn.net'), 'หน้ารวมไม่ต้องโหลด LIFF');

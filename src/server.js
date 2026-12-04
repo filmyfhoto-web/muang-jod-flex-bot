@@ -53,9 +53,11 @@ app.use(
 );
 /* หน้าเก่าเกษียณทั้งชุด (ร้านสั่ง 29 พ.ย. 69: "ย้ายไปใช้ระบบใหม่ ลบพวกนี้
  * ทิ้งได้เลยค่ะ") — ปิดทางเข้าที่นี่: ลิงก์เก่าในแชต/ไอคอนที่เคยติดหน้าจอ
- * เด้งเข้าระบบใหม่แทนที่จะแตก 404 · จดด่วน /app/jot (แผ่นฟอร์มที่เด้งจากปุ่ม
- * ในแชต ไม่ใช่หน้าในเมนู) กับ /app/categories (เปิดจากคำสั่ง "จัดหมวด")
- * ยังเสิร์ฟตามเดิม */
+ * เด้งเข้าระบบใหม่แทนที่จะแตก 404 · /app/categories (เปิดจากคำสั่ง "จัดหมวด")
+ * ยังเสิร์ฟตามเดิม
+ * [4 ธ.ค. 69] หน้าจด /app/jot เกษียณตามร้านสั่ง "เอาจดเดิมออกค่ะ" — จด+คิดราคา
+ * (/app/price) เป็นหน้าหลักแทน: jot เด้งแบบแปลพารามิเตอร์ (customer→cust,
+ * name→job, draft คงไว้ให้หน้าใหม่ดึงร่างจากแชตเอง) จึงอยู่นอกตาราง RETIRED */
 const RETIRED = {
   '': 'sheet/', book: 'sheet/?tab=cust', ledger: 'sheet/',
   pos: 'sheet/', note: 'sheet/', orders: 'sheet/',
@@ -96,6 +98,16 @@ app.use('/app', (req, res, next) => {
     }
   }
   const seg = (req.path.split('/').filter(Boolean)[0] || '').replace(/\.html$/, '');
+  if (seg === 'jot') {
+    // ทางเข้าเดิมทุกแบบมาลงนี่: ปุ่มในแชต (ผ่านชีต LIFF_ID_QUICK ที่ endpoint
+    // ยังชี้ /app/jot?quick=1 ใน LINE console) และบุ๊กมาร์ก/ลิงก์ที่ร้านเคยแชร์
+    const q = new URLSearchParams();
+    if (typeof req.query.customer === 'string' && req.query.customer) q.set('cust', req.query.customer);
+    if (typeof req.query.name === 'string' && req.query.name) q.set('job', req.query.name);
+    if (req.query.draft === '1') q.set('draft', '1');
+    const qs = q.toString();
+    return bounce('/app/price/' + (qs ? '?' + qs : ''));
+  }
   const dest = RETIRED[seg === 'index' ? '' : seg];
   if (dest !== undefined) return bounce('/app/' + dest);
   next();
