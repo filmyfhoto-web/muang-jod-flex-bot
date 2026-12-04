@@ -93,7 +93,7 @@
   .rowman:hover { opacity: 1; }
   /* [4 ธ.ค. 69] ร้านขอ "ใส่ตัวแก้ไขไว้ด้านหลัง" — ปุ่มทั้งชุดย้ายไปท้ายแถว คอลัมน์เลขงานโล่ง */
   .c-act { white-space: nowrap; text-align: center; }
-  .c-act .rowman, .c-act .rowcalc, .c-act .rowpic { margin: 0 3px; font-size: 15px; }
+  .c-act .rowman, .c-act .rowcalc, .c-act .rowpic { margin: 0 2px; font-size: 15px; }
   /* โมดัลจัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69) */
   .jobman { position: fixed; inset: 0; z-index: 70; background: rgba(31, 43, 69, .55);
     display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px; overflow: auto; }
@@ -145,16 +145,18 @@
   td input, td select, td .lz { font: inherit; font-size: 13.5px; color: var(--ink); width: 100%;
     border: 0; background: transparent; padding: 7px 9px; }
   td input:focus, td select:focus { outline: 2px solid var(--gold); outline-offset: -2px; background: #FFF9F2; }
-  td input[type="date"] { min-width: 120px; }
-  /* [4 ธ.ค. 69] "ขอให้เห็นตัวหนังสือหน่อย" + "ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน" —
-   * จอคอม: ตารางมีความกว้างขั้นต่ำ คอลัมน์ชื่อ/งาน/หมายเหตุไม่ถูกบีบจนตัวหนังสือ
-   * ขาด (เกินจอเลื่อนในกรอบ .wrap ได้อยู่แล้ว) · โหมดการ์ดมือถือรีเซ็ตเป็น 0
-   * ในบล็อก 739px เพราะการ์ดกว้างเต็มจออ่านครบทุกช่องอยู่แล้ว */
-  #grid { min-width: 1560px; }
-  td.c-cust input { min-width: 230px; }
-  td.c-title input { min-width: 220px; }
-  td.c-phone input { min-width: 110px; }
-  td.c-note input { min-width: 280px; }
+  td input[type="date"] { min-width: 112px; }
+  /* [4 ธ.ค. 69] "ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน" แล้วตามด้วย "แบบไม่เลื่อนได้ไหม"
+   * — จอคอมพอดีจอไม่ต้องเลื่อน: ยุบเหลือ 8 คอลัมน์ (เบอร์ซ้อนใต้ชื่อลูกค้า
+   * รับงานแบบซ้อนใต้นัดส่ง — ยังพิมพ์แก้ได้ทุกช่องเท่าเดิม) และความกว้างขั้นต่ำ
+   * จูนให้ชื่อจริงของร้านอ่านครบที่หน้าต่าง ~1280 · จอแคบกว่านั้นค่อยเลื่อนใน
+   * กรอบ .wrap · โหมดการ์ดมือถือรีเซ็ตเป็น 0 ในบล็อก 739px (การ์ดเต็มจออยู่แล้ว) */
+  #grid { min-width: 1060px; }
+  td.c-cust input { min-width: 225px; }
+  td.c-title input { min-width: 177px; }
+  td.c-note input { min-width: 140px; }
+  td.c-stat select { min-width: 106px; } /* ป้ายยาวสุด เตรียมไฟล์/รับเงินแล้ว ต้องไม่ขาด */
+  td .subfield input, td .subfield select, td .subfield .lz { font-size: 12px; color: var(--sub); padding: 1px 0 0; }
   td.late input[type="date"] { color: var(--red); font-weight: 700; }
   td .lz { color: var(--grey); cursor: pointer; text-align: left; }
   td select { appearance: auto; cursor: pointer; }
@@ -215,7 +217,7 @@
     #grid .rowpic { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .rowman { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
-    #grid .c-cust { order: 30; grid-column: 1 / -1; }
+    #grid .c-cust { order: 30; grid-column: 1 / -1; } /* เบอร์ซ้อนอยู่ในนี้แล้ว */
     #grid .c-title { order: 40; grid-column: 1 / -1; }
     #grid .c-due { order: 50; }
     #grid .c-stat { order: 60; }
@@ -302,8 +304,8 @@
         <table id="grid">
           <thead>
             <tr>
-              <th>เลขงาน</th><th>วันที่รับ</th><th>ลูกค้า</th><th>เบอร์</th><th>ชื่องาน</th>
-              <th>นัดส่ง</th><th>รับงานแบบ</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไข</th>
+              <th>เลขงาน</th><th>วันที่รับ</th><th>ลูกค้า · เบอร์</th><th>ชื่องาน</th>
+              <th>นัดส่ง · รับแบบ</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไข</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -489,18 +491,24 @@ const thDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('t
  *   กองจาก /pay-states · สมาชิกทีมไม่เห็นเงินจึงขึ้น รับแล้ว เฉย ๆ)
  * ขั้นละเอียดยังอยู่ครบในเกมหน้าร้าน — เลือกข้ามขั้นที่นี่ moveStatus เดินให้
  * ทีละก้าวผ่านเส้น /work เดิม กติกาเกม/เซิร์ฟเวอร์ไม่ถูกแตะ */
+/* [4 ธ.ค. 69 รอบสี่] ร้านส่งลิสต์สุดท้ายมาเอง: เตรียมไฟล์ · เสร็จแล้ว · รับแล้ว ·
+ * รอรับเงิน · รับเงินแล้ว · ยกเลิก — เพิ่ม "รับเงินแล้ว": เลือกแล้วล้างยอดค้าง
+ * ให้เองผ่านเส้นรับเงินเดิม (/payments — ไม่เดาช่องทาง ว่างคือยังไม่ได้บอก)
+ * งานที่ของออกแล้ว ป้ายจริงเดินตามกองเงิน: ค้างอยู่ = รอรับเงิน · ครบ = รับเงินแล้ว */
 const SHOP_STATES = [
   { id: 'prep', label: 'เตรียมไฟล์', target: 'preparing' },
   { id: 'done', label: 'เสร็จแล้ว', target: 'ready_for_pickup' },
   { id: 'picked', label: 'รับแล้ว', target: 'picked_up' },
   { id: 'owed', label: 'รอรับเงิน', target: 'picked_up' },
+  { id: 'got', label: 'รับเงินแล้ว', target: 'picked_up' },
   { id: 'off', label: 'ยกเลิก', target: 'canceled' },
 ];
 const OWED_SET = ['unpaid', 'partial', 'account'];
 function shopStateOf(j) {
   if (j.status === 'canceled') return 'off';
   if (j.status === 'picked_up') {
-    return !isMember && OWED_SET.includes(payStates[j.id]) ? 'owed' : 'picked';
+    if (isMember) return 'picked'; // ทีมไม่เห็นเงิน — ป้ายเงินสองตัวเป็นของเจ้าของ
+    return OWED_SET.includes(payStates[j.id]) ? 'owed' : 'got';
   }
   if (j.status === 'ready_for_pickup') return 'done';
   return 'prep';
@@ -508,7 +516,8 @@ function shopStateOf(j) {
 const shopLabelOf = (j) => SHOP_STATES.find((s) => s.id === shopStateOf(j))?.label || '';
 function statSelect(j) {
   const cur = shopStateOf(j);
-  const opts = SHOP_STATES.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${s.label}</option>`);
+  const list = SHOP_STATES.filter((s) => !isMember || (s.id !== 'owed' && s.id !== 'got'));
+  const opts = list.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${s.label}</option>`);
   return `<select data-k="status">${opts.join('')}</select>`;
 }
 
@@ -526,11 +535,9 @@ function rowHtml(j) {
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
       <td class="c-no ro no">${esc(j.no || '')}</td>
       <td class="c-rec" data-l="วันที่รับ"><input data-k="job_date" type="date" value="${esc(j.received || '')}" /></td>
-      <td class="c-cust" data-l="ลูกค้า"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /></td>
-      <td class="c-phone" data-l="เบอร์">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</td>
+      <td class="c-cust" data-l="ลูกค้า · เบอร์"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /><div class="subfield">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</div></td>
       <td class="c-title" data-l="ชื่องาน"><input data-k="job_name" value="${esc(j.title)}" placeholder="ชื่องาน" /></td>
-      <td class="c-due${late ? ' late' : ''}" data-l="นัดส่ง"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /></td>
-      <td class="c-ful" data-l="รับงานแบบ">${lazy('fulfillment', d?.fulfillment)}</td>
+      <td class="c-due${late ? ' late' : ''}" data-l="นัดส่ง · รับแบบ"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /><div class="subfield">${lazy('fulfillment', d?.fulfillment)}</div></td>
       <td class="c-stat" data-l="สถานะ">${statSelect(j)}</td>
       <td class="c-note" data-l="หมายเหตุ">${lazy('note', d?.note, 'หมายเหตุ')}</td>
       <td class="c-act ro no" data-l="แก้ไข"><button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
@@ -541,11 +548,9 @@ const NEW_ROW = `
   <tr class="newrow">
     <td class="c-no ro">ใหม่</td>
     <td class="c-rec ro">วันนี้</td>
-    <td class="c-cust" data-l="ลูกค้า"><input id="n-cust" placeholder="ลูกค้า" /></td>
-    <td class="c-phone" data-l="เบอร์"><input id="n-phone" inputmode="tel" placeholder="เบอร์ (ถ้ามี)" /></td>
+    <td class="c-cust" data-l="ลูกค้า · เบอร์"><input id="n-cust" placeholder="ลูกค้า" /><div class="subfield"><input id="n-phone" inputmode="tel" placeholder="เบอร์ (ถ้ามี)" /></div></td>
     <td class="c-title" data-l="ชื่องาน"><input id="n-title" placeholder="ชื่องาน เช่น ป้ายไวนิลงานบวช" /></td>
-    <td class="c-due" data-l="นัดส่ง"><input id="n-due" type="date" /></td>
-    <td class="c-ful" data-l="รับงานแบบ"><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></td>
+    <td class="c-due" data-l="นัดส่ง · รับแบบ"><input id="n-due" type="date" /><div class="subfield"><select id="n-ful"><option value="">—</option><option value="pickup">รับเอง</option><option value="delivery">จัดส่ง</option></select></div></td>
     <td class="c-add ro" colspan="1"><button type="button" class="go" id="n-add">＋ เพิ่ม</button></td>
     <td class="c-pad ro"></td>
     <td class="c-act ro"></td>
@@ -741,11 +746,30 @@ async function moveStatus(id, shopId, selectEl) {
         if (got.job) j.status = got.job.status;
       }
     }
+    let settled = 0;
+    if (shopId === 'got') {
+      // รับเงินแล้ว = ล้างยอดค้างผ่านเส้นรับเงินเดิม — อ่านยอดสดก่อน ไม่ใช้ตัวเลขค้างจอ
+      const fresh = await api('/jobs/' + encodeURIComponent(id));
+      const d0 = fresh.job || fresh;
+      detail.set(id, d0);
+      const owe = Number(d0.balance_due) || 0;
+      if (owe > 0) {
+        const paid = await api('/jobs/' + encodeURIComponent(id) + '/payments', {
+          method: 'POST', body: JSON.stringify({ amount: owe }),
+        });
+        if (paid.job) detail.set(id, { ...d0, ...paid.job });
+        settled = owe;
+      }
+      loadLedger();
+      await loadPayStates(); // ป้าย/แท็บเงินต้องตรงก่อนวาด
+    }
     paintJobs();
-    // รับแล้ว/รอรับเงิน เป็นขั้นงานเดียวกัน — ป้ายจริงตามกองเงิน บอกตรง ๆ ถ้าไม่ตรงที่เลือก
+    // รับแล้ว/รอรับเงิน/รับเงินแล้ว เป็นขั้นงานเดียวกัน — ป้ายจริงตามกองเงิน บอกตรง ๆ ถ้าไม่ตรงที่เลือก
     const landed = shopStateOf(j);
-    if (shopId === 'owed' && landed === 'picked') {
-      toast('งานนี้รับเงินครบแล้ว เลยขึ้นเป็น รับแล้ว ให้ค่ะ');
+    if (shopId === 'got') {
+      toast(settled > 0 ? `→ รับเงินแล้ว ค่ะ (ล้างยอดค้าง ฿${settled.toLocaleString('th-TH')} ให้แล้ว)` : '→ รับเงินแล้ว ค่ะ');
+    } else if ((shopId === 'picked' || shopId === 'owed') && landed === 'got') {
+      toast('งานนี้รับเงินครบอยู่แล้ว เลยขึ้นเป็น รับเงินแล้ว ให้ค่ะ');
     } else if (shopId === 'picked' && landed === 'owed') {
       toast('ของออกแล้วแต่ยังค้างเงินอยู่ เลยขึ้นเป็น รอรับเงิน — เก็บเงินได้กดที่ปุ่ม ✏️ นะคะ');
     } else {

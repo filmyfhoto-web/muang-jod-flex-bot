@@ -43,16 +43,22 @@ test('ตารางใบงาน: สถานะย่อเหลือ 4 
    * "เยอะไปอ่ะ เอาแค่ เตรียมไฟล์ เสร็จแล้ว รับแล้ว รอรับเงิน" — ช่องเลยเหลือ
    * 4 สถานะภาษาร้าน (+ ยกเลิก ท้ายสุดเผื่อจดผิดใบ) · ขั้นละเอียดยังครบในเกม
    * หน้าร้าน · รับแล้ว/รอรับเงิน แยกด้วยกองเงินจริงจาก /pay-states (เจ้าของ) */
+  /* [รอบสี่ 4 ธ.ค. 69] ร้านส่งลิสต์สุดท้าย: + รับเงินแล้ว (เลือกแล้วล้างยอดค้าง
+   * ให้เองผ่าน /payments ไม่เดาช่องทาง) — ของออกแล้ว ป้ายจริงตามกองเงิน:
+   * ค้าง = รอรับเงิน · ครบ = รับเงินแล้ว · สมาชิกทีมเห็นแค่ รับแล้ว */
   assert.ok(page.includes("import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js'"));
   for (const lb of ["label: 'เตรียมไฟล์', target: 'preparing'", "label: 'เสร็จแล้ว', target: 'ready_for_pickup'",
     "label: 'รับแล้ว', target: 'picked_up'", "label: 'รอรับเงิน', target: 'picked_up'",
-    "label: 'ยกเลิก', target: 'canceled'"]) {
+    "label: 'รับเงินแล้ว', target: 'picked_up'", "label: 'ยกเลิก', target: 'canceled'"]) {
     assert.ok(page.includes(lb), lb);
   }
   assert.ok(page.includes("const OWED_SET = ['unpaid', 'partial', 'account']"));
   assert.ok(page.includes('function shopStateOf(j)'));
-  assert.ok(page.includes("!isMember && OWED_SET.includes(payStates[j.id]) ? 'owed' : 'picked'"),
-    'รอรับเงิน = ของออกแล้ว+ยังค้าง (สมาชิกทีมไม่เห็นเงินจึงขึ้น รับแล้ว)');
+  assert.ok(page.includes("OWED_SET.includes(payStates[j.id]) ? 'owed' : 'got'"),
+    'ของออกแล้ว: ค้าง = รอรับเงิน · ครบ = รับเงินแล้ว');
+  assert.ok(page.includes("!isMember || (s.id !== 'owed' && s.id !== 'got')"), 'สองป้ายเงินซ่อนจากสมาชิกทีม');
+  assert.ok(page.includes("if (shopId === 'got') {"));
+  assert.ok(page.includes('JSON.stringify({ amount: owe })'), 'ล้างยอดค้างด้วยยอดสดจากเซิร์ฟเวอร์');
   assert.ok(page.includes('function pathTo(cur, to)'));
   assert.ok(page.includes('for (const step of path) {'), 'ข้ามขั้น = เดินทุกก้าวผ่านกติกาเดิม');
   assert.ok(page.includes("api('/game/jobs/' + encodeURIComponent(id) + '/work'"));
@@ -67,14 +73,19 @@ test('ตารางใบงาน: ตัวหนังสือ เบอ�
   assert.ok(page.includes('.slice(0, 80)'), 'เพดานกันคิวยาวผิดปกติยิงรัว');
   assert.ok(page.includes('hydrateAll(); // ตัวหนังสือ เบอร์/รับแบบ/หมายเหตุ ตามมาเอง'), 'เรียกหลังโหลดคิว');
   assert.ok(page.includes('if (!editing) paintJobs();'), 'ไม่วาดทับตอนกำลังพิมพ์');
-  /* [4 ธ.ค. 69 รอบสอง] "ปรับพรีวิวตาราง ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน ทั้งจอคอม
-   * และมือถือ" — จอคอม: ตารางกว้างขั้นต่ำ + คอลัมน์ชื่อ/งาน/เบอร์/หมายเหตุ
-   * มีพื้นที่พอคำจริง (เกินจอเลื่อนในกรอบ .wrap) · การ์ดมือถือรีเซ็ตเป็น 0
-   * ตัวเลขจริงยืนยันใน shot-grid: ชื่อโรงเรียนยาว clipped-fields = 0 ทั้งสองจอ */
-  assert.ok(page.includes('#grid { min-width: 1560px; }'), 'ตารางจอคอมไม่บีบคอลัมน์จนตัวหนังสือขาด');
-  assert.ok(page.includes('td.c-cust input { min-width: 230px; }'));
-  assert.ok(page.includes('td.c-title input { min-width: 220px; }'));
-  assert.ok(page.includes('td.c-note input { min-width: 280px; }'), 'ช่องหมายเหตุกว้างพออ่าน');
+  /* [4 ธ.ค. 69 รอบสอง] "ให้อ่านได้ทุกช่อง ไม่ซ้อนกัน" แล้วตามด้วย [รอบสาม]
+   * "แบบไม่เลื่อนได้ไหม" — เหลือ 8 คอลัมน์: เบอร์ซ้อนใต้ชื่อลูกค้า รับงานแบบ
+   * ซ้อนใต้นัดส่ง (ยังแก้ได้ทุกช่อง) ความกว้างจูนให้ชื่อจริงอ่านครบและพอดี
+   * หน้าต่าง ~1280 โดยไม่เลื่อน — ตัวเลขจริงยืนยันใน shot-grid:
+   * clipped-fields = 0 และ wrap-overflow = 0 ทั้งจอคอมและมือถือ */
+  assert.ok(page.includes('#grid { min-width: 1060px; }'), 'พอดีจอคอมทั่วไปโดยไม่เลื่อน');
+  assert.ok(page.includes('td.c-cust input { min-width: 225px; }'));
+  assert.ok(page.includes('td.c-title input { min-width: 177px; }'));
+  assert.ok(page.includes('td.c-note input { min-width: 140px; }'));
+  assert.ok(page.includes('td.c-stat select { min-width: 106px; }'), 'ป้ายสถานะยาวสุดต้องไม่ขาด');
+  assert.ok(page.includes('<th>ลูกค้า · เบอร์</th>') && page.includes('<th>นัดส่ง · รับแบบ</th>'), 'หัวคอลัมน์ควบ');
+  assert.ok(!page.includes('<th>เบอร์</th>') && !page.includes('<th>รับงานแบบ</th>'), 'คอลัมน์เดี่ยวเดิมต้องไม่เหลือ');
+  assert.ok(page.includes('<div class="subfield">'), 'ช่องรองซ้อนใต้ช่องหลัก');
   assert.ok(page.includes('#grid, #grid tbody { display: block; min-width: 0; }'), 'โหมดการ์ดมือถือไม่โดนความกว้างจอคอมลาม');
   assert.ok(page.includes('#grid td input, #grid td select { min-width: 0; }'));
 });
