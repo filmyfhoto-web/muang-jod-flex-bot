@@ -128,7 +128,7 @@ export function createSaleOutbox({ store, push, tokenFor, getConfig, onSent = ()
           }
           let messages;
           try {
-            // LINE fetches both pictures from these links once, when it sends them
+            // LINE fetches these links again whenever the customer opens or saves the picture (not only when it sends it), so the links last a year
             messages = [{ type: 'image', originalContentUrl: await store.signedLink(job.media_path), previewImageUrl: await store.signedLink(job.preview_path) }];
           } catch (e) {
             // never sent as words: the picture is tried again (same retry key) and, if it still cannot be made, reported as not sent
