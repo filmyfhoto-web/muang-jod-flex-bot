@@ -1712,6 +1712,8 @@ if (EMBED) {
   window.addEventListener('message', (e) => {
     if (!tgt || e.origin !== tgt || e.source !== parent) return;
     const d = e.data;
+    // แอปแชตกด "บันทึกออเดอร์/ส่งให้ลูกค้า" ตอนยังไม่ได้กดบันทึกในฟอร์มนี้ — ให้บันทึกแทนเลย
+    if (d && d.source === 'natta-chat' && d.type === 'do-save') { saveAsJob(); return; }
     if (!d || d.source !== 'natta-chat' || d.type !== 'rates' || !d.data) return;
     if (!Array.isArray(d.data.products) || !d.data.products.length) return;
     S = { ...DEFAULTS, ...d.data };

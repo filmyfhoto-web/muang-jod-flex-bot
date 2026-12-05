@@ -57,7 +57,8 @@ import { publicBaseUrl } from '../utils/brand.js';
 import { saveHandNote, listHandNotes, deleteHandNote } from '../services/noteService.js';
 import { getCheckinSettings, saveCheckinSettings } from '../services/checkinService.js';
 import { normalizeSettings, toMinutes, toHHMM, DEFAULT_TZ } from '../utils/checkinSchedule.js';
-import { isAllowed } from '../utils/access.js';
+import { isAllowed, allowedUserIds } from '../utils/access.js';
+import { timingSafeEqual } from 'node:crypto';
 import { listBranches, setJobBranch } from '../services/branchService.js';
 import {
   listChatCustomers,
@@ -360,9 +361,35 @@ export function createApiRouter(deps = {}) {
     }
   });
 
+  /* แอปแชตส่งงานเข้าม่วงจด (จดครั้งเดียว ลงสองที่) — เปิดเส้นเดียวคือ POST /jobs
+   * ด้วยรหัสลับร่วม (JOT_BRIDGE_SECRET เดียวกับขาไปแอปแชต) งานลงสมุดของเจ้าของร้าน
+   * (JOT_OWNER_LINE_USER_ID หรือคนแรกใน ALLOWED_LINE_USER_IDS) ไม่ตั้งรหัส = ปิดทาง
+   * และห้ามยิงกลับไปเปิดใบในแอปแชตซ้ำ (มาจากแชตอยู่แล้ว) */
+  router.use(async (req, res, next) => {
+    try {
+      const sent = req.get('x-bridge-secret');
+      if (!sent) return next();
+      const secret = String((deps.env || process.env).JOT_BRIDGE_SECRET || '').trim();
+      const a = Buffer.from(String(sent));
+      const b = Buffer.from(secret);
+      if (!secret || a.length !== b.length || !timingSafeEqual(a, b)) return res.status(401).json({ error: 'unauthorized' });
+      if (req.method !== 'POST' || req.path !== '/jobs') return res.status(403).json({ error: 'forbidden' });
+      const env = deps.env || process.env;
+      const owner = String(env.JOT_OWNER_LINE_USER_ID || '').trim() || allowedUserIds(env)[0];
+      if (!owner) return res.status(503).json({ error: 'owner_not_configured' });
+      req.profile = await resolveProfile(owner);
+      req.fromChat = true;
+      await warmCategories(req.profile.id);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Auth for everything below.
   router.use(async (req, res, next) => {
     try {
+      if (req.fromChat) return next();
       if (!liffId()) return res.status(503).json({ error: 'liff_not_configured' });
       const user = await verify(bearer(req), { channelId: liffChannelId() });
       if (!user) return res.status(401).json({ error: 'unauthorized' });
@@ -1142,7 +1169,7 @@ export function createApiRouter(deps = {}) {
       await announce(req.profile, job, failed, receipt?.shopUrl || null);
 
       // จดครั้งเดียว — ส่งใบเดียวกันไปเปิดเป็นออเดอร์ในแอปแชต (ไม่ตั้งค่า = ข้าม, พังก็ไม่กระทบการจด)
-      await (deps.sendToChat || sendJobToChat)(job, { ...draft, items }).catch(() => {});
+      if (!req.fromChat) await (deps.sendToChat || sendJobToChat)(job, { ...draft, items }).catch(() => {});
 
       logger.info('api.job_created', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
       res.status(201).json({
