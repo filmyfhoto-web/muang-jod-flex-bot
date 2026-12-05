@@ -225,6 +225,8 @@
     .total .n { font-size: 52px; }
     .appbar { padding-left: max(14px, calc((100% - 1120px) / 2)); padding-right: max(14px, calc((100% - 1120px) / 2)); }
   }
+  html.embed .bar, html.embed .appbar { display: none !important; }
+  html.embed body { padding-bottom: 90px; }
 </style>
 </head>
 <body>
@@ -476,6 +478,10 @@ function toast(msg) {
  * รายการเก็บใน sessionStorage: สลับไปหน้าอื่นแล้วกลับมายังอยู่ ปิดแท็บแล้วหาย */
 const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const qp = new URLSearchParams(location.search);
+// ฝังในแอปแชต (?embed=1): ใช้หน้านี้เป็นเครื่องคิดราคาในหน้าต่างของแอป กดบันทึกแล้วส่งรายการกลับไปให้แอปแชตตรวจ-บันทึกเป็นใบออเดอร์
+// ไม่ล็อกอิน LINE และไม่สร้างงานในม่วงจดจากทางนี้ — แอปแชตเป็นคนบันทึก
+const EMBED = qp.get('embed') === '1' && window.parent !== window;
+if (EMBED) document.documentElement.classList.add('embed');
 let ctx = { cust: (qp.get('cust') || '').trim(), job: (qp.get('job') || '').trim() };
 if (!ctx.cust && !ctx.job) ctx = null;
 // 2 ธ.ค. 69: ชื่อลูกค้า/ชื่องานย้ายมาเป็นช่องพิมพ์บนฟอร์ม (#p-cust/#p-job) —
@@ -1275,6 +1281,23 @@ async function saveAsJob() {
   const payload = buildJobPayload();
   if (!payload || !(billTotal() > 0)) {
     return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 รายการนะคะ');
+  }
+  if (EMBED) {
+    // ส่งให้แอปแชต (ต้นทางที่ฝังหน้านี้เท่านั้น) — ไม่แตะเซิร์ฟเวอร์ม่วงจด
+    let target = '';
+    try { target = new URL(document.referrer).origin; } catch {}
+    if (!target) return toast('เปิดหน้านี้ผ่านแอปแชตเท่านั้นค่ะ');
+    parent.postMessage({ source: 'mj-price', type: 'save', payload, total: billTotal() }, target);
+    cart = [];
+    saveCart();
+    paintCart();
+    for (const id of ['p-job', 'p-due', 'p-ship', 'p-note', 'p-paid', 'p-charge']) $('#' + id).value = '';
+    payMethod = '';
+    document.querySelectorAll('.paychip').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pay === '')));
+    clearHead();
+    paint();
+    toast('ส่งรายการเข้าแชตแล้วค่ะ');
+    return;
   }
   let token = null;
   try { token = await getToken(); } catch {}
