@@ -253,6 +253,7 @@
       <button type="button" class="pmchip" data-mode="pc" aria-pressed="false"><span>💌</span>โปสการ์ด</button>
       <button type="button" class="pmchip" data-mode="st" aria-pressed="false"><span>🏷️</span>สติ๊กเกอร์แผ่น</button>
       <button type="button" class="pmchip" data-mode="fr" aria-pressed="false"><span>🖼️</span>กรอบลอย</button>
+      <button type="button" class="pmchip" data-mode="rs" aria-pressed="false"><span>🔖</span>ตรายาง</button>
     </div>
 
     <div id="pane-sign">
@@ -328,6 +329,24 @@
       <div class="frg" id="fr-sizes"></div>
       <label class="fl" for="fr-qty">จำนวน (กรอบ)</label>
       <input id="fr-qty" type="number" inputmode="numeric" min="1" step="1" value="1" />
+    </div>
+
+    <!-- ตรายาง (ร้านขอ 5 ธ.ค. 69 "เพิ่มงานตรายางให้หน่อย") — คิดเป็นอัน ราคาต่ออันใส่เอง
+         ระบบจำราคาล่าสุดของแต่ละชนิดไว้ให้ (เก็บกับเรทอื่น ๆ) ไม่เดาราคาแทนร้าน -->
+    <div id="pane-rs" hidden>
+      <label class="fl">ชนิดตรายาง</label>
+      <div class="seg" id="rs-type">
+        <button type="button" data-v="หมึกในตัว" aria-pressed="true">หมึกในตัว</button>
+        <button type="button" data-v="ด้ามไม้" aria-pressed="false">ด้ามไม้</button>
+        <button type="button" data-v="สั่งทำตามแบบ" aria-pressed="false">สั่งทำตามแบบ</button>
+      </div>
+      <label class="fl" for="rs-text">ข้อความ / ขนาดบนตรายาง (ถ้ามี)</label>
+      <input id="rs-text" maxlength="80" placeholder="เช่น ชื่อโรงเรียน 3×5 ซม." />
+      <div class="grid2">
+        <div><label class="fl" for="rs-qty">จำนวน (อัน)</label><input id="rs-qty" type="number" inputmode="numeric" min="1" step="1" value="1" /></div>
+        <div><label class="fl" for="rs-price">ราคาต่ออัน ฿</label><input id="rs-price" type="number" inputmode="decimal" min="0" step="1" placeholder="ใส่ครั้งแรก ระบบจำให้" /></div>
+      </div>
+      <div class="ratehint" id="rs-hint"></div>
     </div>
     <!-- ช่องจากหน้าจดเดิม (4 ธ.ค. 69) — ติดไปกับการบันทึกเป็นงานจริง -->
     <div class="grid2">
@@ -612,8 +631,16 @@ function load() {
   } catch {}
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
-function persist() {
+function persist(noSync) {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+  // ฝังในแอปแชต: เบราว์เซอร์แยกที่เก็บของหน้านี้ตามเว็บที่ฝัง (และตามเครื่อง) เรทเลยหายทุกครั้ง
+  // — เก็บเรทไว้ฝั่งแอปแชต (Supabase) แล้วขอกลับมาตอนเปิด ทุกเครื่องได้เรทเดียวกัน
+  if (!noSync && typeof EMBED !== 'undefined' && EMBED) {
+    try { parent.postMessage({ source: 'mj-price', type: 'rates-set', data: S }, embedTarget()); } catch {}
+  }
+}
+function embedTarget() {
+  try { return new URL(document.referrer).origin; } catch { return ''; }
 }
 
 /* ── คณิตราคา (กติกาเดียวกับภาพตัวอย่างของร้าน) ──────────────────────────
@@ -708,7 +735,7 @@ const FR_SIZES = [ // [ขนาดนิ้ว, บาท/กรอบ รว�
 ];
 
 let mode = 'sign';
-try { if (['pc', 'st', 'fr'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
+try { if (['pc', 'st', 'fr', 'rs'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
 let catCalc = null; // บรรทัดที่กำลังคิดอยู่ของหมวดใหม่ {label, price, work, subs}
 let stFrom = 'sheets'; // สติ๊กเกอร์: ช่องไหนเป็นตัวตั้ง (แผ่น/ตร.ม.) — อีกช่องตามให้
 let frSel = 4; // กรอบลอยขนาดที่เลือก — เปิดมาที่ 8×12 ขนาดกลางที่ขายบ่อย
@@ -790,6 +817,30 @@ function calcFr() {
   };
 }
 
+function calcRs() {
+  const type = segVal('rs-type') || 'หมึกในตัว';
+  const qty = Math.floor(Number($('#rs-qty').value) || 0);
+  const per = Number($('#rs-price').value) || 0;
+  if (!(qty > 0) || !(per > 0)) {
+    $('#rs-hint').textContent = 'ใส่จำนวน และราคาต่ออัน ราคาจะขึ้นทันที (ครั้งแรกเท่านั้น ระบบจำราคาไว้ให้)';
+    return null;
+  }
+  const total = r2(per * qty);
+  const tx = ($('#rs-text').value || '').trim();
+  $('#rs-hint').innerHTML = `อันละ <b>${baht(per)} บาท</b> × ${baht(qty)} อัน · รวม <b>${baht(total)} บาท</b>`;
+  return {
+    label: `ตรายาง${type}${tx ? ' ' + tx : ''} × ${baht(qty)} อัน`,
+    price: total,
+    work: `ตรายาง ${type}${tx ? ' ' + tx : ''} × ${qty} อัน (อันละ ${per}) = ${total}`,
+    subs: [`อันละ ${baht(per)} บาท × ${baht(qty)} อัน`, ...(tx ? [tx] : [])],
+  };
+}
+// ราคาตรายางล่าสุดของแต่ละชนิด — จำไว้กับเรทอื่น (และซิงก์เข้าแอปแชตเมื่อฝังอยู่)
+function stampPriceFill() {
+  const v = (S.stamp || {})[segVal('rs-type') || 'หมึกในตัว'];
+  $('#rs-price').value = v ? String(v) : '';
+}
+
 function paintFrGrid() {
   $('#fr-sizes').innerHTML = FR_SIZES.map(([sz, p], i) =>
     `<button type="button" data-i="${i}" aria-pressed="${i === frSel}">${sz} นิ้ว<small>${baht(p)} บาท</small></button>`).join('');
@@ -805,7 +856,7 @@ function paintRateTables() {
 
 function applyMode() {
   document.querySelectorAll('#pmrow .pmchip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  for (const m of ['sign', 'pc', 'st', 'fr']) $('#pane-' + m).hidden = m !== mode;
+  for (const m of ['sign', 'pc', 'st', 'fr', 'rs']) $('#pane-' + m).hidden = m !== mode;
   // การ์ดเฉพาะงานป้าย (มุมกำไร/ม้วน + ไซซ์ยอดนิยม) พักไว้ตอนอยู่หมวดอื่น
   $('#card-shop').hidden = mode !== 'sign';
   $('#card-pop').hidden = mode !== 'sign';
@@ -844,7 +895,7 @@ $('#st-sqm').addEventListener('input', () => {
 });
 
 function paintCat() {
-  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : calcFr();
+  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : mode === 'rs' ? calcRs() : calcFr();
   if (!catCalc) {
     $('#out-total').textContent = '—';
     $('#out-break').innerHTML = '<div>ใส่จำนวนก่อน แล้วราคาจะขึ้นทันทีค่ะ</div>';
@@ -1596,6 +1647,8 @@ function resetBill() {
   $('#st-sqm').value = '1';
   stFrom = 'sheets';
   $('#fr-qty').value = '1';
+  $('#rs-qty').value = '1';
+  $('#rs-text').value = '';
   frSel = 4;
   paintFrGrid();
   for (const [id, v] of [['pc-size', '4x6'], ['pc-side', '1'], ['st-surf', 'ขาวมัน']]) {
@@ -1629,6 +1682,15 @@ paintRateTables();
 wireSeg('pc-size');
 wireSeg('pc-side');
 wireSeg('st-surf');
+wireSeg('rs-type');
+$('#rs-type').addEventListener('click', () => { stampPriceFill(); paint(); });
+$('#rs-price').addEventListener('change', () => {
+  const t = segVal('rs-type') || 'หมึกในตัว';
+  const v = Number($('#rs-price').value) || 0;
+  S.stamp = { ...(S.stamp || {}), [t]: v > 0 ? v : 0 };
+  persist();
+});
+stampPriceFill();
 applyMode(); // เปิดหมวดล่าสุดที่ใช้ (จำไว้ในเครื่อง) ก่อนวาดราคาแรก
 if (ctx) {
   $('#p-cust').value = ctx.cust;
@@ -1645,6 +1707,22 @@ paint();
 if (qp.get('draft') === '1') loadChatDraft(); // ✏️ แก้ไข จากการ์ดร่างในแชต
 // เครื่องจับคู่แล้ว (มี sess) โหลดกล่องรอจัดทำเงียบ ๆ — ไม่มี sess รอจนกดเปิดกล่อง
 try { if (localStorage.getItem('mj-sess')) pqRefresh(); } catch {}
+if (EMBED) {
+  const tgt = embedTarget();
+  window.addEventListener('message', (e) => {
+    if (!tgt || e.origin !== tgt || e.source !== parent) return;
+    const d = e.data;
+    if (!d || d.source !== 'natta-chat' || d.type !== 'rates' || !d.data) return;
+    if (!Array.isArray(d.data.products) || !d.data.products.length) return;
+    S = { ...DEFAULTS, ...d.data };
+    persist(true);
+    fillSelects(true);
+    paintSettings();
+    stampPriceFill();
+    paint();
+  });
+  if (tgt) parent.postMessage({ source: 'mj-price', type: 'rates-get' }, tgt);
+}
 </script>
 </body>
 </html>

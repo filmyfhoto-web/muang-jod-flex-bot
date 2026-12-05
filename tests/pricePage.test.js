@@ -286,3 +286,23 @@ test('คิดราคา: ปุ่ม 🧹 เริ่มใบใหม่
   assert.ok(page.includes("await fetch('/api/pquotes/' + pqId, { method: 'DELETE'"));
   assert.ok(page.includes("await fetch('/api/draft', { method: 'DELETE'"));
 });
+
+test('คิดราคา: หมวดตรายาง (คิดเป็นอัน ราคาจำให้) + เรทซิงก์เข้าแอปแชตตอนฝัง (ร้านขอ 5 ธ.ค. 69)', () => {
+  const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
+  // หมวดตรายาง: ปุ่ม + ช่อง + คิดเป็นอัน และไม่เดาราคาแทนร้าน (ไม่มีเลขราคาตั้งต้น)
+  assert.ok(page.includes('data-mode="rs"'), 'ปุ่มหมวดตรายาง');
+  assert.ok(page.includes('id="pane-rs"'));
+  assert.ok(page.includes('function calcRs()'));
+  assert.ok(page.includes("calcRs() : calcFr()"), 'paintCat ต้องรู้จักหมวดตรายาง');
+  assert.ok(page.includes("['sign', 'pc', 'st', 'fr', 'rs']"), 'applyMode ซ่อน/โชว์ pane ตรายาง');
+  const rs = page.slice(page.indexOf('function calcRs()'), page.indexOf('function paintFrGrid()'));
+  assert.ok(rs.includes('r2(per * qty)'), 'รวม = ราคาต่ออัน × จำนวน');
+  assert.ok(!/DEFAULTS[\s\S]{0,40}stamp/.test(page), 'ห้ามตั้งราคาตรายางแทนร้าน');
+  // ราคาล่าสุดต่อชนิดถูกจำไว้กับเรท (persist) — ไม่ต้องตั้งใหม่ทุกครั้ง
+  assert.ok(page.includes('S.stamp = {'));
+  // เรทซิงก์: ฝังในแอปแชตแล้วขอเรทกลับมา + ส่งเมื่อบันทึก — เฉพาะเว็บที่ฝังเท่านั้น
+  assert.ok(page.includes("type: 'rates-get'"));
+  assert.ok(page.includes("type: 'rates-set'"));
+  assert.ok(page.includes("d.source !== 'natta-chat'"), 'รับเรทเฉพาะจากแอปแชต');
+  assert.ok(page.includes('e.origin !== tgt'), 'เช็กต้นทางข้อความก่อนเชื่อ');
+});
