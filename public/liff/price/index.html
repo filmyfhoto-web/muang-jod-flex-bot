@@ -28,6 +28,10 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5;
     font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif;
     padding-bottom: calc(136px + var(--safe-bottom)); overflow-x: clip; }
+  /* ฝังในแอปแชต: ให้สูงตามเนื้อหา (แอปแชตเลื่อนชั้นเดียว) — แถบล่างเป็นส่วนของหน้า ไม่ลอย */
+  html.embed, html.embed body { overflow: hidden; }
+  html.embed body { padding-bottom: 0; }
+  html.embed .stickysave, html.embed .appbar { position: static; }
   main { max-width: 430px; margin: 0 auto; padding: 0 12px; }
   .bar { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px; max-width: 430px; margin: 0 auto; }
   .bar img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--tint); }
@@ -1724,6 +1728,18 @@ if (EMBED) {
     paint();
   });
   if (tgt) parent.postMessage({ source: 'mj-price', type: 'rates-get' }, tgt);
+  // บอกความสูงเนื้อหาให้แอปแชตขยายกรอบตาม (ไม่ต้องมีแถบเลื่อนซ้อนในกรอบ)
+  let lastH = 0;
+  const sendH = () => {
+    try {
+      const h = Math.ceil(document.body.getBoundingClientRect().height);
+      if (tgt && h && h !== lastH) { lastH = h; parent.postMessage({ source: 'mj-price', type: 'height', h }, tgt); }
+    } catch {}
+  };
+  try { new ResizeObserver(sendH).observe(document.body); } catch {}
+  window.addEventListener('load', sendH);
+  setInterval(sendH, 700);
+  sendH();
 }
 </script>
 </body>
