@@ -64,6 +64,14 @@ function imageRow(images) {
   ];
 }
 
+// The button on the customer's card sends this text, so the bot can tell that the customer has confirmed the order (server.js).
+export const confirmText = (orderNo) => 'ยืนยันคำสั่งซื้อ ' + orderNo;
+const CONFIRM_RE = /^ยืนยันคำสั่งซื้อ\s+(ORD-\d{4}-\d{5})(?:\s*(?:ค่ะ|คะ|ครับ|นะคะ|นะครับ))?$/;
+export function parseConfirmText(text) {
+  const m = CONFIRM_RE.exec(String(text ?? '').replace(/\s+/g, ' ').trim());
+  return m ? m[1] : null;
+}
+
 // the customer's card: the shop's name, what was ordered, the totals, and what to check
 export function buildCustomerCard({ order, items = [], images = [] }, { shopName = 'ร้านของเรา', payNote = '' } = {}) {
   const vat = Number(order.vat_rate || 0) > 0 ? Number(order.vat_amount || 0) : 0;
@@ -110,7 +118,10 @@ export function buildCustomerCard({ order, items = [], images = [] }, { shopName
         type: 'box',
         layout: 'vertical',
         paddingAll: '10px',
-        contents: [text('รบกวนตรวจสอบรายการและยืนยันกลับมาในแชตนี้ค่ะ', { size: 'xs', color: COLOR.muted, align: 'center' })],
+        contents: [
+          text('รบกวนตรวจสอบรายการและยืนยันกลับมาในแชตนี้ค่ะ', { size: 'xs', color: COLOR.muted, align: 'center' }),
+          ...(order.order_no ? [{ type: 'button', style: 'primary', color: COLOR.head, height: 'sm', action: { type: 'message', label: 'ยืนยันคำสั่งซื้อ', text: confirmText(order.order_no) } }] : []),
+        ],
       },
     },
   };

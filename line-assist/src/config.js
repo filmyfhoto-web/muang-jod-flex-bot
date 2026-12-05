@@ -51,6 +51,7 @@ function cleanSupplies(x, base) {
     .filter((s) => s.name && s.link)
     .slice(0, 300);
   return {
+    enabled: base.enabled !== false, // the shipped switch (data.js) is not changed from the settings row
     label: str(x.label, 40) || base.label,
     keywords: strings(x.keywords, 40, 20).length ? strings(x.keywords, 40, 20) : base.keywords,
     ask: str(x.ask, 500) || base.ask,

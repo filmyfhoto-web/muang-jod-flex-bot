@@ -274,13 +274,13 @@ export function confirmMessages(o) {
   ] }] : []
   const flex = {
     type: 'flex',
-    altText: str('ร้านยืนยันออเดอร์ ' + o.no + ' แล้ว' + (noTotal ? '' : ' ยอดรวม ฿' + money(o.total)), 380),
+    altText: str('แอดมินยืนยันออเดอร์ ' + o.no + ' แล้ว' + (noTotal ? '' : ' ยอดรวม ฿' + money(o.total)), 380),
     contents: {
       type: 'bubble',
       header: {
         type: 'box', layout: 'vertical', backgroundColor: '#12335F', paddingAll: '16px',
         contents: [
-          { type: 'text', text: 'ร้านยืนยันออเดอร์แล้ว ✓', color: '#FFFFFF', weight: 'bold', size: 'lg' },
+          { type: 'text', text: 'แอดมินยืนยันแล้ว ✓', color: '#FFFFFF', weight: 'bold', size: 'lg' },
           { type: 'text', text: 'NATTA GROUP', color: '#F4C542', size: 'xs', margin: 'xs' },
         ],
       },
@@ -304,7 +304,7 @@ export function confirmMessages(o) {
   const text = {
     type: 'text',
     text: str(
-      'ร้านยืนยันออเดอร์แล้ว ✓\nเลขที่ ' + o.no + '\n' + meta.join('\n') + (meta.length ? '\n' : '') +
+      'แอดมินยืนยันแล้ว ✓\nเลขที่ ' + o.no + '\n' + meta.join('\n') + (meta.length ? '\n' : '') +
       (note ? 'ข้อความจากร้าน: ' + note + '\n' : '') +
       (o.lines || []).slice(0, 20).map((l) => custLine(l, hide, o.grades, kids)).join('\n') +
       (noTotal ? '' : '\nรวมทั้งสิ้น ฿' + money(o.total)) + '\n' + foot,

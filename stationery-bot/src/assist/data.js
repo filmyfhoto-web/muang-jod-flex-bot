@@ -173,6 +173,7 @@ export default {
     }
   ],
   "schoolSupplies": {
+    "enabled": false,
     "label": "อุปกรณ์การเรียน 2-69",
     "keywords": [
       "อุปกรณ์การเรียน",

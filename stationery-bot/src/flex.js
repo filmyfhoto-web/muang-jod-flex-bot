@@ -345,7 +345,7 @@ export function notifyCard(shop, { reason, title, customerName, customerPhoto, c
           { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: who },
           wants,
           ...(said ? [text(`“${said}”`, { size: 'sm', color: pal(shop).ink })] : []),
-          text('ตอบในแอป LINE Official Account ของร้าน (ไม่ใช่ห้องแชทนี้)', { size: 'xs', color: pal(shop).muted }),
+          text('ตอบในหน้าแชตลูกค้าของระบบ (ไม่ใช่ห้องแชทนี้)', { size: 'xs', color: pal(shop).muted }),
         ],
       },
       ...(link
@@ -415,7 +415,7 @@ export function pickListCard(shop, { customerName, customerPhoto, items, more = 
           { type: 'box', layout: 'vertical', spacing: 'sm', contents: rows },
           ...(more > 0 ? [text(`…และอีก ${more} รายการ ดูทั้งหมดในแชท`, { size: 'xs', color: P.muted })] : []),
           ...(note ? [text(`“${clip(note, 120)}”`, { size: 'sm', color: P.ink })] : []),
-          text('ตอบในแอป LINE Official Account ของร้าน (ไม่ใช่ห้องแชทนี้)', { size: 'xs', color: P.muted }),
+          text('ตอบในหน้าแชตลูกค้าของระบบ (ไม่ใช่ห้องแชทนี้)', { size: 'xs', color: P.muted }),
         ],
       },
       ...(buttons.length ? { footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: buttons } } : {}),

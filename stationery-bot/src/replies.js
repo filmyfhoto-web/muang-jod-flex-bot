@@ -30,7 +30,9 @@ const askSchool = (shop, text) => ({
 // school they are from, so a bare school name is read as the answer.
 // Returns { messages, awaitingSchool } — the caller remembers the flag.
 export function buildReply(text, shop, session = {}) {
-  const cfg = shop.schoolSupplies;
+  // schoolSupplies.enabled = false (data/shop.json) switches the school-supplies topic off:
+  // no "which school?" question and no school link
+  const cfg = shop.schoolSupplies?.enabled === false ? null : shop.schoolSupplies;
 
   // "ขอบคุณ" ends whatever was in progress, including a pending "which school?"
   if (isThanks(text, (shop.contact?.people ?? []).map((p) => p.name))) return thanksReply(shop);
