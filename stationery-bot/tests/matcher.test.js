@@ -12,6 +12,8 @@ const real = JSON.parse(readFileSync(new URL('../data/shop.json', import.meta.ur
 const shop = { ...real, productsEnabled: true, faq: real.faq.map((f) => ({ ...f, enabled: true })) };
 // the "sorry, I don't understand" card is only built when replyOnlyKnown is switched off
 const chatty = { ...shop, replyOnlyKnown: false };
+// the school-supplies topic is switched off in the shipped file; the school tests below switch its logic back on
+const schoolOn = { ...shop, schoolSupplies: { ...shop.schoolSupplies, enabled: true } };
 
 test('product by alias', () => {
   const r = matchIntent('ปากกาลูกลื่นราคาเท่าไหร่คะ', shop);
@@ -58,15 +60,13 @@ test('faq and fallback are flex cards', () => {
   assert.equal(buildReply('xyz', chatty).messages[0].type, 'flex');
 });
 
-test('supplies button only asks which school — no school list, no link', () => {
+test('school supplies are switched off: no "which school?" question, no school link', () => {
+  assert.equal(real.schoolSupplies.enabled, false);
   const r = buildReply('อุปกรณ์การเรียน 2-69', shop);
-  assert.equal(r.awaitingSchool, true);
-  assert.equal(r.messages.length, 1);
-  assert.equal(r.messages[0].type, 'text');
-  assert.match(r.messages[0].text, /โรงเรียนไหน/);
-  assert.equal(r.messages[0].quickReply, undefined);
+  assert.equal(r.awaitingSchool, false);
+  assert.ok(!JSON.stringify(r).includes('โรงเรียนไหน'));
   const out = JSON.stringify(r);
-  assert.ok(!shop.schoolSupplies.schools.some((s) => out.includes(s.link) || out.includes(s.name)));
+  assert.ok(!real.schoolSupplies.schools.some((s) => out.includes(s.link) || out.includes(s.name)));
 });
 
 test('every school resolves to its own link however the customer writes it', () => {
@@ -76,7 +76,7 @@ test('every school resolves to its own link however the customer writes it', () 
     const variants = [sc.name, short, bare, `ร.ร.${short}`, `ร.ร. ${short}`, `รร${short}`, `รร ${short}`, `รร.${short}`,
       `${short} ค่ะ`, `อยู่โรงเรียน${short}ค่ะ`, `ร.ร.${bare}`];
     for (const typed of variants) {
-      const r = buildReply(typed, shop, { awaitingSchool: true });
+      const r = buildReply(typed, schoolOn, { awaitingSchool: true });
       assert.equal(r.awaitingSchool, false, typed);
       assert.ok(JSON.stringify(r.messages[0]).includes(sc.link), typed);
     }
@@ -85,7 +85,7 @@ test('every school resolves to its own link however the customer writes it', () 
 
 test('a distinctive part of a name is enough; an ambiguous one is not guessed', () => {
   const link = (t) => {
-    const r = buildReply(t, shop, { awaitingSchool: true });
+    const r = buildReply(t, schoolOn, { awaitingSchool: true });
     return r.awaitingSchool ? null : JSON.stringify(r.messages[0]);
   };
   assert.match(link('ไตรมิตร'), /bc2m4/);
@@ -106,7 +106,7 @@ test('all school links are https and unique', () => {
 });
 
 test('school named together with supplies → link straight away', () => {
-  const r = buildReply('ขอรายการอุปกรณ์ บ้านปางกอม', shop);
+  const r = buildReply('ขอรายการอุปกรณ์ บ้านปางกอม', schoolOn);
   assert.match(JSON.stringify(r.messages[0]), /dcbt7/);
 });
 
@@ -115,10 +115,10 @@ test('school name alone, not asked → link is not sent', () => {
 });
 
 test('unknown school while asked → ask again; other topics still work', () => {
-  const again = buildReply('โรงเรียนอะไรไม่รู้', shop, { awaitingSchool: true });
+  const again = buildReply('โรงเรียนอะไรไม่รู้', schoolOn, { awaitingSchool: true });
   assert.equal(again.awaitingSchool, true);
   assert.match(again.messages[0].text, /ยังไม่พบ/);
-  const faq = buildReply('ร้านเปิดกี่โมง', shop, { awaitingSchool: true });
+  const faq = buildReply('ร้านเปิดกี่โมง', schoolOn, { awaitingSchool: true });
   assert.equal(faq.awaitingSchool, false);
   assert.equal(faq.messages[0].type, 'flex');
 });
@@ -165,7 +165,7 @@ test('every button label fits LINE (<=20) and sends a message the bot understand
   const card = buildReply('สวัสดี', shop).messages[0];
   const buttons = card.contents.footer.contents.map((b) => b.action);
   for (const a of buttons) assert.ok(a.label.length <= 20, a.label);
-  assert.equal(buildReply('อุปกรณ์การเรียน 2-69', shop).awaitingSchool, true); // typed now: no longer a topic button
+  assert.equal(buildReply('อุปกรณ์การเรียน 2-69', shop).awaitingSchool, false); // switched off in shop.json
   const chips = buildReply('ปากกา', shop).messages[0].quickReply.items;
   for (const c of chips) assert.ok(c.action.label.length <= 20, c.action.label);
 });
@@ -208,17 +208,12 @@ test('with a public address: a picture in the corner of every card header', () =
   assert.equal(heroUrl(buildReply('xyz', { ...withPics, replyOnlyKnown: false }).messages[0]), 'https://bot.example/assets/admin.png'); // fallback card
 
   assert.equal(heroUrl(buildReply('สั่งของ', withPics).messages[0]), 'https://bot.example/assets/order.png');
-  assert.equal(heroUrl(buildReply('อุปกรณ์การเรียน 2-69', withPics).messages[0]), 'https://bot.example/assets/ask.png');
-  const link = buildReply('บ้านกอก', withPics, { awaitingSchool: true }).messages[0];
-  assert.equal(heroUrl(link), 'https://bot.example/assets/school.png');
-  assert.match(JSON.stringify(link), /qeujy/);
 });
 
 test('without a public address nothing breaks: no pictures, plain header and text', () => {
   const greet = buildReply('สวัสดี', shop).messages[0];
   assert.equal(heroUrl(greet), undefined);
   assert.ok(greet.contents.header);
-  assert.equal(buildReply('อุปกรณ์การเรียน 2-69', shop).messages[0].type, 'text');
 });
 
 test('every picture the cards point at exists in public/ and is a PNG with transparency', () => {
@@ -268,7 +263,7 @@ test('pastel theme: cream paper (no coloured header band), pastel topic buttons,
     buildReply('สวัสดี', shop).messages[0].contents,
     buildReply('ร้านเปิดกี่โมง', shop).messages[0].contents,
     buildReply('ไฮไลท์', shop).messages[0].contents,
-    buildReply('บ้านกอก', shop, { awaitingSchool: true }).messages[0].contents,
+    buildReply('บ้านกอก', schoolOn, { awaitingSchool: true }).messages[0].contents,
   ];
   for (const b of bubbles) {
     for (const k of ['header', 'hero', 'body', 'footer']) assert.equal(b.styles[k].backgroundColor, t.cream, k);

@@ -170,6 +170,7 @@
     }
   ],
   "schoolSupplies": {
+    "enabled": false,
     "label": "อุปกรณ์การเรียน 2-69",
     "keywords": [
       "อุปกรณ์การเรียน",
@@ -359,8 +360,8 @@
     "burstSeconds": 6,
     "sessionAsk": true,
     "sessionGapHours": 4,
-    "chatLinkTemplate": "https://chat.line.biz/Ua2a7bf2be3ad317480e20a51f532a766?openExternalBrowser=1",
-    "chatLinkLabel": "เปิดแอปตอบลูกค้า",
+    "chatLinkTemplate": "https://admin.nattagroup.com/#saleorders",
+    "chatLinkLabel": "เปิดแชตตอบลูกค้า",
     "alertEveryHours": 5,
     "pictureReplyMinutes": 10,
     "documentWords": ["ส่งเอกสารโครงการ", "เอกสารโครงการ"],
@@ -382,6 +383,11 @@
     "pilotUserIds": ["U4f9825c8c6430b03ed959b81ebb9f07e"],
     "teamCard": { "mode": "on" },
     "card": { "mode": "on", "payNote": "" }
+  },
+  "webCards": {
+    "mode": "on",
+    "since": "2026-12-04T06:00:00+00:00",
+    "pilotUserIds": ["U4f9825c8c6430b03ed959b81ebb9f07e"]
   },
   "chatDrafts": {
     "mode": "off",
@@ -419,12 +425,11 @@
     "selected": true,
     "image": "assets/richmenu.png",
     "height": 1301,
-    "rows": [{ "top": 150, "columns": 3 }, { "top": 804, "columns": 2 }],
+    "rows": [{ "top": 150, "columns": 3 }, { "top": 804, "columns": 1 }],
     "areas": [
       { "label": "คุยกับแอดมิน", "postback": "talk-admin", "text": "คุยกับแอดมิน", "displayText": "ต้องการคุยกับแอดมิน", "openKeyboard": true },
       { "label": "สั่งสินค้าจัดของ", "uri": "https://www.nattagroup.com" },
       { "label": "สั่งสินค้าออกเอกสาร", "uri": "https://www.nattagroup.com/#order-docs", "text": "ส่งเอกสารโครงการ" },
-      { "label": "อุปกรณ์การเรียน", "uri": "https://www.nattagroup.com/#school" },
       { "label": "บริการงานพิมพ์", "uri": "https://www.nattagroup.com/#services" }
     ]
   },

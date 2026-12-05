@@ -36,7 +36,8 @@ const askSchool = (shop, text) => ({
 // answer order produced the reply (thanks, school, school-ask, off, ask, order, contact, products, faq, rule,
 // greeting, fallback), `matched` the rule when one did.
 export function buildReply(text, shop, session = {}) {
-  const cfg = shop.schoolSupplies;
+  // schoolSupplies.enabled = false (data.js) switches the school topic off: no "which school?" question, no school link
+  const cfg = shop.schoolSupplies?.enabled === false ? null : shop.schoolSupplies;
 
   // "ขอบคุณ" ends whatever was in progress, including a pending "which school?"
   if (isThanks(text, (shop.contact?.people ?? []).map((p) => p.name))) return { ...thanksReply(shop), stage: 'thanks' };

@@ -101,16 +101,16 @@ test('each person has a name and a well-formed LINE user id (U + 32 hex), all di
 test('chat links come only from a template the shop sets; none by default', () => {
   assert.equal(chatLink('UBOT', 'UCUST', undefined), null);
   assert.equal(chatLink('UBOT', 'UCUST', ''), null);
-  assert.equal(shop.contact.chatLinkTemplate, 'https://chat.line.biz/Ua2a7bf2be3ad317480e20a51f532a766?openExternalBrowser=1');
+  assert.equal(shop.contact.chatLinkTemplate, 'https://admin.nattagroup.com/#saleorders'); // the alerts open NATTA CHAT, not the OA app
   assert.equal(chatLink('UBOT', 'UCUST', 'https://x.example/{bot}/chat/{customer}'), 'https://x.example/UBOT/chat/UCUST');
   assert.equal(chatLink(undefined, 'UCUST', 'https://x.example/{bot}/chat/{customer}'), null);
   assert.equal(chatLink('UBOT', 'anon', 'https://x.example/{customer}'), null);
   assert.equal(chatLink(null, 'UCUST', 'https://x.example/c/{customer}'), 'https://x.example/c/UCUST');
 });
 
-test('without a link the notification says where to answer: in the OA app', () => {
+test('without a link the notification says where to answer: in NATTA CHAT', () => {
   const t = notificationText({ customer: 'สมชาย', contact: { name: 'ฟิล์ม' }, said: 'ทดสอบ', link: null });
-  assert.match(t, /แอป LINE Official Account/);
+  assert.match(t, /หน้าแชตลูกค้าของระบบ/);
   assert.match(t, /ไม่ใช่ห้องแชทนี้/);
   const withLink = notificationText({ customer: 'x', contact: null, said: '', link: 'https://x.example/c/1' });
   assert.match(withLink, /https:\/\/x\.example\/c\/1/);

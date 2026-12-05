@@ -9,13 +9,15 @@ import { applyHoliday, createNoticeTracker } from '../src/holiday.js';
 
 const shop = JSON.parse(readFileSync(new URL('../data/shop.json', import.meta.url), 'utf8'));
 const demo = { ...shop, productsEnabled: true, faq: shop.faq.map((f) => ({ ...f, enabled: true })) };
+// the school-supplies topic is switched off in the shipped file; the school test below switches its logic back on
+const schoolOn = { ...shop, schoolSupplies: { ...shop.schoolSupplies, enabled: true } };
 
 test('shipped config answers only what it knows', () => {
   assert.equal(shop.replyOnlyKnown, true);
 });
 
 test('text the shop has no answer for gets no reply at all', () => {
-  for (const t of ['xyz', 'มีเวลาว่างไหม', 'ช่วยหน่อยครับพี่', 'ราคาเท่าไหร่', '555', 'ok',
+  for (const t of ['xyz', 'มีเวลาว่างไหม', 'ช่วยหน่อยครับพี่', 'ราคาเท่าไหร่', '555', 'ok', 'อุปกรณ์การเรียน 2-69',
     // answers that exist but are switched off until the shop has real data for them
     'ปากกา', 'ดินสอ', 'โอนยังไง', 'ค่าส่งเท่าไหร่', 'ขอใบเสร็จ']) {
     const r = buildReply(t, shop);
@@ -25,7 +27,7 @@ test('text the shop has no answer for gets no reply at all', () => {
 });
 
 test('everything that is set up with real data still answers', () => {
-  const known = ['สวัสดีค่ะ', 'ร้านเปิดกี่โมง', 'สั่งของ', 'ที่ตั้งร้าน', 'อุปกรณ์การเรียน 2-69', 'ขอบคุณค่ะ', 'เมนู'];
+  const known = ['สวัสดีค่ะ', 'ร้านเปิดกี่โมง', 'สั่งของ', 'ที่ตั้งร้าน', 'ขอบคุณค่ะ', 'เมนู'];
   for (const t of known) assert.ok(buildReply(t, shop).messages.length > 0, t);
 });
 
@@ -54,7 +56,7 @@ test('location: real shop name and a Google Maps button, no made-up address', ()
 });
 
 test('in the middle of "which school?", an unknown name is still answered (asked again)', () => {
-  const r = buildReply('โรงเรียนอะไรไม่รู้', shop, { awaitingSchool: true });
+  const r = buildReply('โรงเรียนอะไรไม่รู้', schoolOn, { awaitingSchool: true });
   assert.ok(r.messages.length > 0);
   assert.equal(r.awaitingSchool, true);
 });

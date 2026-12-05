@@ -30,13 +30,13 @@ const fakeLine = ({ menus = [], defaultId = null, failOn = null } = {}) => {
   return { fetchImpl, calls, seen: () => calls.map((c) => `${c.method} ${c.url}`) };
 };
 
-test('the shop menu is two rows of equal tappable buttons (3 above, 2 below), open by default, inside LINE\'s limits', () => {
+test('the shop menu is two rows of equal tappable buttons (3 above, 1 full-width below), open by default, inside LINE\'s limits', () => {
   const m = buildRichMenu(shop);
   assert.deepEqual(m.size, { width: 2500, height: 1301 });
   assert.ok(m.size.height >= 250 && m.size.width / m.size.height >= 1.45); // LINE's rule for the size of a menu
   assert.equal(m.selected, true);
   assert.ok([...m.chatBarText].length <= 14);
-  assert.equal(m.areas.length, 5);
+  assert.equal(m.areas.length, 4);
   const rows = [m.areas.slice(0, 3), m.areas.slice(3)];
   for (const row of rows) {
     let x = 0;
@@ -52,7 +52,7 @@ test('the shop menu is two rows of equal tappable buttons (3 above, 2 below), op
     assert.equal(x, WIDTH); // each row covers the whole width
   }
   assert.deepEqual(rows[0].map((a) => a.bounds.width), [833, 833, 834]);
-  assert.deepEqual(rows[1].map((a) => a.bounds.width), [1250, 1250]);
+  assert.deepEqual(rows[1].map((a) => a.bounds.width), [2500]);
   assert.equal(rows[0][0].bounds.y, 150); // the title strip is not tappable
   assert.equal(rows[1][0].bounds.y, rows[0][0].bounds.y + rows[0][0].bounds.height); // the second row starts where the first ends …
   assert.equal(rows[1][0].bounds.y + rows[1][0].bounds.height, m.size.height); // … and runs to the bottom of the picture
@@ -69,8 +69,8 @@ test('without `rows` the menu is still one row of equal columns under a title st
   ]);
 });
 
-test('the five buttons: talk to an admin (keyboard opens, the bot asks who) · order for picking · order with documents · school-supplies page · print-service page', () => {
-  const [chat, order, docs, gear, print] = buildRichMenu(shop).areas.map((a) => a.action);
+test('the four buttons: talk to an admin (keyboard opens, the bot asks who) · order for picking · order with documents · print-service page', () => {
+  const [chat, order, docs, print] = buildRichMenu(shop).areas.map((a) => a.action);
   // the first one sends no message of its own: LINE opens the keyboard and shows "ต้องการคุยกับแอดมิน" as the customer's bubble;
   // the bot gets a postback and answers it as the words "คุยกับแอดมิน" (tests/menu-postback-e2e.test.js runs that on the real server)
   assert.equal(chat.type, 'postback');
@@ -90,12 +90,7 @@ test('the five buttons: talk to an admin (keyboard opens, the bot asks who) · o
   assert.equal(buildReply(shop.richMenu.areas[0].text, shop, {}).needsPhotos, true);
   assert.equal(buildReply(docsWords, shop, {}).needsPhotos, true);
   assert.equal(buildReply(docsWords, shop, {}).askText, shop.contact.documentAsk);
-  // the two web pages of the shop's site: the school shop page (#school, the owner's link of 6 Nov: pick the school, then order its supplies) and the print services
-  assert.deepEqual([gear.type, gear.label], ['uri', 'อุปกรณ์การเรียน']);
-  assert.equal(new URL(gear.uri).origin, 'https://www.nattagroup.com');
-  assert.equal(new URL(gear.uri).pathname, '/');
-  assert.equal(new URL(gear.uri).hash, '#school');
-  assert.ok(/^[\x20-\x7e]+$/.test(gear.uri)); // plain ASCII: nothing for LINE to mis-encode
+  // the web page of the shop's print services (the bottom button, full width)
   assert.deepEqual([print.type, print.label, print.uri], ['uri', 'บริการงานพิมพ์', 'https://www.nattagroup.com/#services']);
 });
 
