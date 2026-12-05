@@ -27,6 +27,7 @@ import { makeDraft } from '../utils/jobDraft.js';
 import { extractDueDate } from '../utils/thaiDate.js';
 import { saveAttachment, listJobImages, signedImageUrl } from '../services/attachmentService.js';
 import { push } from '../services/lineService.js';
+import { sendJobToChat } from '../services/chatBridge.js';
 import { receiptFlex } from '../flex/receiptFlex.js';
 import { receiptUrl } from '../flex/billFlex.js';
 import { withShopKey } from '../utils/receiptLink.js';
@@ -1139,6 +1140,9 @@ export function createApiRouter(deps = {}) {
       // looks the same wherever it was jotted, and the chat stays the record.
       const failed = files.length - attached;
       await announce(req.profile, job, failed, receipt?.shopUrl || null);
+
+      // จดครั้งเดียว — ส่งใบเดียวกันไปเปิดเป็นออเดอร์ในแอปแชต (ไม่ตั้งค่า = ข้าม, พังก็ไม่กระทบการจด)
+      await (deps.sendToChat || sendJobToChat)(job, { ...draft, items }).catch(() => {});
 
       logger.info('api.job_created', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
       res.status(201).json({
