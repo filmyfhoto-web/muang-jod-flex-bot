@@ -91,9 +91,16 @@
   .rowpic:hover { opacity: 1; }
   .rowman { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 4px; opacity: .75; cursor: pointer; padding: 0; }
   .rowman:hover { opacity: 1; }
+  /* 🗑 ลบงาน (ร้านขอ 6 ธ.ค. 69 "เพิ่มตัวลบหน่อยค่ะ") — ยกเลิกแบบนิ่มท่อเดียวกับ
+     ปุ่ม ✕ ในแชต · เจ้าของร้านเท่านั้น (สมาชิกทีมถูกซ่อนด้วย .member ที่ body) */
+  .rowdel { border: 0; background: none; font: inherit; font-size: 13px; margin-left: 2px; opacity: .6; cursor: pointer; padding: 0; }
+  .rowdel:hover { opacity: 1; }
+  .member .rowdel { display: none; }
   /* [4 ธ.ค. 69] ร้านขอ "ใส่ตัวแก้ไขไว้ด้านหลัง" — ปุ่มทั้งชุดย้ายไปท้ายแถว คอลัมน์เลขงานโล่ง */
   .c-act { white-space: nowrap; text-align: center; }
-  .c-act .rowman, .c-act .rowcalc, .c-act .rowpic { margin: 0 2px; font-size: 15px; }
+  /* [6 ธ.ค. 69] ไอคอนตัวที่สี่ (🗑) ทำตารางล้นจอ 1280 ไป 11px — ลดขนาดไอคอน
+     1px กับช่องหมายเหตุ 6px แล้ววัดด้วย shot-grid ได้ 0/0 เท่าเดิม */
+  .c-act .rowman, .c-act .rowcalc, .c-act .rowpic, .c-act .rowdel { margin: 0 1px; font-size: 14px; }
   /* โมดัลจัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69) */
   .jobman { position: fixed; inset: 0; z-index: 70; background: rgba(31, 43, 69, .55);
     display: flex; align-items: flex-start; justify-content: center; padding: 20px 14px; overflow: auto; }
@@ -154,7 +161,7 @@
   #grid { min-width: 1060px; }
   td.c-cust input { min-width: 225px; }
   td.c-title input { min-width: 177px; }
-  td.c-note input { min-width: 140px; }
+  td.c-note input { min-width: 134px; } /* [6 ธ.ค. 69] เฉือน 6px ให้ที่ปุ่ม 🗑 — probe 0/0 */
   td.c-stat select { min-width: 106px; } /* ป้ายยาวสุด เตรียมไฟล์/รับเงินแล้ว ต้องไม่ขาด */
   td .subfield input, td .subfield select, td .subfield .lz { font-size: 12px; color: var(--sub); padding: 1px 0 0; }
   td.late input[type="date"] { color: var(--red); font-weight: 700; }
@@ -216,6 +223,7 @@
     #grid .rowcalc { font-size: 17px; margin-left: 8px; opacity: 1; padding: 2px 4px; }
     #grid .rowpic { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .rowman { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
+    #grid .rowdel { font-size: 17px; margin-left: 6px; opacity: 1; padding: 2px 4px; }
     #grid .c-rec { order: 20; text-align: right; font-size: 12px; padding: 3px 0 0; }
     #grid .c-cust { order: 30; grid-column: 1 / -1; } /* เบอร์ซ้อนอยู่ในนี้แล้ว */
     #grid .c-title { order: 40; grid-column: 1 / -1; }
@@ -225,7 +233,7 @@
     #grid .c-ful { order: 80; }
     #grid .c-note { order: 90; grid-column: 1 / -1; }
     #grid .c-act { order: 95; grid-column: 1 / -1; text-align: left; }
-    #grid .c-act .rowman, #grid .c-act .rowcalc, #grid .c-act .rowpic { font-size: 18px; margin: 2px 10px 0 0; opacity: 1; }
+    #grid .c-act .rowman, #grid .c-act .rowcalc, #grid .c-act .rowpic, #grid .c-act .rowdel { font-size: 18px; margin: 2px 10px 0 0; opacity: 1; }
     #grid .c-add { order: 100; grid-column: 1 / -1; }
     #grid .c-pad { display: none; }
     #grid tr.newrow .c-no { color: var(--gold); font-weight: 800; }
@@ -540,7 +548,7 @@ function rowHtml(j) {
       <td class="c-due${late ? ' late' : ''}" data-l="นัดส่ง · รับแบบ"><input data-k="due_date" type="date" value="${esc(j.due || '')}" /><div class="subfield">${lazy('fulfillment', d?.fulfillment)}</div></td>
       <td class="c-stat" data-l="สถานะ">${statSelect(j)}</td>
       <td class="c-note" data-l="หมายเหตุ">${lazy('note', d?.note, 'หมายเหตุ')}</td>
-      <td class="c-act ro no" data-l="แก้ไข"><button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button></td>
+      <td class="c-act ro no" data-l="แก้ไข"><button type="button" class="rowman" data-man title="จัดการงาน — สถานะ · เงิน · ใบแจ้งยอด/ใบเสร็จ">✏️</button><a class="rowcalc" href="${esc(priceQ)}" title="คิดราคางานนี้">🧮</a><button type="button" class="rowpic" data-pic title="ดูใบงานเป็นรูป ส่งให้ลูกค้าได้">🖼</button><button type="button" class="rowdel" data-del title="ลบงานนี้ (ยกเลิก)">🗑</button></td>
     </tr>`;
 }
 
@@ -570,7 +578,7 @@ async function loadPayStates() {
     paintTabCounts();
     if (payTab) paintJobs(); // แท็บเงินเปิดอยู่ — กรองใหม่ตามกองล่าสุด
   } catch (err) {
-    if (err.status === 403) { isMember = true; return; }
+    if (err.status === 403) { isMember = true; document.body.classList.add('member'); return; }
     // โหลดพังเงียบ ๆ ได้ — แท็บเงินแค่ยังไม่ขึ้น ตารางหลักไม่กระทบ
   }
 }
@@ -609,7 +617,8 @@ async function loadLedger() {
     $('#d-got').textContent = thb(led.total);
     $('#d-owe').textContent = thb(led.carry?.owed);
   } catch (err) {
-    if (err.status === 403) { isMember = true; return; } // สมาชิกทีม — เงินไม่ใช่ของหน้านี้
+    // ติดคลาสที่ body ด้วย — ปุ่ม 🗑 ซ่อนด้วย CSS ทันทีไม่ต้องรอ repaint รอบไหน
+    if (err.status === 403) { isMember = true; document.body.classList.add('member'); return; } // สมาชิกทีม — เงินไม่ใช่ของหน้านี้
     // โหลดพังขีดไว้ ไม่เดาตัวเลขเงิน
   }
   for (const el of document.querySelectorAll('.dash .money')) el.hidden = false;
@@ -1140,8 +1149,33 @@ async function addJob() {
 }
 
 /* ── สายอีเวนต์ ── */
+/* 🗑 ลบงาน (ร้านขอ 6 ธ.ค. 69 "เพิ่มตัวลบหน่อยค่ะ") — ท่อเดิมของปุ่ม ✕ ในแชต:
+ * POST /jobs/:id/cancel = ยกเลิกแบบนิ่ม (status cancelled) งานหายจากคิว/ตาราง/
+ * ยอดรอเก็บ แต่ประวัติยังอยู่ และเลขงานเดิมไม่ถูกเวียนกลับมาใช้ */
+async function delJob(id) {
+  const j = jobs.find((x) => x.id === id);
+  if (!j) return;
+  const who = [j.no, j.customer || j.title].filter(Boolean).join(' · ');
+  if (!confirm(`ลบงาน ${who || 'ใบนี้'} เลยนะคะ?\nงานจะถูกยกเลิกและหายจากตาราง`)) return;
+  try {
+    await api('/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+  } catch (err) {
+    return toast(err.status === 403 ? 'ลบงานได้เฉพาะเจ้าของร้านค่ะ' : (err.message || 'ลบไม่สำเร็จค่ะ ลองใหม่นะคะ'), true);
+  }
+  jobs = jobs.filter((x) => x.id !== id);
+  paintJobs();
+  loadLedger();     // แดชบอร์ด/ยอดรอเก็บขยับตาม
+  loadPayStates();  // ตัวนับแท็บเงินขยับตาม
+  toast(`ลบงาน ${j.no || ''} แล้วค่ะ 🗑`);
+}
+
 $('#rows').addEventListener('click', (e) => {
   if (e.target.id === 'n-add') return addJob();
+  if (e.target.matches('[data-del]')) {
+    const id = e.target.closest('tr')?.dataset.id;
+    if (id) delJob(id);
+    return;
+  }
   if (e.target.matches('[data-pic]')) {
     const id = e.target.closest('tr')?.dataset.id;
     if (id) openJobImg(id);
