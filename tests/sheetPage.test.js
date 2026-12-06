@@ -81,7 +81,8 @@ test('ตารางใบงาน: ตัวหนังสือ เบอ�
   assert.ok(page.includes('#grid { min-width: 1060px; }'), 'พอดีจอคอมทั่วไปโดยไม่เลื่อน');
   assert.ok(page.includes('td.c-cust input { min-width: 225px; }'));
   assert.ok(page.includes('td.c-title input { min-width: 177px; }'));
-  assert.ok(page.includes('td.c-note input { min-width: 140px; }'));
+  // [6 ธ.ค. 69] เฉือนหมายเหตุ 140→134 ให้ที่ปุ่ม 🗑 ตัวที่สี่ — probe กลับมา 0/0
+  assert.ok(page.includes('td.c-note input { min-width: 134px; }'));
   assert.ok(page.includes('td.c-stat select { min-width: 106px; }'), 'ป้ายสถานะยาวสุดต้องไม่ขาด');
   assert.ok(page.includes('<th>ลูกค้า · เบอร์</th>') && page.includes('<th>นัดส่ง · รับแบบ</th>'), 'หัวคอลัมน์ควบ');
   assert.ok(!page.includes('<th>เบอร์</th>') && !page.includes('<th>รับงานแบบ</th>'), 'คอลัมน์เดี่ยวเดิมต้องไม่เหลือ');
@@ -135,7 +136,8 @@ test('ตารางใบงาน: ครบตามภาพต้นแบ
   assert.ok(page.includes("await api('/ledger')"));
   assert.ok(!/api\('\/ledger'[^)]*method/.test(page), 'เส้นเงินเป็นการอ่านอย่างเดียว');
   // [4 ธ.ค. 69] 403 เดิมแค่ return — ตอนนี้จำไว้ใน isMember ด้วย ให้โมดัลจัดการงานซ่อนส่วนเงินตาม
-  assert.ok(page.includes('if (err.status === 403) { isMember = true; return; }'), 'ทีมไม่เห็นแผ่นเงิน');
+  // [6 ธ.ค. 69] จุด 403 ติดคลาส .member ที่ body ด้วย — ปุ่ม 🗑 ซ่อนทันทีด้วย CSS
+  assert.ok(page.includes("if (err.status === 403) { isMember = true; document.body.classList.add('member'); return; }"), 'ทีมไม่เห็นแผ่นเงิน');
   // ทางลัดเทสต์ ?e2e-token เป็นของสโมคเท่านั้น — เซิร์ฟเวอร์ยังตรวจโทเคนจริงทุกคำขอ
   assert.ok(page.includes("get('e2e-token')"));
 });
@@ -241,4 +243,25 @@ test('ตารางใบงาน: เรียลไทม์ — ดึง�
   assert.ok(page.includes("['n-cust', 'n-phone', 'n-title', 'n-due'].some"));
   // วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยนจริง
   assert.ok(page.includes('if (snap !== liveSnap)'));
+});
+
+test('ตารางใบงาน: ปุ่ม 🗑 ลบงานท้ายแถว — ยกเลิกแบบนิ่มท่อเดิม เจ้าของร้านเท่านั้น (ร้านขอ 6 ธ.ค. 69)', () => {
+  /* "เพิ่มตัวลบหน่อยค่ะ" — พฤติกรรมกดจริง (ยืนยัน → แถวหาย → แดชบอร์ด/แท็บเงิน
+   * ขยับ) อยู่ใน sheet-smoke · เส้นหลังบ้านคือ POST /jobs/:id/cancel ตัวเดิมของ
+   * ปุ่ม ✕ ในแชต (ยกเลิกแบบนิ่ม ประวัติอยู่ เลขงานไม่ถูกเวียนกลับมาใช้) */
+  assert.ok(page.includes('class="rowdel" data-del'), 'ปุ่ม 🗑 ประจำแถว');
+  assert.ok(page.includes("api('/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST' })"), 'ท่อยกเลิกเดิม ไม่มีเส้นลบใหม่');
+  assert.ok(page.includes('งานจะถูกยกเลิกและหายจากตาราง'), 'มี confirm กันมือลั่น');
+  // ลบแล้วหน้าตามความจริงทันที: แถวหาย ยอดแดชบอร์ด/ตัวนับแท็บเงินคิดใหม่
+  assert.ok(page.includes('jobs = jobs.filter((x) => x.id !== id)'));
+  const delBody = page.slice(page.indexOf('async function delJob'), page.indexOf("$('#rows').addEventListener('click'"));
+  assert.ok(delBody.includes('paintJobs()') && delBody.includes('loadLedger()') && delBody.includes('loadPayStates()'));
+  // สมาชิกทีมไม่เห็นปุ่ม (route กัน 403 อีกชั้นอยู่แล้ว) — ซ่อนด้วยคลาสที่ body
+  // ไม่ต้องรอ repaint รอบไหน
+  assert.ok(page.includes('.member .rowdel { display: none; }'));
+  assert.ok(page.includes("document.body.classList.add('member')"));
+  assert.ok(page.includes('ลบงานได้เฉพาะเจ้าของร้านค่ะ'), 'เผื่อหลุดถึงเซิร์ฟเวอร์ก็บอกตรง ๆ');
+  // มือถือ: ปุ่มใหญ่พอแตะ เหมือนชุด ✏️🧮🖼
+  assert.ok(page.includes('#grid .rowdel { font-size: 17px'));
+  assert.ok(page.includes('#grid .c-act .rowman, #grid .c-act .rowcalc, #grid .c-act .rowpic, #grid .c-act .rowdel'));
 });
