@@ -128,3 +128,17 @@ test('real server: a plain "ยืนยัน" without an order number is not t
   await h.settle(700);
   assert.equal(h.replies().some((c) => THANKS.test(JSON.stringify(c.body.messages))), false);
 });
+
+test('real server: the edit button text gets a reply that asks for the change in writing, and the admins are told', async (t) => {
+  const h = await harness();
+  t.after(h.stop);
+  const r = await h.post(h.text('✏️ ขอแก้ไขออเดอร์ ORD-2569-00010'));
+  assert.equal(r.status, 200);
+  const reply = await h.until(() => h.replies()[0]);
+  const json = JSON.stringify(reply.body.messages);
+  assert.match(json, /รับคำขอแก้ไขออเดอร์ ORD-2569-00010 แล้วค่ะ/);
+  assert.match(json, /พิมพ์มาได้เลยค่ะ ต้องการแก้ไขตรงไหนคะ/);
+  assert.doesNotMatch(json, /ต้องการติดต่อใครคะ/);
+  const alert = await h.until(() => h.lineCalls.find((c) => c.path.startsWith('/v2/bot/message/push') && /ลูกค้าขอแก้ไขออเดอร์ ORD-2569-00010/.test(JSON.stringify(c.body))));
+  assert.ok(alert);
+});
