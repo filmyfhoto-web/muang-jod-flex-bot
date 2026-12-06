@@ -31,7 +31,7 @@ import { createAppFlow } from './app/flow.js';
 import { sameAdmin } from './app/names.js';
 import { createAssistStage } from './assist-stage.js';
 import { createSaleChat } from './salechat/index.js';
-import { parseConfirmText } from './salechat/card.js';
+import { parseConfirmText, parseEditText } from './salechat/card.js';
 import { saleChatFromEnv, saleChatDb } from './salechat/config.js';
 import { createBotSwitch } from './salechat/botswitch.js';
 import { forCustomer, setBotSentHook } from './botcontext.js';
@@ -580,6 +580,12 @@ async function handleEvent(ev) {
     const confirmedNo = parseConfirmText(said);
     if (confirmedNo) {
       return replyMessage(ev.replyToken, [{ type: 'text', text: `ขอบคุณค่ะ ร้านได้รับการยืนยันคำสั่งซื้อ ${confirmedNo} แล้ว ทีมงานจะดำเนินการต่อและติดต่อกลับหากต้องการข้อมูลเพิ่มเติมค่ะ 🙏` }], token);
+    }
+    // The customer tapped "ขอแก้ไข" on an order card: the bot asks for the change in writing, and the admins are told to read the chat.
+    const editNo = parseEditText(said);
+    if (editNo) {
+      if (hasContacts) escalate(userId, said, shop, cfg, 'ลูกค้าขอแก้ไขออเดอร์ ' + editNo);
+      return replyMessage(ev.replyToken, [{ type: 'text', text: `รับคำขอแก้ไขออเดอร์ ${editNo} แล้วค่ะ พิมพ์มาได้เลยค่ะ ต้องการแก้ไขตรงไหนคะ 🙏` }], token);
     }
     // Setup helper: lets an admin find the id to put in the shop file / ADMIN_USER_IDS.
     if (isWhoAmI(said)) {

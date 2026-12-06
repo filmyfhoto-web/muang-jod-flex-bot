@@ -72,6 +72,14 @@ export function parseConfirmText(text) {
   return m ? m[1] : null;
 }
 
+// The "ขอแก้ไข" button on an order card sends "✏️ ขอแก้ไขออเดอร์ <เลขที่>" (the emoji is optional here). The bot asks the
+// customer to type the change and tells the admins (server.js). The document edit button ("ขอแก้ไขเอกสาร") is a different text.
+const EDIT_RE = /^(?:✏️?)?\s*ขอแก้ไขออเดอร์\s+(ORD-\d{4}-\d{5})(?:\s*(?:ค่ะ|คะ|ครับ|นะคะ|นะครับ))?$/;
+export function parseEditText(text) {
+  const m = EDIT_RE.exec(String(text ?? '').replace(/\s+/g, ' ').trim());
+  return m ? m[1] : null;
+}
+
 // the customer's card: the shop's name, what was ordered, the totals, and what to check
 export function buildCustomerCard({ order, items = [], images = [] }, { shopName = 'ร้านของเรา', payNote = '' } = {}) {
   const vat = Number(order.vat_rate || 0) > 0 ? Number(order.vat_amount || 0) : 0;
