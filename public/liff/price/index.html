@@ -71,6 +71,8 @@
   .li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
   .li .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .li input { width: 88px; text-align: right; padding: 6px 8px; font-weight: 700; }
+  .li .ln { width: calc(100% - 22px); text-align: left; font-weight: 600; padding: 6px 8px; }
+  .li .ls { display: block; color: var(--muted, #6b7280); font-size: 12px; margin-top: 2px; }
   .li .x { border: 0; background: none; color: var(--red); font: inherit; font-size: 15px; cursor: pointer; padding: 2px 4px; }
   .lsum { text-align: right; font-size: 14px; margin-top: 8px; }
   .lsum b { font-size: 24px; color: #B3284F; }
@@ -369,8 +371,9 @@
     <div class="n">ราคา <span id="out-total">0</span> <small>บาท</small></div>
     <div class="bk" id="out-break"></div>
     <button type="button" class="keep" id="btn-add">➕ เก็บลงรายการ — คิดหลายป้ายรวมยอด</button>
+    <button type="button" class="keep" id="btn-manual">✏️ เพิ่มรายการราคาเอง — ใส่ชื่อกับราคาที่อยากคิด</button>
     <div class="cartbox" id="cartbox" hidden>
-      <h3>รายการที่เก็บไว้ (แก้ตัวเลขราคาในช่องได้เลย)</h3>
+      <h3>รายการที่เก็บไว้ (แก้ชื่อและราคาในช่องได้เลย)</h3>
       <div id="list-rows"></div>
       <div class="lsum">รวม <span id="list-n">0</span> รายการ = <b id="list-total">0</b> <small>บาท</small></div>
       <button type="button" class="lclear" id="list-clear">ล้างรายการทั้งหมด</button>
@@ -531,6 +534,8 @@ try {
 } catch {}
 const saveCart = () => { try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} };
 const cartTotal = () => cart.reduce((s, it) => s + (Number(it.price) || 0), 0);
+// ชื่อที่ร้านตั้งให้แต่ละรายการ (แก้ได้ก่อน/หลังเก็บ) + รายละเอียดขนาดที่ระบบคิดให้
+const itemText = (it) => [it.name, it.label].map((x) => String(x || '').trim()).filter(Boolean).join(' · ') || 'รายการ';
 const lineLabel = (c, inp) =>
   `${c.p.name} ${c.sizeText} × ${inp.qty}${c.addons.length ? ' + ' + c.addons.map((a) => a.name).join(' + ') : ''}`;
 
@@ -539,7 +544,7 @@ function renderOutLine(cur) {
   const tail = `(ราคายืน ${S.quoteDays} วัน · นัฐภรณ์คัลเลอร์แล็บ)`;
   if (cart.length) {
     $('#out-line').textContent = head
-      + cart.map((it, i) => `${i + 1}) ${it.label} = ${baht(Number(it.price) || 0)} บาท`).join('\n')
+      + cart.map((it, i) => `${i + 1}) ${itemText(it)} = ${baht(Number(it.price) || 0)} บาท`).join('\n')
       + `\nรวม ${cart.length} รายการ = ${baht(cartTotal())} บาท ${tail}`;
   } else if (cur) {
     // รับก้อนกลาง {label, total} — ใช้ได้ทั้งป้ายและหมวดใหม่
@@ -550,7 +555,7 @@ function renderOutLine(cur) {
 function paintCart() {
   $('#cartbox').hidden = !cart.length;
   $('#list-rows').innerHTML = cart.map((it, i) => `
-    <div class="li"><span class="t">${i + 1}) ${escH(it.label)}</span>
+    <div class="li"><span class="t">${i + 1}) <input class="ln" type="text" maxlength="120" data-n="${i}" value="${escH(it.name || '')}" placeholder="ตั้งชื่อรายการ" aria-label="ชื่อรายการที่ ${i + 1}" />${it.label ? `<small class="ls">${escH(it.label)}</small>` : ''}</span>
       <input class="lp" type="number" inputmode="decimal" min="0" step="1" data-i="${i}" value="${Number(it.price) || 0}" aria-label="ราคารายการที่ ${i + 1}" />
       <button type="button" class="x" data-x="${i}" aria-label="ลบรายการที่ ${i + 1}">✕</button></div>`).join('');
   $('#list-n').textContent = String(cart.length);
@@ -559,11 +564,12 @@ function paintCart() {
 
 // เก็บป้ายบนฟอร์มลงตะกร้า — ปุ่ม ➕ กับปุ่ม 📝 (ใบเสนอราคา) ใช้ก้อนเดียวกัน
 // work = วิธีคิด ณ ตอนเก็บ — ไปอยู่ในหมายเหตุงานตอนบันทึกจริง (แบบเดียวกับหน้าจด)
+const curName = () => ($('#p-job').value || '').trim();
 function pushCurrentLine() {
   // หมวดใหม่: ก้อนที่คิดเสร็จ (catCalc) ลงตะกร้าตรง ๆ — ปนกับป้ายในใบเดียวได้
   if (mode !== 'sign') {
     if (!catCalc) return false;
-    cart.push({ label: catCalc.label, price: catCalc.price, work: catCalc.work });
+    cart.push({ name: curName(), label: catCalc.label, price: catCalc.price, work: catCalc.work });
     saveCart(); paintCart(); paint();
     return true;
   }
@@ -571,6 +577,7 @@ function pushCurrentLine() {
   if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return false;
   const c = calc(inp);
   cart.push({
+    name: curName(),
     label: lineLabel(c, inp),
     price: c.total,
     work: `${lineLabel(c, inp)}: ${c.sqm.toFixed(2)} ตร.ม. × ${c.p.rate} = ${c.total}`,
@@ -582,7 +589,20 @@ $('#btn-add').onclick = () => {
   if (!pushCurrentLine()) return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน แล้วค่อยเก็บลงรายการนะคะ');
   toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดรายการต่อไปได้เลยค่ะ`);
 };
+// รายการราคาเอง — ไม่ต้องคิดเป็น ตร.ม./ซม./นิ้ว ใส่ชื่อกับราคาที่อยากคิดได้เลย
+$('#btn-manual').onclick = () => {
+  cart.push({ name: curName(), label: '', price: 0, work: '' });
+  saveCart(); paintCart(); paint();
+  const ins = document.querySelectorAll('#list-rows .ln');
+  const last = ins[ins.length - 1];
+  if (last) { last.focus(); if (last.value) { const lp = document.querySelectorAll('#list-rows .lp'); lp[lp.length - 1].focus(); } }
+};
 $('#list-rows').addEventListener('input', (e) => {
+  if (e.target.classList.contains('ln')) {
+    const k = Number(e.target.dataset.n);
+    if (cart[k]) { cart[k].name = e.target.value; saveCart(); }
+    return;
+  }
   const i = Number(e.target.dataset.i);
   if (!cart[i]) return;
   cart[i].price = Math.max(0, Number(e.target.value) || 0); // แก้มือแล้วเลขนี้คือตัวจริง
@@ -1087,7 +1107,7 @@ function quoteImage() {
   let sum; // ยอดท้ายใบ: รายการรวม หรือชิ้นที่กำลังคิดอยู่
   if (cart.length) {
     // ใบรวมหลายรายการ (ร้านขอ 1 ธ.ค. 69) — บรรทัดละป้าย ราคาที่แก้มือแล้วคือตัวจริง
-    for (const [i, it] of cart.entries()) rows.push(['line', `${i + 1}) ${it.label}`, `${baht(Number(it.price) || 0)} บาท`]);
+    for (const [i, it] of cart.entries()) rows.push(['line', `${i + 1}) ${itemText(it)}`, `${baht(Number(it.price) || 0)} บาท`]);
     sum = cartTotal();
   } else if (mode !== 'sign' && catCalc) {
     // หมวดใหม่ชิ้นเดียว — รายละเอียดบนรูปเป็นของสาธารณะจากบอร์ดราคาหน้าร้านอยู่แล้ว
@@ -1292,7 +1312,7 @@ async function getToken() {
 function buildJobPayload() {
   const lines = [];
   if (cart.length) {
-    for (const it of cart) lines.push({ item_name: it.label, quantity: 1, unit_price: r2(Number(it.price) || 0) });
+    for (const it of cart) lines.push({ item_name: itemText(it), quantity: 1, unit_price: r2(Number(it.price) || 0) });
   } else if (lastCalc) {
     lines.push({ item_name: lineLabel(lastCalc.c, lastCalc.inp), quantity: 1, unit_price: r2(lastCalc.c.total) });
   } else if (catCalc) {
@@ -1570,6 +1590,7 @@ async function pqOpen(id, opts = {}) {
   cart = Array.isArray(p.cart)
     ? p.cart.map((it) => ({
         label: String(it.label || ''),
+        ...(it.name ? { name: String(it.name) } : {}),
         price: Number(it.price) || 0,
         ...(it.work ? { work: String(it.work) } : {}),
       }))
