@@ -47,6 +47,7 @@ async function serve(deps = {}) {
 
   return {
     calls,
+    base,
     post: async (body) => {
       const res = await fetch(`${base}/api/jobs`, {
         method: 'POST',
@@ -259,4 +260,63 @@ test('บิลเปิดไม่สำเร็จ: งานยังบั
     delete process.env.PUBLIC_BASE_URL;
     await srv.close();
   }
+});
+
+/* แนบรูปเข้างานที่มีอยู่แล้วจากหน้าเว็บ (ร้านถาม 8 ธ.ค. 69 "ฉันสามารถแนบไฟล์
+ * ด้วยได้ไหมว่างานชิ้นนั้นหน้าตาเป็นยังไง") — ท่อเดียวกับรูปแนบตอนจด */
+test('แนบรูปเข้างานเดิม: ท่อเดิม ลิงก์ลายเซ็นตอบกลับทันที และรูปเสียถูกปัดเป็นไทย', async (t) => {
+  const s = await serve({
+    getJobById: async (userId, id) => (id === 'job-9' ? { id: 'job-9', job_number: 'MJ-0009', job_name: 'ป้ายลุงดำ' } : null),
+    signedImageUrl: async () => 'https://signed.example/a.png',
+  });
+  t.after(() => s.close());
+  const base = async (method, path, body) => {
+    const res = await fetch(`${s.base}/api${path}`, {
+      method,
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+
+  const ok = await base('POST', '/jobs/job-9/attachments', { image: PNG });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.image.id, 'att-1');
+  assert.equal(ok.body.image.url, 'https://signed.example/a.png');
+  assert.equal(s.calls.attached.length, 1);
+  assert.equal(s.calls.attached[0].jobId, 'job-9');
+  assert.equal(s.calls.attached[0].fileType, 'image/png');
+
+  const bad = await base('POST', '/jobs/job-9/attachments', { image: 'data:text/html;base64,AAAA' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.message, /JPG หรือ PNG/);
+
+  const lost = await base('POST', '/jobs/other/attachments', { image: PNG });
+  assert.equal(lost.status, 404, 'งานของคนอื่น/ไม่มีจริง = ไม่เจอ ไม่ใช่แนบให้');
+});
+
+test('ลบรูปที่แนบพลาด: ลบได้เฉพาะแถวของงานนั้น และรูปที่ไม่มีตอบ 404', async (t) => {
+  const removed = [];
+  const s = await serve({
+    getJobById: async () => ({ id: 'job-9', job_number: 'MJ-0009' }),
+    deleteAttachment: async (jobId, attId) => {
+      removed.push({ jobId, attId });
+      return attId === 'att-1';
+    },
+  });
+  t.after(() => s.close());
+  const del = async (attId) => {
+    const res = await fetch(`${s.base}/api/jobs/job-9/attachments/${attId}`, {
+      method: 'DELETE', headers: { Authorization: 'Bearer t' },
+    });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+
+  const ok = await del('att-1');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.ok, true);
+  assert.deepEqual(removed[0], { jobId: 'job-9', attId: 'att-1' });
+
+  const miss = await del('att-ghost');
+  assert.equal(miss.status, 404);
 });

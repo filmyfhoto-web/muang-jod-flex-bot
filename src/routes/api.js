@@ -25,7 +25,7 @@ import { parseNaturalJob } from '../utils/nlParser.js';
 import { splitDump, looksLikeDump } from '../utils/dumpSplit.js';
 import { makeDraft } from '../utils/jobDraft.js';
 import { extractDueDate } from '../utils/thaiDate.js';
-import { saveAttachment, listJobImages, signedImageUrl } from '../services/attachmentService.js';
+import { saveAttachment, deleteAttachment, listJobImages, signedImageUrl } from '../services/attachmentService.js';
 import { push } from '../services/lineService.js';
 import { sendJobToChat } from '../services/chatBridge.js';
 import { receiptFlex } from '../flex/receiptFlex.js';
@@ -278,9 +278,10 @@ export function createApiRouter(deps = {}) {
   }
 
   const router = express.Router();
-  // Everything is small JSON except the one route that carries a photo.
+  // Everything is small JSON except the routes that carry a photo.
   router.use((req, res, next) =>
-    (req.method === 'POST' && (req.path === '/jobs' || req.path === '/chat/messages')
+    (req.method === 'POST'
+      && (req.path === '/jobs' || req.path === '/chat/messages' || /^\/jobs\/[^/]+\/attachments$/.test(req.path))
       ? express.json({ limit: '8mb' })
       : req.method === 'PUT' && req.path === '/categories'
         ? express.json({ limit: '256kb' })
@@ -759,6 +760,39 @@ export function createApiRouter(deps = {}) {
         if (url) images.push({ id: a.id, url, at: a.created_at || null });
       }
       res.json({ images });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* แนบรูปเข้างานที่มีอยู่แล้ว จากหน้าเว็บ (ร้านถาม 8 ธ.ค. 69 "ฉันสามารถแนบไฟล์
+   * ด้วยได้ไหมว่างานชิ้นนั้นหน้าตาเป็นยังไง") — รูปเดินท่อเดียวกับรูปที่ส่งตอนจด
+   * (data URL → decodeDataUrl → saveAttachment ที่เก็บเดิม) ตอบลิงก์ลายเซ็นกลับ
+   * ให้หน้าเว็บโชว์ได้ทันที · สมาชิกทีมแนบได้ (อยู่ในงานจดตาม teamGate) */
+  router.post('/jobs/:id/attachments', async (req, res, next) => {
+    try {
+      const job = await findJob(req.profile.id, req.params.id);
+      if (!job) return res.status(404).json({ error: 'not_found' });
+      const file = decodeDataUrl(req.body?.image);
+      if (file.error) return res.status(400).json({ error: 'invalid', message: file.error });
+      const row = await attach(req.profile.id, job, { messageId: null, buffer: file.buffer, fileType: file.fileType });
+      const url = await signImage(row.file_url);
+      logger.info('api.attachment_added', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
+      res.status(201).json({ image: { id: row.id, url, at: row.created_at || null } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ลบรูปที่แนบพลาด — เจ้าของร้านเท่านั้น (เส้นนี้ไม่อยู่ใน MEMBER_API โดยตั้งใจ)
+  router.delete('/jobs/:id/attachments/:attId', async (req, res, next) => {
+    try {
+      const job = await findJob(req.profile.id, req.params.id);
+      if (!job) return res.status(404).json({ error: 'not_found' });
+      const gone = await (deps.deleteAttachment || deleteAttachment)(job.id, req.params.attId);
+      if (!gone) return res.status(404).json({ error: 'not_found' });
+      logger.info('api.attachment_removed', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
+      res.json({ ok: true });
     } catch (err) {
       next(err);
     }

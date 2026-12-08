@@ -91,6 +91,7 @@ export const MEMBER_API = [
   [/^\/jobs\/[^/]+$/, 'GET'], // เปิดดูใบงาน
   [/^\/jobs\/[^/]+$/, 'PATCH'], // แก้ใบที่จดผิด (ช่องเงินถูกริบก่อนเสมอ)
   [/^\/jobs\/[^/]+\/(images|attachments)$/, 'GET'],
+  [/^\/jobs\/[^/]+\/attachments$/, 'POST'], // แนบรูปงาน (ส่วนหนึ่งของการจด — ลบรูปยังเป็นของเจ้าของ)
 ];
 
 export function memberApiAllowed(method, path) {

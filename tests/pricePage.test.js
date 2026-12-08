@@ -341,3 +341,23 @@ test('คิดราคา: แถบ ยังไม่เก็บ + ถา�
   // ล้างสถานะค้างทุกทางที่ใบเปลี่ยนทั้งใบ: บันทึกเสร็จ (ปกติ/ฝังแชต) เริ่มใบใหม่ เปิดใบรอจัดทำ
   assert.ok((page.match(/lastKeptWork = '';/g) || []).length >= 4, 'ล้าง lastKeptWork ครบ 4 ทาง');
 });
+
+test('คิดราคา: 📎 รูปงานติดใบ (ร้านถาม 8 ธ.ค. 69 "แนบไฟล์ได้ไหมว่างานชิ้นนั้นหน้าตาเป็นยังไง")', () => {
+  const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
+  // ช่องแนบ + ภาพย่อ + ปุ่มลบรายรูป
+  assert.ok(page.includes('id="attwrap"'));
+  assert.ok(page.includes('id="p-files"'));
+  assert.ok(page.includes('id="btn-files"'));
+  assert.ok(page.includes('id="fthumbs"'));
+  // รูปไปท่อ images ของ POST /jobs (ของเดิม) — และไม่ปนไป payload ของแอปแชตที่ฝัง
+  assert.ok(page.includes("...(photos.length && !EMBED ? { images: photos.slice(0, 4) } : {})"));
+  assert.ok(page.includes("if (EMBED) $('#attwrap').hidden = true"), 'ฝังแชตซ่อนช่องแนบ — ทางนั้นไม่สร้างงานในม่วงจด');
+  // ย่อในเครื่องก่อนส่ง (แบบฟอร์มจดเดิม) — รูปกล้องไม่ชนเพดาน 5 MB ของเซิร์ฟเวอร์
+  assert.ok(page.includes("canvas.toDataURL('image/jpeg', 0.82)"));
+  assert.ok(page.includes('PHOTO_MAX_EDGE'));
+  // จำข้ามหน้า (ไปจับคู่เครื่องแล้วกลับมา รูปไม่หาย) + ล้างทุกทางที่ใบเปลี่ยนทั้งใบ
+  assert.ok(page.includes("const PHOTO_KEY = 'mj-price-photos'"));
+  assert.ok((page.match(/clearPhotos\(\);/g) || []).length >= 3, 'ล้างรูปตอนบันทึกเสร็จ/เริ่มใบใหม่/เปิดใบรอจัดทำ');
+  // แนบพลาดต้องบอก ไม่เงียบ (งานบันทึกแล้ว รูปส่งซ้ำในแชตได้)
+  assert.ok(page.includes('แนบรูปไม่สำเร็จ ${got.attachmentsFailed} รูป'));
+});

@@ -265,3 +265,23 @@ test('ตารางใบงาน: ปุ่ม 🗑 ลบงานท้า
   assert.ok(page.includes('#grid .rowdel { font-size: 17px'));
   assert.ok(page.includes('#grid .c-act .rowman, #grid .c-act .rowcalc, #grid .c-act .rowpic, #grid .c-act .rowdel'));
 });
+
+test('ตาราง: 📎 รูปงานในโมดัลจัดการงาน — ดู/แนบ/ลบ (ร้านถาม 8 ธ.ค. 69)', () => {
+  const page = readFileSync(new URL('../public/liff/sheet/index.html', import.meta.url), 'utf8');
+  // แกลเลอรี + ปุ่มแนบ + ตัวดูเต็มจอ (คนละใบกับใบงานวาด #jobimg)
+  assert.ok(page.includes('id="jm-attwrap"'));
+  assert.ok(page.includes('id="jm-imgs"'));
+  assert.ok(page.includes('id="jm-attach"'));
+  assert.ok(page.includes('id="jm-file"'));
+  assert.ok(page.includes('id="attview"'));
+  assert.ok(page.includes('id="av-img"'));
+  // เปิดโมดัลแล้วรูปโหลดเอง และเส้นที่ใช้คือของจริงทั้งคู่
+  assert.ok(page.includes('loadJmImages(id)'));
+  assert.ok(page.includes("api('/jobs/' + encodeURIComponent(id) + '/images')"));
+  assert.ok(page.includes("'/attachments', {\n        method: 'POST'") || page.includes("+ '/attachments', {"), 'แนบผ่าน POST /jobs/:id/attachments');
+  assert.ok(page.includes("'/attachments/' + encodeURIComponent(del.dataset.ximg), { method: 'DELETE' }"));
+  // ย่อในเครื่องก่อนส่ง + ลบเป็นของเจ้าของร้าน (ฝั่งสมาชิกซ่อนปุ่ม)
+  assert.ok(page.includes("canvas.toDataURL('image/jpeg', 0.82)"));
+  assert.ok(page.includes('.member .mimgs .mi-del { display: none; }'));
+  assert.ok(page.includes('ลบรูปนี้ออกจากงานเลยนะคะ?'));
+});

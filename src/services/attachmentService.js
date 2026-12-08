@@ -101,6 +101,30 @@ export async function readJobImage(jobId, attachmentId, client = supabase) {
   return { buffer: Buffer.from(await blob.arrayBuffer()), fileType: row.file_type };
 }
 
+/* ลบรูปที่แนบผิด (ร้านขอแนบไฟล์จากหน้าเว็บ 8 ธ.ค. 69 — แนบได้ก็ต้องลบที่แนบพลาดได้)
+ * ลบเฉพาะแถวของงานนั้น · ลบไฟล์ใน storage ก่อนแล้วค่อยลบแถว — ไฟล์ลบพลาดยอมมี
+ * ไฟล์กำพร้าดีกว่าแถวหายแต่ไฟล์ยังโผล่ในงาน */
+export async function deleteAttachment(jobId, attachmentId, client = supabase) {
+  const { data: row, error } = await client
+    .from('attachments')
+    .select('id, file_url')
+    .eq('job_id', jobId)
+    .eq('id', attachmentId)
+    .maybeSingle();
+  if (error || !row) return false;
+  const path = storagePathOf(row.file_url);
+  if (path) {
+    const { error: rmErr } = await client.storage.from(STORAGE_BUCKET).remove([path]);
+    if (rmErr) console.error('[attachmentService] storage remove failed:', rmErr.message);
+  }
+  const { error: delErr } = await client.from('attachments').delete().eq('id', row.id);
+  if (delErr) {
+    console.error('[attachmentService] delete failed:', delErr.message);
+    return false;
+  }
+  return true;
+}
+
 // ".../object/sign/job-evidence/<path>?token=..." หรือ "<path>" → "<path>"
 export function storagePathOf(fileUrl) {
   const s = String(fileUrl || '');
