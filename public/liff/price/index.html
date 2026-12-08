@@ -78,6 +78,12 @@
   .lsum b { font-size: 24px; color: #B3284F; }
   .lclear { border: 0; background: none; color: var(--grey); font: inherit; font-size: 12.5px; cursor: pointer;
     padding: 4px 0 0; text-decoration: underline; }
+  /* แถบ "ยังไม่เก็บ" — ราคาที่คิดบนฟอร์มค้างอยู่ รอกด ➕ (8 ธ.ค. 69) */
+  .pend { margin-top: 8px; background: #FFF4E8; border: 1.5px dashed var(--gold); padding: 7px 10px;
+    font-size: 12.5px; color: #8A5A1F; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pend b { color: #B3284F; }
+  .pend button { margin-left: auto; border: 1.5px solid var(--gold); background: #fff; color: var(--gold);
+    font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
   /* แถบบอกว่ากำลังคิดให้ลูกค้าคนไหน (ตามมาจากปุ่ม 🧮 ในตารางงาน) */
   .ctxbar { width: calc(100% - 24px); max-width: 430px; margin: 0 auto 10px; padding: 8px 12px; background: #FFF4E8;
     border: 1.5px solid var(--gold); display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
@@ -376,6 +382,9 @@
       <h3>รายการที่เก็บไว้ (แก้ชื่อและราคาในช่องได้เลย)</h3>
       <div id="list-rows"></div>
       <div class="lsum">รวม <span id="list-n">0</span> รายการ = <b id="list-total">0</b> <small>บาท</small></div>
+      <!-- [8 ธ.ค. 69] ราคาที่กำลังคิดบนฟอร์มแต่ยังไม่ได้กด ➕ — โชว์ให้เห็น ไม่หายเงียบ -->
+      <div class="pend" id="pend" hidden>⏳ กำลังคิดอยู่บนฟอร์ม <b id="pend-amt"></b> บาท — ยังไม่ได้เก็บลงรายการ
+        <button type="button" id="pend-add">➕ เก็บเลย</button></div>
       <button type="button" class="lclear" id="list-clear">ล้างรายการทั้งหมด</button>
     </div>
   </div>
@@ -564,34 +573,70 @@ function paintCart() {
 
 // เก็บป้ายบนฟอร์มลงตะกร้า — ปุ่ม ➕ กับปุ่ม 📝 (ใบเสนอราคา) ใช้ก้อนเดียวกัน
 // work = วิธีคิด ณ ตอนเก็บ — ไปอยู่ในหมายเหตุงานตอนบันทึกจริง (แบบเดียวกับหน้าจด)
-const curName = () => ($('#p-job').value || '').trim();
+/* [8 ธ.ค. 69] ชื่อรายการตั้งต้นเป็นช่องว่าง — ของเดิม (#365) เทชื่องานทั้งใบลงทุก
+ * บรรทัด ทำให้ข้อความไลน์/ใบเสร็จ/รายการในงานขึ้นชื่องานซ้ำนำหน้าทุกแถว ทั้งที่
+ * หัวใบมีชื่องานอยู่แล้ว · ช่องตั้งชื่อยังอยู่ครบ อยากให้แถวไหนมีชื่อค่อยพิมพ์เอง */
+let lastKeptWork = ''; // วิธีคิดของบรรทัดล่าสุดที่เก็บลงรายการ — ไว้เทียบว่าบนฟอร์มมีของใหม่ค้างอยู่
 function pushCurrentLine() {
   // หมวดใหม่: ก้อนที่คิดเสร็จ (catCalc) ลงตะกร้าตรง ๆ — ปนกับป้ายในใบเดียวได้
   if (mode !== 'sign') {
     if (!catCalc) return false;
-    cart.push({ name: curName(), label: catCalc.label, price: catCalc.price, work: catCalc.work });
+    cart.push({ name: '', label: catCalc.label, price: catCalc.price, work: catCalc.work });
+    lastKeptWork = catCalc.work;
+    formTouched = false;
     saveCart(); paintCart(); paint();
     return true;
   }
   const inp = readInput();
   if (!inp.w || (inp.unit !== 'sqm' && !inp.h)) return false;
   const c = calc(inp);
-  cart.push({
-    name: curName(),
-    label: lineLabel(c, inp),
-    price: c.total,
-    work: `${lineLabel(c, inp)}: ${c.sqm.toFixed(2)} ตร.ม. × ${c.p.rate} = ${c.total}`,
-  });
+  const work = `${lineLabel(c, inp)}: ${c.sqm.toFixed(2)} ตร.ม. × ${c.p.rate} = ${c.total}`;
+  cart.push({ name: '', label: lineLabel(c, inp), price: c.total, work });
+  lastKeptWork = work;
+  formTouched = false;
   saveCart(); paintCart(); paint();
   return true;
+}
+
+/* [8 ธ.ค. 69] ร้านถาม "ทำไมระบบไม่ขึ้นเวลาคิดเงินจากการกรอก" — ตะกร้ามีของอยู่
+ * แล้วราคาที่กำลังคิดบนฟอร์มยังไม่ได้กด ➕ จึงไม่ถูกนับเข้าใบ แล้วตอนกดบันทึก
+ * (รวมทางปุ่มของแอปแชตที่ฝังหน้านี้) บรรทัดนั้นหายเงียบ ๆ
+ * — ต่อไปนี้: โชว์เป็นแถบ "ยังไม่เก็บ" ให้เห็นตลอด และตอนบันทึก/เก็บใบ ถามก่อน */
+function curWork() {
+  if (mode !== 'sign') return catCalc ? catCalc.work : '';
+  if (!lastCalc) return '';
+  const { c, inp } = lastCalc;
+  return `${lineLabel(c, inp)}: ${c.sqm.toFixed(2)} ตร.ม. × ${c.p.rate} = ${c.total}`;
+}
+const curPrice = () => (mode !== 'sign' ? (catCalc ? catCalc.price : 0) : lastCalc ? lastCalc.c.total : 0);
+// "ค้าง" เฉพาะตอน (1) ตะกร้ามีของ — ใบบรรทัดเดียว เส้นบันทึกเดิมนับของบนฟอร์มให้
+// อยู่แล้ว และ (2) ร้านแตะฟอร์มเองหลังเก็บครั้งล่าสุด — หมวดโปสการ์ด/สติ๊กเกอร์/กรอบ
+// คิดราคาจากค่าตั้งต้นทันทีที่เปิดหน้า/สลับแท็บ ถ้าไม่เช็กว่าแตะเอง จะทวง ฿700
+// ของค่าตั้งต้นที่ร้านไม่ได้พิมพ์
+let formTouched = false;
+const pendingLine = () => formTouched && cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork;
+for (const m of ['sign', 'pc', 'st', 'fr', 'rs']) {
+  const pane = $('#pane-' + m);
+  pane.addEventListener('input', () => { formTouched = true; }, true); // capture — ให้ธงขึ้นก่อน paint ของตัวจัดการชั้นใน
+  pane.addEventListener('click', (e) => { if (e.target.closest('button')) formTouched = true; }, true);
+}
+function askKeepPending() {
+  if (!pendingLine()) return;
+  if (confirm(`บนฟอร์มมีรายการที่คิดไว้ ฿${baht(curPrice())} แต่ยังไม่ได้เก็บลงรายการค่ะ\n`
+    + `กด "ตกลง" เก็บรวมเข้าใบนี้ด้วย · กด "ยกเลิก" เอาเฉพาะ ${cart.length} รายการที่เก็บไว้`)) {
+    pushCurrentLine();
+  } else {
+    lastKeptWork = curWork(); // ร้านเลือกไม่เอา — เลิกทวงจนกว่าจะคิดเลขใหม่
+  }
 }
 $('#btn-add').onclick = () => {
   if (!pushCurrentLine()) return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน แล้วค่อยเก็บลงรายการนะคะ');
   toast(`เก็บเป็นรายการที่ ${cart.length} แล้ว — คิดรายการต่อไปได้เลยค่ะ`);
 };
+$('#pend-add').onclick = () => $('#btn-add').onclick();
 // รายการราคาเอง — ไม่ต้องคิดเป็น ตร.ม./ซม./นิ้ว ใส่ชื่อกับราคาที่อยากคิดได้เลย
 $('#btn-manual').onclick = () => {
-  cart.push({ name: curName(), label: '', price: 0, work: '' });
+  cart.push({ name: '', label: '', price: 0, work: '' });
   saveCart(); paintCart(); paint();
   const ins = document.querySelectorAll('#list-rows .ln');
   const last = ins[ins.length - 1];
@@ -892,6 +937,7 @@ $('#pmrow').addEventListener('click', (e) => {
   if (!b) return;
   mode = b.dataset.mode;
   try { localStorage.setItem('mj-price-mode', mode); } catch {}
+  formTouched = false; // แท็บใหม่โชว์ราคาจากค่าที่ค้างในช่อง — ยังไม่ใช่ของที่ร้านกำลังคิด
   applyMode();
   paint();
 });
@@ -1278,6 +1324,13 @@ function renderPay() {
   if (!payFull() && paid > 0) bits.push(`มัดจำ ${baht(r2(paid))}`);
   if (owe > 0) bits.push(`ค้าง ${baht(owe)}`);
   if (shipVal() > 0) bits.push(`+ค่าส่ง ${baht(shipVal())}`);
+  // [8 ธ.ค. 69] ของที่คิดค้างบนฟอร์ม — แถบเตือนในตะกร้า + ติดชิปแถบล่างด้วย
+  const pend = pendingLine();
+  $('#pend').hidden = !pend;
+  if (pend) {
+    $('#pend-amt').textContent = baht(curPrice());
+    bits.push(`+${baht(curPrice())} ยังไม่เก็บ`);
+  }
   $('#save-chip').textContent = bits.join(' · ');
 }
 document.querySelectorAll('.paychip').forEach((b) => {
@@ -1353,6 +1406,9 @@ $('#btn-save').onclick = () => saveAsJob();
 // แยกเป็นฟังก์ชันให้ปุ่ม "ออกใบงาน" ในกล่องรอจัดทำเดินท่อบันทึกเดียวกันได้
 async function saveAsJob() {
   const btn = $('#btn-save');
+  // ก่อนสรุปใบ: มีของคิดค้างบนฟอร์มให้ถามก่อน — กันบรรทัดที่กรอกไว้หายเงียบ ๆ
+  // (คลุมทางปุ่มบันทึกของแอปแชตที่ฝังหน้านี้ด้วย เพราะวิ่งเข้าฟังก์ชันเดียวกัน)
+  askKeepPending();
   const payload = buildJobPayload();
   if (!payload || !(billTotal() > 0)) {
     return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 รายการนะคะ');
@@ -1364,6 +1420,8 @@ async function saveAsJob() {
     if (!target) return toast('เปิดหน้านี้ผ่านแอปแชตเท่านั้นค่ะ');
     parent.postMessage({ source: 'mj-price', type: 'save', payload, total: billTotal() }, target);
     cart = [];
+    lastKeptWork = '';
+    formTouched = false;
     saveCart();
     paintCart();
     for (const id of ['p-job', 'p-due', 'p-ship', 'p-note', 'p-paid', 'p-charge']) $('#' + id).value = '';
@@ -1409,6 +1467,8 @@ async function saveAsJob() {
     box.append(a);
     box.hidden = false;
     cart = [];
+    lastKeptWork = '';
+    formTouched = false;
     saveCart();
     paintCart();
     for (const id of ['p-cust', 'p-job', 'p-due', 'p-ship', 'p-note', 'p-paid', 'p-charge']) $('#' + id).value = '';
@@ -1596,6 +1656,8 @@ async function pqOpen(id, opts = {}) {
       }))
     : [];
   saveCart();
+  lastKeptWork = ''; // ใบที่เปิดมาแทนของเดิมทั้งใบ — เลขค้างบนฟอร์มจากก่อนหน้าไม่เกี่ยวกับใบนี้
+  formTouched = false;
   const h = p.head || {};
   for (const fid of HEAD_IDS) $('#' + fid).value = h[fid] != null ? String(h[fid]) : '';
   payMethod = ['account', 'cash', 'transfer'].includes(h.pay) ? h.pay : '';
@@ -1613,6 +1675,7 @@ async function pqOpen(id, opts = {}) {
   return true;
 }
 $('#btn-quote').onclick = async () => {
+  askKeepPending(); // ใบรอจัดทำก็ใบเดียวกัน — ของค้างบนฟอร์มต้องถามเหมือนตอนบันทึกจริง
   if (!cart.length && !pushCurrentLine()) {
     return toast('ใส่ข้อมูลให้ราคาขึ้นก่อน หรือเก็บลงรายการอย่างน้อย 1 รายการนะคะ');
   }
@@ -1650,6 +1713,8 @@ $('#btn-quote').onclick = async () => {
  * เรทในตั้งค่าล่างสุดไม่ถูกแตะ (ของร้าน ไม่ใช่ของใบ) */
 function resetBill() {
   cart = [];
+  lastKeptWork = '';
+  formTouched = false;
   saveCart();
   clearHead();
   for (const id of HEAD_IDS) $('#' + id).value = '';
