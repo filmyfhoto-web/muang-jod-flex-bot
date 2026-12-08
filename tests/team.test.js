@@ -102,9 +102,13 @@ test('ทีม: /api ของสมาชิกเปิดเท่าที�
     ['POST', '/jobs'], ['GET', '/jobs/abc'], ['PATCH', '/jobs/abc'],
     ['GET', '/categories'], ['GET', '/customers'], ['POST', '/parse'], ['GET', '/draft'],
     ['GET', '/jobs/abc/images'],
+    // แนบรูปงานเป็นส่วนหนึ่งของการจด (8 ธ.ค. 69) — สมาชิกช่วยแนบแบบ/ตัวอย่างได้
+    ['POST', '/jobs/abc/attachments'],
   ];
   for (const [m, p] of yes) assert.ok(memberApiAllowed(m, p), `${m} ${p}`);
   const no = [
+    // ลบรูปที่แนบแล้วเป็นของเจ้าของร้าน (ทำลายของ) — สมาชิกถูกปัด
+    ['DELETE', '/jobs/abc/attachments/att-1'],
     ['GET', '/jobs'], ['GET', '/dashboard'], ['GET', '/ledger'], ['GET', '/book'],
     ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'],
     ['POST', '/jobs/abc/state'], ['POST', '/jobs/abc/stage'], ['POST', '/jobs/abc/status'],
