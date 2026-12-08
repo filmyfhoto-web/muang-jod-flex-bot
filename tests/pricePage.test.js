@@ -250,7 +250,8 @@ test('คิดราคา: หมวดสินค้าตามบอร์
   }
   assert.ok(page.includes('(ชิ้นละ ${p}) = ${total}'), 'วิธีคิดกรอบลอยลงหมายเหตุงาน');
   // ของหมวดใหม่เข้าท่อเดียวกับป้ายทุกจุด: ตะกร้า/ยอดใบ/บันทึก — ไม่มีท่อเงินใหม่
-  assert.ok(page.includes('cart.push({ label: catCalc.label, price: catCalc.price, work: catCalc.work })'));
+  // [8 ธ.ค. 69] บรรทัดใหม่เริ่มด้วยชื่อว่าง (name: '') — ก่อนหน้านี้เทชื่องานทั้งใบลงทุกแถว
+  assert.ok(page.includes("cart.push({ name: '', label: catCalc.label, price: catCalc.price, work: catCalc.work })"));
   assert.ok(page.includes('catCalc ? catCalc.price : 0'), 'ยอดใบนับหมวดใหม่ตอนยังไม่ลงตะกร้า');
   assert.ok(page.includes('item_name: catCalc.label'), 'บันทึกเป็นงานได้โดยไม่ต้องลงตะกร้าก่อน');
   // การ์ดเฉพาะงานป้าย (มุมกำไร/ไซซ์ยอดนิยม) พักตอนอยู่หมวดอื่น — กันงง
@@ -305,4 +306,38 @@ test('คิดราคา: หมวดตรายาง (คิดเป็�
   assert.ok(page.includes("type: 'rates-set'"));
   assert.ok(page.includes("d.source !== 'natta-chat'"), 'รับเรทเฉพาะจากแอปแชต');
   assert.ok(page.includes('e.origin !== tgt'), 'เช็กต้นทางข้อความก่อนเชื่อ');
+});
+
+test('คิดราคา: แถบ ยังไม่เก็บ + ถามก่อนบันทึก — เลขที่กรอกบนฟอร์มห้ามหายเงียบ (ร้านถาม 8 ธ.ค. 69)', () => {
+  const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
+  // ร้านพิมพ์จำนวนใหม่ (การ์ดสดขึ้น 1,080) แต่ตะกร้ายังเป็นของเก่า — ยอด/บันทึก
+  // (รวมปุ่มของแอปแชตที่ฝังหน้านี้) ไม่เคยนับบรรทัดที่ยังไม่กด ➕ แล้วทิ้งเงียบ ๆ
+  // ต่อไปนี้: โชว์แถบ ⏳ ให้เห็นตลอด + ตอนบันทึก/เก็บใบ ถามก่อน
+  assert.ok(page.includes('id="pend"'), 'กล่องแถบยังไม่เก็บในตะกร้า');
+  assert.ok(page.includes('id="pend-amt"'));
+  assert.ok(page.includes('id="pend-add"'), 'ปุ่มเก็บเลยบนแถบ');
+  assert.ok(page.includes("$('#pend-add').onclick = () => $('#btn-add').onclick()"), 'เก็บเลย = ปุ่ม ➕ เดิม (ท่อเดียว)');
+  // เงื่อนไข "ค้างจริง": ตะกร้ามีของ + ร้านแตะฟอร์มเอง + วิธีคิดไม่ซ้ำบรรทัดที่เพิ่งเก็บ
+  assert.ok(page.includes(
+    "const pendingLine = () => formTouched && cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork"));
+  // ธง formTouched ขึ้นเฉพาะร้านแตะช่องคิดราคาเอง — ค่าตั้งต้นของหมวด (เช่น 100 ใบ)
+  // คิดราคาเองตอนเปิดหน้า/สลับแท็บ ถ้าไม่เช็กจะทวงเงินที่ร้านไม่ได้พิมพ์
+  assert.ok(page.includes('let formTouched = false'));
+  assert.ok(page.includes("pane.addEventListener('input', () => { formTouched = true; }, true)"));
+  assert.ok(page.match(/formTouched = false; \/\/ แท็บใหม่/), 'สลับแท็บไม่นับเป็นการคิดใหม่');
+  // ชิปแถบล่าง + จำนวนเงินบนแถบ มาจาก renderPay (อัปเดตทุกครั้งที่ตัวเลขขยับ)
+  assert.ok(page.includes("$('#pend').hidden = !pend"));
+  assert.ok(page.includes('bits.push(`+${baht(curPrice())} ยังไม่เก็บ`)'));
+  // ตอนบันทึกจริง (รวมทาง do-save ของแอปแชต — วิ่งเข้า saveAsJob เดียวกัน) และตอน
+  // เก็บใบรอจัดทำ: ถามก่อนด้วยกล่องยืนยัน ไม่ตัดสินใจแทนร้าน
+  assert.ok(page.includes('แต่ยังไม่ได้เก็บลงรายการค่ะ'), 'ข้อความกล่องถาม');
+  const save = page.slice(page.indexOf('async function saveAsJob()'), page.indexOf('const payload = buildJobPayload()'));
+  assert.ok(save.includes('askKeepPending();'), 'ถามก่อนประกอบ payload — บรรทัดที่เก็บเพิ่มต้องเข้าใบทัน');
+  const quote = page.slice(page.indexOf("$('#btn-quote').onclick = async"), page.indexOf("$('#btn-quote').onclick = async") + 400);
+  assert.ok(quote.includes('askKeepPending()'), 'ใบรอจัดทำก็ถามเหมือนกัน');
+  // บรรทัดใหม่จากปุ่ม ✏️ ก็ชื่อว่างเหมือนกัน + ช่องตั้งชื่อรายรายการยังอยู่ (ฟีเจอร์เดิมไม่หาย)
+  assert.ok(page.includes("cart.push({ name: '', label: '', price: 0, work: '' })"));
+  assert.ok(page.includes("cart[k].name = e.target.value"), 'พิมพ์ชื่อรายแถวยังได้');
+  // ล้างสถานะค้างทุกทางที่ใบเปลี่ยนทั้งใบ: บันทึกเสร็จ (ปกติ/ฝังแชต) เริ่มใบใหม่ เปิดใบรอจัดทำ
+  assert.ok((page.match(/lastKeptWork = '';/g) || []).length >= 4, 'ล้าง lastKeptWork ครบ 4 ทาง');
 });
