@@ -533,29 +533,34 @@ const thDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('t
  * รอรับเงิน · รับเงินแล้ว · ยกเลิก — เพิ่ม "รับเงินแล้ว": เลือกแล้วล้างยอดค้าง
  * ให้เองผ่านเส้นรับเงินเดิม (/payments — ไม่เดาช่องทาง ว่างคือยังไม่ได้บอก)
  * งานที่ของออกแล้ว ป้ายจริงเดินตามกองเงิน: ค้างอยู่ = รอรับเงิน · ครบ = รับเงินแล้ว */
+/* [9 ธ.ค. 69] ร้านดูโมดัล ✏️ แล้วสั่งตัดอีกรอบ: "สถานะนี้เอาแค่ เตรียมไฟล์ รอปริ้น
+ * เสร็จแล้ว รับแล้ว เพราะไฟล์อีกหน้าที่แนบไป มันกรอบรับเงินตรงนั้นแล้ว"
+ * — ช่องสถานะ (ทั้งในแถวและในโมดัล ใช้ statSelect ตัวเดียวกัน) เหลือ 4 ขั้นงานล้วน
+ * เรื่องเงินไปอยู่ที่ ② การจ่ายเงิน ในโมดัลที่เดียว (ชิป จ่ายสด/โอน/ลงบัญชี/ยังไม่ได้รับ
+ * + ช่องรับเงินเพิ่ม) · ตัดออก: รอรับเงิน / รับเงินแล้ว (ป้ายตามกองเงิน) / ยกเลิก (มี 🗑 แล้ว)
+ *   เตรียมไฟล์ = รอคิว/เตรียมไฟล์ · รอปริ้น = กำลังผลิต/ตรวจงาน/ขั้นบ้านไวนิล (อยู่ในมือ
+ *   ฝั่งผลิตแล้ว) → เป้าหมาย producing เดินจากเตรียมไฟล์ได้ทีละก้าวตามกติกาเกม
+ * แท็บเงิน (หน้าร้าน/ลงบัญชี/จ่ายสด) ยังอ่านกองเงินจาก /pay-states เหมือนเดิม ไม่เกี่ยวช่องนี้ */
 const SHOP_STATES = [
   { id: 'prep', label: 'เตรียมไฟล์', target: 'preparing' },
+  { id: 'print', label: 'รอปริ้น', target: 'producing' },
   { id: 'done', label: 'เสร็จแล้ว', target: 'ready_for_pickup' },
   { id: 'picked', label: 'รับแล้ว', target: 'picked_up' },
-  { id: 'owed', label: 'รอรับเงิน', target: 'picked_up' },
-  { id: 'got', label: 'รับเงินแล้ว', target: 'picked_up' },
-  { id: 'off', label: 'ยกเลิก', target: 'canceled' },
+  { id: 'off', label: 'ยกเลิก', target: 'canceled' }, // ไม่ให้เลือก — ไว้ป้ายงานที่ยกเลิกหลุดเข้ามา
 ];
-const OWED_SET = ['unpaid', 'partial', 'account'];
+const PRINT_STAGES = ['producing', 'quality_check', 'out_to_vinyl', 'vinyl_production', 'back_at_shop'];
 function shopStateOf(j) {
   if (j.status === 'canceled') return 'off';
-  if (j.status === 'picked_up') {
-    if (isMember) return 'picked'; // ทีมไม่เห็นเงิน — ป้ายเงินสองตัวเป็นของเจ้าของ
-    return OWED_SET.includes(payStates[j.id]) ? 'owed' : 'got';
-  }
+  if (j.status === 'picked_up') return 'picked';
   if (j.status === 'ready_for_pickup') return 'done';
+  if (PRINT_STAGES.includes(j.status)) return 'print';
   return 'prep';
 }
 const shopLabelOf = (j) => SHOP_STATES.find((s) => s.id === shopStateOf(j))?.label || '';
 function statSelect(j) {
   const cur = shopStateOf(j);
-  const list = SHOP_STATES.filter((s) => !isMember || (s.id !== 'owed' && s.id !== 'got'));
-  const opts = list.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${s.label}</option>`);
+  const opts = SHOP_STATES.filter((s) => s.id !== 'off' || cur === 'off')
+    .map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}${s.id === 'off' ? ' disabled' : ''}>${s.label}</option>`);
   return `<select data-k="status">${opts.join('')}</select>`;
 }
 
@@ -785,35 +790,9 @@ async function moveStatus(id, shopId, selectEl) {
         if (got.job) j.status = got.job.status;
       }
     }
-    let settled = 0;
-    if (shopId === 'got') {
-      // รับเงินแล้ว = ล้างยอดค้างผ่านเส้นรับเงินเดิม — อ่านยอดสดก่อน ไม่ใช้ตัวเลขค้างจอ
-      const fresh = await api('/jobs/' + encodeURIComponent(id));
-      const d0 = fresh.job || fresh;
-      detail.set(id, d0);
-      const owe = Number(d0.balance_due) || 0;
-      if (owe > 0) {
-        const paid = await api('/jobs/' + encodeURIComponent(id) + '/payments', {
-          method: 'POST', body: JSON.stringify({ amount: owe }),
-        });
-        if (paid.job) detail.set(id, { ...d0, ...paid.job });
-        settled = owe;
-      }
-      loadLedger();
-      await loadPayStates(); // ป้าย/แท็บเงินต้องตรงก่อนวาด
-    }
     paintJobs();
-    // รับแล้ว/รอรับเงิน/รับเงินแล้ว เป็นขั้นงานเดียวกัน — ป้ายจริงตามกองเงิน บอกตรง ๆ ถ้าไม่ตรงที่เลือก
-    const landed = shopStateOf(j);
-    if (shopId === 'got') {
-      toast(settled > 0 ? `→ รับเงินแล้ว ค่ะ (ล้างยอดค้าง ฿${settled.toLocaleString('th-TH')} ให้แล้ว)` : '→ รับเงินแล้ว ค่ะ');
-    } else if ((shopId === 'picked' || shopId === 'owed') && landed === 'got') {
-      toast('งานนี้รับเงินครบอยู่แล้ว เลยขึ้นเป็น รับเงินแล้ว ให้ค่ะ');
-    } else if (shopId === 'picked' && landed === 'owed') {
-      toast('ของออกแล้วแต่ยังค้างเงินอยู่ เลยขึ้นเป็น รอรับเงิน — เก็บเงินได้กดที่ปุ่ม ✏️ นะคะ');
-    } else {
-      toast(`→ ${want.label} แล้วค่ะ`);
-    }
+    // [9 ธ.ค. 69] สถานะเป็นขั้นงานล้วน — เงินไม่ถูกแตะจากช่องนี้อีก (ไปที่ ② ในโมดัล ✏️)
+    toast(`→ ${want.label} แล้วค่ะ`);
   } catch (err) {
     selectEl.value = prevShop;
     paintJobs(); // คิวบนจออาจเดินไปบางก้าวแล้ว — วาดตามจุดจริง
