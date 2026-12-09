@@ -129,6 +129,14 @@
   .jobman .mdocs button { border: 0; border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px;
     padding: 11px 14px; cursor: pointer; background: #35486E; color: #fff; }
   .jobman .mdocs #jm-pic { background: #EFF1F5; color: #35486E; }
+  /* เลขที่คิดไว้ตอนจด (9 ธ.ค. 69) */
+  .jobman .mcalc { margin: 10px 0 2px; padding: 9px 11px; background: #F7F8FB; border: 1px solid #E6E9F0; border-radius: 10px; }
+  .jobman .mcalc-h { font-size: 12.5px; font-weight: 700; color: #5E6E8C; margin-bottom: 5px; }
+  .jobman .mcl { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; padding: 2px 0; }
+  .jobman .mcl span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .jobman .mcl b { white-space: nowrap; }
+  .jobman .mcl small { display: block; color: #8A93A6; font-size: 12px; font-weight: 400; }
+  .jobman .mcalc a { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; color: #35486E; }
   /* แกลเลอรีรูปงานที่แนบ (8 ธ.ค. 69) */
   .jobman .mimgs { display: flex; gap: 9px; flex-wrap: wrap; margin: 2px 0 8px; }
   .jobman .mimgs .mi { position: relative; }
@@ -372,6 +380,13 @@
       <div class="mrow"><span>ยอดงาน</span><b id="jm-total">—</b></div>
       <div class="mrow"><span>รับแล้ว</span><b id="jm-paid">—</b></div>
       <div class="mrow owe"><span>ค้าง</span><b id="jm-owe">—</b></div>
+      <!-- [9 ธ.ค. 69] ร้านขอ "ตรงช่องคิดเงินควรมีเลขที่คิดไว้ที่พิมพ์ไว้ให้ดูอีกรอบนึง เผื่อเรามาจดอีกรอบ"
+           — รายการที่จดไว้ (ชื่อ · ขนาด · ราคา) + วิธีคิดจากหมายเหตุ อ่านอย่างเดียว -->
+      <div class="mcalc" id="jm-calc" hidden>
+        <div class="mcalc-h">🧮 ที่คิดไว้ตอนจด</div>
+        <div id="jm-calc-rows"></div>
+        <a id="jm-calc-go" href="#">🧮 เปิดหน้าคิดเงินต่อจากนี้ →</a>
+      </div>
       <div class="mchips">
         <button type="button" class="mchip" data-money="cash">💵 จ่ายสดครบ</button>
         <button type="button" class="mchip" data-money="transfer">🏦 โอนครบ</button>
@@ -573,7 +588,8 @@ function rowHtml(j) {
       ? `<select data-k="fulfillment"><option value=""${!v ? ' selected' : ''}>—</option><option value="pickup"${v === 'pickup' ? ' selected' : ''}>รับเอง</option><option value="delivery"${v === 'delivery' ? ' selected' : ''}>จัดส่ง</option></select>`
       : `<input data-k="${k}" value="${esc(v || '')}" placeholder="${ph}" />`)
     : `<button type="button" class="lz" data-hydrate>···</button>`);
-  const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`;
+  // from = รหัสงาน: หน้าคิดเงินดึงตัวเลขที่เคยคิดไว้ของงานนี้มาโชว์ให้ดูอีกรอบ (9 ธ.ค. 69)
+  const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}&from=${encodeURIComponent(j.id)}`;
   return `
     <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
       <td class="c-no ro no">${esc(j.no || '')}</td>
@@ -1001,6 +1017,25 @@ function jmMoneyState(d) {
   if (d.booked_at) return 'account';
   return (Number(d.paid_amount) || 0) > 0 ? 'partial' : 'unpaid';
 }
+// เลขที่คิดไว้ตอนจด: รายการจริงของงาน (ราคาต่อบรรทัดที่เซิร์ฟเวอร์บวกไว้) + ท่อนวิธีคิดจากหมายเหตุตามลำดับ
+function paintJmCalc(d, j) {
+  const items = Array.isArray(d.items) ? d.items : [];
+  const box = $('#jm-calc');
+  if (!items.length) { box.hidden = true; return; }
+  const work = String(d.note || '').split('\n').map((s) => s.trim())
+    .find((l) => /^(คิดตาม ตร\.ม\.|วิธีคิด) — /.test(l));
+  const segs = work ? work.replace(/^[^—]*— /, '').split('|').map((s) => s.trim()).filter(Boolean) : [];
+  const goods = items.filter((it) => it.item_name !== 'ค่าส่ง');
+  $('#jm-calc-rows').innerHTML = items.map((it) => {
+    const gi = goods.indexOf(it);
+    const how = gi >= 0 && segs.length === goods.length ? segs[gi] : '';
+    const price = Number(it.total ?? Number(it.unit_price) * Number(it.quantity)) || 0;
+    const sub = [it.size, how].filter(Boolean).join(' · ');
+    return `<div class="mcl"><span>${esc(it.item_name || 'รายการ')}${sub ? `<small>${esc(sub)}</small>` : ''}</span><b>${thb(price)}</b></div>`;
+  }).join('');
+  $('#jm-calc-go').href = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}&from=${encodeURIComponent(j.id)}`;
+  box.hidden = false;
+}
 function renderJobMan() {
   const j = jobs.find((x) => x.id === jmJob);
   if (!j) return;
@@ -1016,6 +1051,7 @@ function renderJobMan() {
   $('#jm-total').textContent = hasMoney ? thb(d.total) : '—';
   $('#jm-paid').textContent = hasMoney ? thb(d.paid_amount) : '—';
   $('#jm-owe').textContent = hasMoney ? thb(d.balance_due) : '—';
+  paintJmCalc(d, j);
   const st = hasMoney ? jmMoneyState(d) : '';
   document.querySelectorAll('#jobman .mchip').forEach((c) => {
     c.setAttribute('aria-pressed', String(c.dataset.money === st || (st === 'partial' && c.dataset.money === 'unpaid')));

@@ -84,6 +84,21 @@
   .pend b { color: #B3284F; }
   .pend button { margin-left: auto; border: 1.5px solid var(--gold); background: #fff; color: var(--gold);
     font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
+  /* เลขที่เคยคิดไว้ของงาน (เปิดจาก 🧮 ในตาราง — 9 ธ.ค. 69) */
+  .prevcalc { width: calc(100% - 24px); max-width: 430px; margin: 0 auto 10px; padding: 9px 12px; background: #F4F0FB;
+    border: 1.5px solid #D9CCF0; font-size: 13.5px; }
+  .prv-h { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .prv-h b { flex: 1; color: #5B3A9B; }
+  .prv-h button { border: 0; background: none; color: var(--grey); font: inherit; font-size: 15px; cursor: pointer; padding: 0 2px; }
+  .prv-l { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+  .prv-l span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .prv-l small { display: block; color: var(--grey); font-size: 12px; }
+  .prv-l b { white-space: nowrap; }
+  .prv-sum { margin: 5px 0 8px; padding-top: 5px; border-top: 1px dashed #CBBBE6; font-weight: 700; display: flex; justify-content: space-between; }
+  #prv-use { width: 100%; border: 1.5px solid var(--gold); background: #fff; color: var(--gold); font: inherit; font-size: 13px;
+    font-weight: 700; padding: 7px 10px; cursor: pointer; }
+  @media (min-width: 720px) { .prevcalc { max-width: 740px; } }
+  @media (min-width: 1100px) { .prevcalc { max-width: 1120px; } }
   /* แนบรูปงานติดใบ (8 ธ.ค. 69) */
   .attrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .attrow > button { border: 1.5px dashed var(--gold); background: #fff; color: var(--gold); font: inherit;
@@ -259,6 +274,14 @@
 </div>
 
 <div class="ctxbar" id="ctxbar" hidden>🧮 คิดราคาให้ <b id="ctx-who"></b><button type="button" id="ctx-x" aria-label="เลิกผูกกับงานนี้">✕</button></div>
+<!-- [9 ธ.ค. 69] เปิดจาก 🧮 ในตารางใบงาน: โชว์เลขที่เคยคิดไว้ของงานนี้ให้ดูอีกรอบ (อ่านอย่างเดียว)
+     ถ้าจะจดใหม่ กดเอารายการเดิมลงตะกร้าแล้วแก้ต่อได้เลย -->
+<div class="prevcalc" id="prevcalc" hidden>
+  <div class="prv-h"><b>🧮 ที่เคยคิดไว้ของงานนี้</b><button type="button" id="prv-x" aria-label="ซ่อน">✕</button></div>
+  <div id="prv-rows"></div>
+  <div class="prv-sum" id="prv-sum"></div>
+  <button type="button" id="prv-use">➕ ใช้รายการเดิมนี้ ลงตะกร้าแล้วแก้ต่อ</button>
+</div>
 
 <main>
   <div class="card" id="card-form">
@@ -1802,6 +1825,61 @@ $('#btn-quote').onclick = async () => {
  * ทั้งหมด") — ล้างทุกอย่างของ "ใบนี้": หัวใบ ตะกร้า ชิปจ่ายเงิน ช่องคำนวณทุกหมวด
  * ใบรอจัดทำที่เปิดแก้ค้าง ร่างจากแชต และชื่อที่ติดมากับลิงก์ 🧮
  * เรทในตั้งค่าล่างสุดไม่ถูกแตะ (ของร้าน ไม่ใช่ของใบ) */
+/* ── 🧮 เลขที่เคยคิดไว้ของงาน (ร้านขอ 9 ธ.ค. 69 "ตรงช่องคิดเงินในหน้าตาราง ควรจะมีเลข
+ * ที่คิดไว้ที่พิมพ์ไว้ให้ดูอีกรอบนึง เผื่อเรามาจดอีกรอบ") — ปุ่ม 🧮 ในตารางส่ง ?from=<รหัสงาน>
+ * มา · อ่านงานจริงจาก GET /api/jobs/:id (เส้นเดิม) แล้วโชว์เป็นการ์ดอ่านอย่างเดียว
+ * ไม่คิดเลขใหม่ ไม่เดาสูตร — ตัวเลขทุกตัวคือที่เซิร์ฟเวอร์เก็บไว้ตอนจด
+ * "ใช้รายการเดิม" = ใส่ลงตะกร้าให้แก้ราคา/ชื่อต่อเองได้ (ค่าส่งไปช่องค่าส่ง) */
+let prevJob = null;
+async function loadPrevCalc() {
+  const from = (qp.get('from') || '').trim();
+  if (!from || EMBED) return;
+  let token = null;
+  try { token = await getToken(); } catch {}
+  if (!token) return; // ยังไม่ได้จับคู่เครื่อง — ข้ามเงียบ ๆ ไม่บังคับล็อกอินเพราะของแถม
+  let job = null;
+  try {
+    const r = await fetch('/api/jobs/' + encodeURIComponent(from), { headers: { Authorization: 'Bearer ' + token } });
+    if (r.ok) job = (await r.json()).job || null;
+  } catch {}
+  const items = job && Array.isArray(job.items) ? job.items : [];
+  if (!items.length) return;
+  const goods = items.filter((it) => it.item_name !== 'ค่าส่ง');
+  const shipRow = items.find((it) => it.item_name === 'ค่าส่ง');
+  const workLine = String(job.note || '').split('\n').map((s) => s.trim())
+    .find((l) => /^(คิดตาม ตร\.ม\.|วิธีคิด) — /.test(l));
+  const segs = workLine ? workLine.replace(/^[^—]*— /, '').split('|').map((s) => s.trim()).filter(Boolean) : [];
+  const worksFit = segs.length === goods.length; // ท่อนวิธีคิดตรงจำนวนรายการ = จับคู่ตามลำดับได้
+  const priceOf = (it) => r2(Number(it.total ?? Number(it.unit_price) * Number(it.quantity)) || 0);
+  prevJob = {
+    goods: goods.map((it, i) => ({
+      name: [it.item_name, it.size].filter(Boolean).join(' '),
+      price: priceOf(it),
+      work: worksFit ? segs[i] : '',
+    })),
+    ship: shipRow ? priceOf(shipRow) : 0,
+  };
+  $('#prv-rows').innerHTML = items.map((it) => {
+    const gi = goods.indexOf(it);
+    const how = gi >= 0 && worksFit ? segs[gi] : '';
+    const sub = [it.size, how].filter(Boolean).join(' · ');
+    return `<div class="prv-l"><span>${escH(it.item_name || 'รายการ')}${sub ? `<small>${escH(sub)}</small>` : ''}</span><b>${baht(priceOf(it))}</b></div>`;
+  }).join('');
+  $('#prv-sum').innerHTML = `<span>รวมที่จดไว้</span><span>${baht(r2(items.reduce((s, it) => s + priceOf(it), 0)))} บาท</span>`;
+  $('#prevcalc').hidden = false;
+}
+$('#prv-x').onclick = () => { $('#prevcalc').hidden = true; };
+$('#prv-use').onclick = () => {
+  if (!prevJob) return;
+  if (cart.length && !confirm('ในตะกร้ามีรายการอยู่แล้ว เอารายการเดิมมาต่อท้ายเลยนะคะ?')) return;
+  for (const g of prevJob.goods) cart.push({ name: g.name, label: '', price: g.price, work: g.work });
+  if (prevJob.ship > 0 && !(shipVal() > 0)) $('#p-ship').value = String(prevJob.ship);
+  saveCart(); paintCart(); paint();
+  $('#prevcalc').hidden = true;
+  toast(`ใส่รายการเดิม ${prevJob.goods.length} รายการลงตะกร้าแล้วค่ะ — แก้ต่อได้เลย`);
+};
+loadPrevCalc();
+
 function resetBill() {
   cart = [];
   lastKeptWork = '';
@@ -1840,6 +1918,8 @@ function resetBill() {
   }
   $('#p-jobdate').value = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
   $('#savedbox').hidden = true;
+  $('#prevcalc').hidden = true; // ใบใหม่เริ่มมือเปล่า — เลขของงานเก่าไม่ติดมา
+  prevJob = null;
   paintCart();
   paint();
 }
