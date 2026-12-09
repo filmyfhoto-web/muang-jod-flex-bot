@@ -46,19 +46,21 @@ test('ตารางใบงาน: สถานะย่อเหลือ 4 
   /* [รอบสี่ 4 ธ.ค. 69] ร้านส่งลิสต์สุดท้าย: + รับเงินแล้ว (เลือกแล้วล้างยอดค้าง
    * ให้เองผ่าน /payments ไม่เดาช่องทาง) — ของออกแล้ว ป้ายจริงตามกองเงิน:
    * ค้าง = รอรับเงิน · ครบ = รับเงินแล้ว · สมาชิกทีมเห็นแค่ รับแล้ว */
+  /* [9 ธ.ค. 69] ร้านสั่งตัดอีกรอบ (ดูโมดัล ✏️ ที่มีกล่องรับเงินอยู่แล้ว): ช่องสถานะ
+   * เหลือ เตรียมไฟล์ · รอปริ้น · เสร็จแล้ว · รับแล้ว — เลิกชุดเงิน (รอรับเงิน/
+   * รับเงินแล้ว) และ ยกเลิก (มี 🗑) ออกจากช่อง · แทนที่หมุดรอบสี่ด้านบนทั้งหมด */
   assert.ok(page.includes("import { STATUSES, STATUS, TRANSITIONS } from '/app/game/engine.js'"));
-  for (const lb of ["label: 'เตรียมไฟล์', target: 'preparing'", "label: 'เสร็จแล้ว', target: 'ready_for_pickup'",
-    "label: 'รับแล้ว', target: 'picked_up'", "label: 'รอรับเงิน', target: 'picked_up'",
-    "label: 'รับเงินแล้ว', target: 'picked_up'", "label: 'ยกเลิก', target: 'canceled'"]) {
+  for (const lb of ["label: 'เตรียมไฟล์', target: 'preparing'", "label: 'รอปริ้น', target: 'producing'",
+    "label: 'เสร็จแล้ว', target: 'ready_for_pickup'", "label: 'รับแล้ว', target: 'picked_up'"]) {
     assert.ok(page.includes(lb), lb);
   }
-  assert.ok(page.includes("const OWED_SET = ['unpaid', 'partial', 'account']"));
+  const states = page.slice(page.indexOf('const SHOP_STATES = ['), page.indexOf('const shopLabelOf'));
+  assert.ok(!states.includes("label: 'รอรับเงิน'") && !states.includes("label: 'รับเงินแล้ว'"), 'ไม่มีชุดเงินในช่องสถานะ');
   assert.ok(page.includes('function shopStateOf(j)'));
-  assert.ok(page.includes("OWED_SET.includes(payStates[j.id]) ? 'owed' : 'got'"),
-    'ของออกแล้ว: ค้าง = รอรับเงิน · ครบ = รับเงินแล้ว');
-  assert.ok(page.includes("!isMember || (s.id !== 'owed' && s.id !== 'got')"), 'สองป้ายเงินซ่อนจากสมาชิกทีม');
-  assert.ok(page.includes("if (shopId === 'got') {"));
-  assert.ok(page.includes('JSON.stringify({ amount: owe })'), 'ล้างยอดค้างด้วยยอดสดจากเซิร์ฟเวอร์');
+  assert.ok(page.includes("const PRINT_STAGES = ['producing', 'quality_check', 'out_to_vinyl', 'vinyl_production', 'back_at_shop']"));
+  assert.ok(page.includes("s.id !== 'off' || cur === 'off'"), 'ยกเลิกไม่ให้เลือก (โผล่เป็นป้ายอย่างเดียว)');
+  assert.ok(!page.includes("if (shopId === 'got')"), 'ช่องสถานะไม่แตะเงินอีก');
+  assert.ok(!page.includes('JSON.stringify({ amount: owe })'));
   assert.ok(page.includes('function pathTo(cur, to)'));
   assert.ok(page.includes('for (const step of path) {'), 'ข้ามขั้น = เดินทุกก้าวผ่านกติกาเดิม');
   assert.ok(page.includes("api('/game/jobs/' + encodeURIComponent(id) + '/work'"));
