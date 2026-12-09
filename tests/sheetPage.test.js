@@ -157,7 +157,8 @@ test('ตารางใบงาน: ทางเข้า open_sheet ครบ
 test('ตารางใบงาน: ปุ่ม 🧮 ท้ายเลขงานพาไปคิดราคาพร้อมชื่อลูกค้า/ชื่องาน (ร้านขอ 1 ธ.ค. 69)', () => {
   // "ดูคำนวนราคาพร้อมส่งราคาให้ลูกค้าไม่ได้อ่ะ" — สะพานจากแถวงาน → เครื่องคิดราคา
   assert.ok(page.includes('class="rowcalc"'));
-  assert.ok(page.includes("`/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}`"));
+  // [9 ธ.ค. 69] + &from=<รหัสงาน> ให้หน้าคิดเงินดึงเลขที่เคยคิดไว้ของงานนี้มาโชว์
+  assert.ok(page.includes("`/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}&from=${encodeURIComponent(j.id)}`"));
   assert.ok(page.includes('#grid .rowcalc'), 'โหมดการ์ดมือถือต้องมีปุ่มนี้แบบแตะง่ายด้วย');
 });
 
@@ -286,4 +287,20 @@ test('ตาราง: 📎 รูปงานในโมดัลจัดก�
   assert.ok(page.includes("canvas.toDataURL('image/jpeg', 0.82)"));
   assert.ok(page.includes('.member .mimgs .mi-del { display: none; }'));
   assert.ok(page.includes('ลบรูปนี้ออกจากงานเลยนะคะ?'));
+});
+
+test('ตาราง: เลขที่คิดไว้ตอนจดโชว์ในโมดัลตรงช่องเงิน อ่านอย่างเดียว (ร้านขอ 9 ธ.ค. 69)', () => {
+  const page = readFileSync(new URL('../public/liff/sheet/index.html', import.meta.url), 'utf8');
+  // "ตรงช่องคิดเงินควรมีเลขที่คิดไว้ที่พิมพ์ไว้ให้ดูอีกรอบนึง เผื่อเรามาจดอีกรอบ"
+  assert.ok(page.includes('id="jm-calc"'));
+  assert.ok(page.includes('id="jm-calc-rows"'));
+  assert.ok(page.includes('function paintJmCalc(d, j)'));
+  // ตัวเลขคือที่เซิร์ฟเวอร์เก็บไว้ (รายการงาน) — ไม่คิดเองใหม่ · ค่าส่งไม่นับเป็นรายการป้าย
+  assert.ok(page.includes("Array.isArray(d.items) ? d.items : []"));
+  assert.ok(page.includes("it.item_name !== 'ค่าส่ง'"));
+  // ท่อนวิธีคิดจากหมายเหตุจับคู่ตามลำดับเฉพาะเมื่อจำนวนตรงกัน (ไม่เดา)
+  assert.ok(page.includes('segs.length === goods.length'));
+  // ปุ่มพาไปคิดต่อพกรหัสงาน และมีเฉพาะเจ้าของ (อยู่ใต้ ② ที่สมาชิกถูกซ่อน)
+  assert.ok(page.includes('&from=${encodeURIComponent(j.id)}'));
+  assert.ok(page.includes('paintJmCalc(d, j);'));
 });

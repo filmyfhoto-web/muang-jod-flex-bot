@@ -33,9 +33,11 @@ test('คิดราคา: คิดเลขฝั่งเครื่อง
    * เท่านั้นที่แตะระบบ — เปิดหน้ามาคิดราคายังไม่ต้องล็อกอิน/ไม่ยิงอะไรเลย */
   /* [4 ธ.ค. 69] +2 จุดของร่างจากแชต (GET ตอนเปิดด้วย ?draft=1 · DELETE หลังบันทึก)
    * [4 ธ.ค. 69 รอบบ่าย] +5 จุดของใบเสนอราคา รอจัดทำ: ลิสต์ · เปิดใบ · เก็บ/ทับ
-   * (POST/PATCH เส้นเดียว) · ลบจากลิสต์ · ลบหลังกลายเป็นงานจริง */
+   * (POST/PATCH เส้นเดียว) · ลบจากลิสต์ · ลบหลังกลายเป็นงานจริง
+   * [9 ธ.ค. 69] +1 จุด: GET /api/jobs/:id ดึงเลขที่เคยคิดไว้โชว์ — ยิงเฉพาะเมื่อมี
+   * ?from=<รหัสงาน> (ลิงก์ 🧮 จากตารางที่ล็อกอินแล้ว) ไม่มี from = เปิดหน้ามาไม่ยิงอะไรเหมือนเดิม */
   const apiCalls = page.match(/fetch\('\/api/g) || [];
-  assert.equal(apiCalls.length, 9, 'แตะ /api 9 จุดตามรายการในคอมเมนต์ — ห้ามงอกเงียบ ๆ');
+  assert.equal(apiCalls.length, 10, 'แตะ /api 10 จุดตามรายการในคอมเมนต์ — ห้ามงอกเงียบ ๆ');
   assert.ok(page.includes("fetch('/api/jobs'"), 'บันทึกเป็นงานจริงผ่านสัญญาเดียวกับหน้าจด');
   assert.ok(page.includes("fetch('/api/config')"));
   assert.ok(page.includes("fetch('/api/draft', { headers:"), 'ดึงร่างจากแชต');
@@ -360,4 +362,23 @@ test('คิดราคา: 📎 รูปงานติดใบ (ร้า�
   assert.ok((page.match(/clearPhotos\(\);/g) || []).length >= 3, 'ล้างรูปตอนบันทึกเสร็จ/เริ่มใบใหม่/เปิดใบรอจัดทำ');
   // แนบพลาดต้องบอก ไม่เงียบ (งานบันทึกแล้ว รูปส่งซ้ำในแชตได้)
   assert.ok(page.includes('แนบรูปไม่สำเร็จ ${got.attachmentsFailed} รูป'));
+});
+
+test('คิดราคา: การ์ดเลขที่เคยคิดไว้ของงาน เปิดจาก 🧮 ในตาราง + ใช้รายการเดิมจดต่อ (ร้านขอ 9 ธ.ค. 69)', () => {
+  const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('id="prevcalc"'));
+  assert.ok(page.includes('id="prv-rows"'));
+  assert.ok(page.includes('id="prv-use"'));
+  // อ่านงานจริงจากเส้นเดิม (ไม่มีเส้น/สูตรเงินใหม่) และไม่ทำงานตอนฝังแชต
+  assert.ok(page.includes("qp.get('from')"));
+  assert.ok(page.includes("fetch('/api/jobs/' + encodeURIComponent(from)"));
+  assert.ok(page.includes('if (!from || EMBED) return;'));
+  // ตัวเลขทุกตัวมาจากรายการที่เก็บไว้ — ท่อนวิธีคิดจับคู่เฉพาะเมื่อจำนวนตรง · ค่าส่งไปช่องค่าส่ง
+  assert.ok(page.includes('const worksFit = segs.length === goods.length'));
+  assert.ok(page.includes("it.item_name !== 'ค่าส่ง'"));
+  assert.ok(page.includes("$('#p-ship').value = String(prevJob.ship)"));
+  // ใช้รายการเดิม = ลงตะกร้ารูปทรงปัจจุบัน (ชื่อแก้ได้) ผ่าน saveCart/paintCart ท่อเดิม
+  assert.ok(page.includes("cart.push({ name: g.name, label: '', price: g.price, work: g.work })"));
+  // เริ่มใบใหม่แล้วการ์ดหาย เลขงานเก่าไม่ติดมา
+  assert.ok(page.includes("$('#prevcalc').hidden = true; // ใบใหม่เริ่มมือเปล่า"));
 });
