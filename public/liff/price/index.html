@@ -122,7 +122,8 @@
     box-shadow: 0 2px 6px rgba(238, 123, 47, .3); }
   /* หมวดสินค้า (ร้านส่งบอร์ดราคา 3 ใบ 4 ธ.ค. 69: "แยกเป็นหมวดหมู่ให้หน่อย จะได้ใช้งานง่าย")
      — แถวแท็บสลับชุดช่องกรอกตามหมวด เรทของแต่ละหมวดตามบอร์ดเป๊ะ */
-  .pmrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  /* [11 ธ.ค. 69] 6 หมวด (เพิ่ม กรอบรูป) → 3 คอลัมน์ ลงตัว 2 แถวเท่ากัน ไม่เหลือปุ่มโดดบรรทัดสุดท้าย */
+  .pmrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
   .pmchip { border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--sub);
     font: inherit; font-weight: 700; font-size: 12px; line-height: 1.25; padding: 7px 2px; cursor: pointer; }
   .pmchip span { display: block; font-size: 17px; }
@@ -300,6 +301,7 @@
       <button type="button" class="pmchip" data-mode="st" aria-pressed="false"><span>🏷️</span>สติ๊กเกอร์แผ่น</button>
       <button type="button" class="pmchip" data-mode="fr" aria-pressed="false"><span>🖼️</span>กรอบลอย</button>
       <button type="button" class="pmchip" data-mode="rs" aria-pressed="false"><span>🔖</span>ตรายาง</button>
+      <button type="button" class="pmchip" data-mode="fm" aria-pressed="false"><span>🏞️</span>กรอบรูป</button>
     </div>
 
     <div id="pane-sign">
@@ -393,6 +395,19 @@
         <div><label class="fl" for="rs-price">ราคาต่ออัน ฿</label><input id="rs-price" type="number" inputmode="decimal" min="0" step="1" placeholder="ใส่ครั้งแรก ระบบจำให้" /></div>
       </div>
       <div class="ratehint" id="rs-hint"></div>
+    </div>
+
+    <!-- กรอบรูป (ร้านขอ 11 ธ.ค. 69 "เพิ่ม กรอบรูป ขนาดและราคาฉันจะใส่เอง") — คนละหมวดกับ
+         กรอบลอย (ที่มีเรทตามบอร์ด): ขนาดพิมพ์เอง ราคาต่อกรอบใส่เอง ไม่มีราคาตั้งต้น
+         ไม่จำราคา (ขนาดต่างกัน ราคาต่างกัน) — ระบบแค่คูณจำนวนให้ ไม่เดาราคาแทนร้าน -->
+    <div id="pane-fm" hidden>
+      <label class="fl" for="fm-size">ขนาดกรอบ (พิมพ์เอง)</label>
+      <input id="fm-size" maxlength="40" placeholder="เช่น 8×10 นิ้ว · A4 · 40×60 ซม." />
+      <div class="grid2">
+        <div><label class="fl" for="fm-qty">จำนวน (กรอบ)</label><input id="fm-qty" type="number" inputmode="numeric" min="1" step="1" value="1" /></div>
+        <div><label class="fl" for="fm-price">ราคาต่อกรอบ ฿</label><input id="fm-price" type="number" inputmode="decimal" min="0" step="1" placeholder="ใส่เอง" /></div>
+      </div>
+      <div class="ratehint" id="fm-hint"></div>
     </div>
     <!-- ช่องจากหน้าจดเดิม (4 ธ.ค. 69) — ติดไปกับการบันทึกเป็นงานจริง -->
     <div class="grid2">
@@ -723,7 +738,7 @@ const curPrice = () => (mode !== 'sign' ? (catCalc ? catCalc.price : 0) : lastCa
 // ของค่าตั้งต้นที่ร้านไม่ได้พิมพ์
 let formTouched = false;
 const pendingLine = () => formTouched && cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork;
-for (const m of ['sign', 'pc', 'st', 'fr', 'rs']) {
+for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm']) {
   const pane = $('#pane-' + m);
   pane.addEventListener('input', () => { formTouched = true; }, true); // capture — ให้ธงขึ้นก่อน paint ของตัวจัดการชั้นใน
   pane.addEventListener('click', (e) => { if (e.target.closest('button')) formTouched = true; }, true);
@@ -914,7 +929,7 @@ const FR_SIZES = [ // [ขนาดนิ้ว, บาท/กรอบ รว�
 ];
 
 let mode = 'sign';
-try { if (['pc', 'st', 'fr', 'rs'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
+try { if (['pc', 'st', 'fr', 'rs', 'fm'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
 let catCalc = null; // บรรทัดที่กำลังคิดอยู่ของหมวดใหม่ {label, price, work, subs}
 let stFrom = 'sheets'; // สติ๊กเกอร์: ช่องไหนเป็นตัวตั้ง (แผ่น/ตร.ม.) — อีกช่องตามให้
 let frSel = 4; // กรอบลอยขนาดที่เลือก — เปิดมาที่ 8×12 ขนาดกลางที่ขายบ่อย
@@ -1015,6 +1030,26 @@ function calcRs() {
   };
 }
 // ราคาตรายางล่าสุดของแต่ละชนิด — จำไว้กับเรทอื่น (และซิงก์เข้าแอปแชตเมื่อฝังอยู่)
+/* กรอบรูป (11 ธ.ค. 69) — ขนาดกับราคาต่อกรอบร้านใส่เอง ระบบคูณจำนวนให้เท่านั้น
+ * ขนาดที่พิมพ์ถูกล้าง | = และขึ้นบรรทัด: ท่อนวิธีคิดในหมายเหตุงานคั่นด้วย | และหน้าตาราง
+ * แกะราคาท้ายบรรทัดด้วย "= เลข" — ตัวคั่นหลุดเข้าไปจะทำให้ท่อนวิธีคิดแตกผิดที่ */
+function calcFm() {
+  const size = ($('#fm-size').value || '').replace(/[|\r\n=]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const qty = Math.floor(Number($('#fm-qty').value) || 0);
+  const per = Number($('#fm-price').value) || 0;
+  if (!(qty > 0) || !(per > 0)) {
+    $('#fm-hint').textContent = 'พิมพ์ขนาด ใส่จำนวนและราคาต่อกรอบ ราคารวมจะขึ้นทันที';
+    return null;
+  }
+  const total = r2(per * qty);
+  $('#fm-hint').innerHTML = `กรอบละ <b>${baht(per)} บาท</b> × ${baht(qty)} กรอบ · รวม <b>${baht(total)} บาท</b>`;
+  return {
+    label: `กรอบรูป${size ? ' ' + size : ''} × ${baht(qty)}`,
+    price: total,
+    work: `กรอบรูป${size ? ' ' + size : ''} × ${qty} (ชิ้นละ ${per}) = ${total}`,
+    subs: [`กรอบละ ${baht(per)} บาท × ${baht(qty)} กรอบ`, ...(size ? [size] : [])],
+  };
+}
 function stampPriceFill() {
   const v = (S.stamp || {})[segVal('rs-type') || 'หมึกในตัว'];
   $('#rs-price').value = v ? String(v) : '';
@@ -1035,7 +1070,7 @@ function paintRateTables() {
 
 function applyMode() {
   document.querySelectorAll('#pmrow .pmchip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  for (const m of ['sign', 'pc', 'st', 'fr', 'rs']) $('#pane-' + m).hidden = m !== mode;
+  for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm']) $('#pane-' + m).hidden = m !== mode;
   // การ์ดเฉพาะงานป้าย (มุมกำไร/ม้วน + ไซซ์ยอดนิยม) พักไว้ตอนอยู่หมวดอื่น
   $('#card-shop').hidden = mode !== 'sign';
   $('#card-pop').hidden = mode !== 'sign';
@@ -1075,7 +1110,7 @@ $('#st-sqm').addEventListener('input', () => {
 });
 
 function paintCat() {
-  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : mode === 'rs' ? calcRs() : calcFr();
+  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : mode === 'rs' ? calcRs() : mode === 'fm' ? calcFm() : calcFr();
   if (!catCalc) {
     $('#out-total').textContent = '—';
     $('#out-break').innerHTML = '<div>ใส่จำนวนก่อน แล้วราคาจะขึ้นทันทีค่ะ</div>';
@@ -1911,6 +1946,9 @@ function resetBill() {
   $('#fr-qty').value = '1';
   $('#rs-qty').value = '1';
   $('#rs-text').value = '';
+  $('#fm-size').value = '';
+  $('#fm-qty').value = '1';
+  $('#fm-price').value = '';
   frSel = 4;
   paintFrGrid();
   for (const [id, v] of [['pc-size', '4x6'], ['pc-side', '1'], ['st-surf', 'ขาวมัน']]) {

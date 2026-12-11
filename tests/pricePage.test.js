@@ -296,8 +296,9 @@ test('คิดราคา: หมวดตรายาง (คิดเป็�
   assert.ok(page.includes('data-mode="rs"'), 'ปุ่มหมวดตรายาง');
   assert.ok(page.includes('id="pane-rs"'));
   assert.ok(page.includes('function calcRs()'));
-  assert.ok(page.includes("calcRs() : calcFr()"), 'paintCat ต้องรู้จักหมวดตรายาง');
-  assert.ok(page.includes("['sign', 'pc', 'st', 'fr', 'rs']"), 'applyMode ซ่อน/โชว์ pane ตรายาง');
+  // [11 ธ.ค. 69] เพิ่มหมวด กรอบรูป (fm) ต่อท้ายรายการ — หมุดเดิมของตรายางปรับตามพร้อมกัน
+  assert.ok(page.includes("calcRs() : mode === 'fm' ? calcFm() : calcFr()"), 'paintCat ต้องรู้จักหมวดตรายาง (+ กรอบรูป)');
+  assert.ok(page.includes("['sign', 'pc', 'st', 'fr', 'rs', 'fm']"), 'applyMode ซ่อน/โชว์ pane ตรายาง/กรอบรูป');
   const rs = page.slice(page.indexOf('function calcRs()'), page.indexOf('function paintFrGrid()'));
   assert.ok(rs.includes('r2(per * qty)'), 'รวม = ราคาต่ออัน × จำนวน');
   assert.ok(!/DEFAULTS[\s\S]{0,40}stamp/.test(page), 'ห้ามตั้งราคาตรายางแทนร้าน');
@@ -381,4 +382,25 @@ test('คิดราคา: การ์ดเลขที่เคยคิด
   assert.ok(page.includes("cart.push({ name: g.name, label: '', price: g.price, work: g.work })"));
   // เริ่มใบใหม่แล้วการ์ดหาย เลขงานเก่าไม่ติดมา
   assert.ok(page.includes("$('#prevcalc').hidden = true; // ใบใหม่เริ่มมือเปล่า"));
+});
+
+test('คิดราคา: หมวด กรอบรูป — ขนาดพิมพ์เอง ราคาต่อกรอบใส่เอง ไม่มีราคาตั้งต้น (ร้านขอ 11 ธ.ค. 69)', () => {
+  // "เพิ่ม กรอบรูป ขนาดและราคาฉันจะใส่เอง" — คนละหมวดกับ กรอบลอย (เรทตามบอร์ด)
+  assert.ok(page.includes('data-mode="fm"'), 'แท็บ กรอบรูป');
+  assert.ok(page.includes('id="pane-fm"'));
+  for (const id of ['fm-size', 'fm-qty', 'fm-price', 'fm-hint']) assert.ok(page.includes(`id="${id}"`), id);
+  assert.ok(page.includes('function calcFm()'));
+  const fm = page.slice(page.indexOf('function calcFm()'), page.indexOf('function stampPriceFill()'));
+  // ระบบแค่คูณจำนวนให้ — ไม่มีตัวเลขราคาตั้งต้น ไม่จำราคาแทนร้าน
+  assert.ok(fm.includes('r2(per * qty)'), 'รวม = ราคาต่อกรอบ × จำนวน');
+  assert.ok(!/FM_|DEFAULTS[\s\S]{0,40}fm/.test(page), 'ห้ามตั้งราคากรอบรูปแทนร้าน');
+  assert.ok(!page.includes('S.fm'), 'ไม่จำราคากรอบรูป (ขนาดต่างกันราคาต่างกัน)');
+  // ขนาดที่พิมพ์เองต้องไม่ทำให้ท่อนวิธีคิดในหมายเหตุแตก (| คั่นท่อน, "= เลข" คือราคาท้ายบรรทัด)
+  assert.ok(fm.includes(String.raw`replace(/[|\r\n=]+/g, ' ')`));
+  // ต่อท่อเดียวกับหมวดอื่น: ตะกร้า/ยอด/บันทึก ผ่าน catCalc — และเริ่มใบใหม่ล้างช่องกรอบรูปด้วย
+  assert.ok(page.includes("$('#fm-size').value = ''"));
+  assert.ok(page.includes("$('#fm-price').value = ''"));
+  assert.ok(page.includes("['pc', 'st', 'fr', 'rs', 'fm'].includes(localStorage.getItem('mj-price-mode'))"), 'จำแท็บล่าสุดข้ามครั้งได้');
+  // 6 หมวด = 3 คอลัมน์ 2 แถวเท่ากัน
+  assert.ok(page.includes('.pmrow { display: grid; grid-template-columns: repeat(3, 1fr);'));
 });
