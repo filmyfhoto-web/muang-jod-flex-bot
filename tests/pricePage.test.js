@@ -136,7 +136,8 @@ test('คิดราคา: รายการหลายป้ายรวม
   assert.ok(page.includes("const CART_KEY = 'mj-price-cart'"));
   assert.ok(page.includes('sessionStorage.getItem(CART_KEY'));
   // ข้อความไลน์โหมดหลายรายการ: บรรทัดละป้าย + บรรทัดรวม (ขึ้นบรรทัดจริงด้วย pre-line)
-  assert.ok(page.includes('รวม ${cart.length} รายการ = ${baht(cartTotal())} บาท'));
+  // [11 ธ.ค. 69] นับรวมบรรทัดที่กำลังคิดบนฟอร์มด้วย (allLines/allTotal) — ไม่ต้องกด ➕ ก่อน
+  assert.ok(page.includes('รวม ${lines.length} รายการ = ${baht(allTotal())} บาท'));
   assert.ok(page.includes('white-space: pre-line'));
   // แก้ราคารายบรรทัดด้วยมือ = เลขนั้นคือตัวจริง (ยอดรวม/ข้อความ/รูปตามที่แก้)
   assert.ok(page.includes('cart[i].price = Math.max(0, Number(e.target.value) || 0)'));
@@ -311,38 +312,43 @@ test('คิดราคา: หมวดตรายาง (คิดเป็�
   assert.ok(page.includes('e.origin !== tgt'), 'เช็กต้นทางข้อความก่อนเชื่อ');
 });
 
-test('คิดราคา: แถบ ยังไม่เก็บ + ถามก่อนบันทึก — เลขที่กรอกบนฟอร์มห้ามหายเงียบ (ร้านถาม 8 ธ.ค. 69)', () => {
+test('คิดราคา: บรรทัดที่กำลังคิดบนฟอร์มเข้ารายการ/ยอด/ข้อความ/รูป/บันทึกเอง ไม่ต้องกด ➕ (ร้านขอ 11 ธ.ค. 69)', () => {
   const page = readFileSync(new URL('../public/liff/price/index.html', import.meta.url), 'utf8');
-  // ร้านพิมพ์จำนวนใหม่ (การ์ดสดขึ้น 1,080) แต่ตะกร้ายังเป็นของเก่า — ยอด/บันทึก
-  // (รวมปุ่มของแอปแชตที่ฝังหน้านี้) ไม่เคยนับบรรทัดที่ยังไม่กด ➕ แล้วทิ้งเงียบ ๆ
-  // ต่อไปนี้: โชว์แถบ ⏳ ให้เห็นตลอด + ตอนบันทึก/เก็บใบ ถามก่อน
-  assert.ok(page.includes('id="pend"'), 'กล่องแถบยังไม่เก็บในตะกร้า');
+  /* [8 ธ.ค. 69] ร้านถาม "ทำไมระบบไม่ขึ้นเวลาคิดเงินจากการกรอก" → แถบเตือน + กล่องถามก่อนบันทึก
+   * [11 ธ.ค. 69] ร้านบอกต่อ "ถ้าใส่รายการตรงคิดราคา ในใบคิดหลายอันก็มาพร้อมกันเลย" —
+   * แทนที่กล่องถาม (askKeepPending) ทั้งหมด: บรรทัดที่กำลังคิดนับรวมทุกที่ทันที */
+  assert.ok(page.includes('id="pend"'), 'แถวสุดท้ายในกล่องรายการ: กำลังคิด');
+  assert.ok(page.includes('id="pend-label"'));
   assert.ok(page.includes('id="pend-amt"'));
-  assert.ok(page.includes('id="pend-add"'), 'ปุ่มเก็บเลยบนแถบ');
-  assert.ok(page.includes("$('#pend-add').onclick = () => $('#btn-add').onclick()"), 'เก็บเลย = ปุ่ม ➕ เดิม (ท่อเดียว)');
-  // เงื่อนไข "ค้างจริง": ตะกร้ามีของ + ร้านแตะฟอร์มเอง + วิธีคิดไม่ซ้ำบรรทัดที่เพิ่งเก็บ
+  assert.ok(page.includes('id="pend-add"'), 'ปุ่มเก็บเป็นรายการ (ล็อกให้แก้ชื่อ-ราคาได้)');
+  assert.ok(page.includes("$('#pend-add').onclick = () => $('#btn-add').onclick()"), 'เก็บเป็นรายการ = ปุ่ม ➕ เดิม (ท่อเดียว)');
+  assert.ok(!page.includes('askKeepPending'), 'เลิกถามก่อนบันทึก — รวมให้เลย');
+  assert.ok(!page.includes('แต่ยังไม่ได้เก็บลงรายการค่ะ'));
+  // เงื่อนไข "กำลังคิด": ตะกร้ามีของ + วิธีคิดไม่ซ้ำบรรทัดที่เพิ่งเก็บ + (หมวดมีค่าตั้งต้นต้องมีการแตะ)
+  assert.ok(page.includes("const NEEDS_TOUCH = ['pc', 'st', 'fr']"), 'เฉพาะหมวดที่มีราคาตั้งต้นต้องแตะฟอร์มก่อน');
   assert.ok(page.includes(
-    "const pendingLine = () => formTouched && cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork"));
-  // ธง formTouched ขึ้นเฉพาะร้านแตะช่องคิดราคาเอง — ค่าตั้งต้นของหมวด (เช่น 100 ใบ)
-  // คิดราคาเองตอนเปิดหน้า/สลับแท็บ ถ้าไม่เช็กจะทวงเงินที่ร้านไม่ได้พิมพ์
+    "const pendingLine = () => cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork\n  && (!NEEDS_TOUCH.includes(mode) || formTouched);"));
+  assert.ok(page.includes('const allLines = () => (pendingLine() ? [...cart, {'));
+  assert.ok(page.includes('const allTotal = () => allLines().reduce('));
   assert.ok(page.includes('let formTouched = false'));
   assert.ok(page.includes("pane.addEventListener('input', () => { formTouched = true; }, true)"));
   assert.ok(page.match(/formTouched = false; \/\/ แท็บใหม่/), 'สลับแท็บไม่นับเป็นการคิดใหม่');
-  // ชิปแถบล่าง + จำนวนเงินบนแถบ มาจาก renderPay (อัปเดตทุกครั้งที่ตัวเลขขยับ)
+  // ทุกจุดที่ใช้ยอด/รายการอ่านจาก allLines/allTotal: ยอดใบ · ข้อความไลน์ · รูปใบเสนอราคา · payload · ใบรอจัดทำ
+  assert.ok(page.includes('(cart.length ? allTotal() :'), 'ยอดใบ');
+  assert.ok(page.includes('for (const [i, it] of allLines().entries())'), 'รูปใบเสนอราคา');
+  assert.ok(page.includes('for (const it of allLines()) lines.push({ item_name: itemText(it)'), 'payload บันทึกงาน');
+  assert.ok(page.includes('? allLines().map((it) => it.work).filter(Boolean)'), 'วิธีคิดในหมายเหตุงาน');
+  assert.ok(page.includes('payload: { head: collectHead(), cart: allLines() }'), 'ใบรอจัดทำ');
   assert.ok(page.includes("$('#pend').hidden = !pend"));
-  assert.ok(page.includes('bits.push(`+${baht(curPrice())} ยังไม่เก็บ`)'));
-  // ตอนบันทึกจริง (รวมทาง do-save ของแอปแชต — วิ่งเข้า saveAsJob เดียวกัน) และตอน
-  // เก็บใบรอจัดทำ: ถามก่อนด้วยกล่องยืนยัน ไม่ตัดสินใจแทนร้าน
-  assert.ok(page.includes('แต่ยังไม่ได้เก็บลงรายการค่ะ'), 'ข้อความกล่องถาม');
-  const save = page.slice(page.indexOf('async function saveAsJob()'), page.indexOf('const payload = buildJobPayload()'));
-  assert.ok(save.includes('askKeepPending();'), 'ถามก่อนประกอบ payload — บรรทัดที่เก็บเพิ่มต้องเข้าใบทัน');
-  const quote = page.slice(page.indexOf("$('#btn-quote').onclick = async"), page.indexOf("$('#btn-quote').onclick = async") + 400);
-  assert.ok(quote.includes('askKeepPending()'), 'ใบรอจัดทำก็ถามเหมือนกัน');
+  assert.ok(page.includes('paintListSum();'), 'จำนวนรายการ/ยอดรวมในกล่องนับบรรทัดที่กำลังคิดด้วย');
+  // จำวิธีคิดของบรรทัดที่เก็บล่าสุดคู่ตะกร้า — โหลดซ้ำแล้วเบราว์เซอร์คืนค่าช่อง ไม่นับซ้ำ
+  assert.ok(page.includes("const KEPT_KEY = 'mj-price-kept'"));
+  assert.ok(page.includes("sessionStorage.setItem(KEPT_KEY, lastKeptWork)"));
+  // หลังบันทึก/เปิดใบรอจัดทำ: ค่าที่ค้างบนฟอร์มถูกใช้ไปแล้ว ไม่นับเข้าใบใหม่
+  assert.ok((page.match(/lastKeptWork = curWork\(\);/g) || []).length >= 3, 'บันทึกปกติ/ฝังแชต/เปิดใบรอจัดทำ');
   // บรรทัดใหม่จากปุ่ม ✏️ ก็ชื่อว่างเหมือนกัน + ช่องตั้งชื่อรายรายการยังอยู่ (ฟีเจอร์เดิมไม่หาย)
   assert.ok(page.includes("cart.push({ name: '', label: '', price: 0, work: '' })"));
   assert.ok(page.includes("cart[k].name = e.target.value"), 'พิมพ์ชื่อรายแถวยังได้');
-  // ล้างสถานะค้างทุกทางที่ใบเปลี่ยนทั้งใบ: บันทึกเสร็จ (ปกติ/ฝังแชต) เริ่มใบใหม่ เปิดใบรอจัดทำ
-  assert.ok((page.match(/lastKeptWork = '';/g) || []).length >= 4, 'ล้าง lastKeptWork ครบ 4 ทาง');
 });
 
 test('คิดราคา: 📎 รูปงานติดใบ (ร้านถาม 8 ธ.ค. 69 "แนบไฟล์ได้ไหมว่างานชิ้นนั้นหน้าตาเป็นยังไง")', () => {
