@@ -49,7 +49,10 @@ import { liffId, liffChannelId } from '../utils/liff.js';
 import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils/category.js';
 import { logger, maskUserId } from '../services/logger.js';
 import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
-import { createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId } from '../services/quoteService.js';
+import {
+  createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId,
+  updateQuote, settleQuote, restoreQuote,
+} from '../services/quoteService.js';
 import { sanitizePriceQuote, listPriceQuotes, getPriceQuote, createPriceQuote, updatePriceQuote, deletePriceQuote } from '../services/priceQuoteService.js';
 import { quoteFilledFlex } from '../flex/quoteFilledFlex.js';
 import { startPair, consumePair, resolveBrowserSession } from '../services/pairService.js';
@@ -216,6 +219,9 @@ export function createApiRouter(deps = {}) {
   const quoteCreate = deps.createQuote || createQuote;
   const quoteList = deps.listQuotes || listQuotes;
   const quoteDrop = deps.deleteQuote || deleteQuote;
+  const quoteEdit = deps.updateQuote || updateQuote;
+  const quoteSettle = deps.settleQuote || settleQuote;
+  const quoteRestore = deps.restoreQuote || restoreQuote;
   const quoteByToken = deps.getQuoteByToken || getQuoteByToken;
   const quoteFill = deps.fillQuote || fillQuote;
   const quoteOwnerLine = deps.quoteOwnerLineId || quoteOwnerLineId;
@@ -240,6 +246,10 @@ export function createApiRouter(deps = {}) {
     status: q.status,
     filledAt: q.filled_at,
     createdAt: q.created_at,
+    // ใบ 2 ฝั่ง (17 ธ.ค. 69): theirs = ราคาจากร้านเขา (เราต้องจ่ายเขา) · ours = ราคาจากร้านนัฐภรณ์ (เขาต้องจ่ายเรา)
+    direction: q.direction === 'ours' ? 'ours' : 'theirs',
+    settledAt: q.settled_at || null,
+    archivedAt: q.archived_at || null,
     url: quoteUrl(q),
   });
   // Tell the chat about a job saved from the form. Never throws: the job is
@@ -453,10 +463,46 @@ export function createApiRouter(deps = {}) {
     }
   });
 
+  // ?archived=1 = ใบที่เก็บเข้าประวัติ (ปุ่ม "ลบ" ไม่ลบถาวรแล้ว) · ไม่ใส่ = ใบที่ใช้อยู่
   router.get('/quotes', async (req, res, next) => {
     try {
-      const rows = await quoteList(req.profile.id);
+      const rows = await quoteList(req.profile.id, 200, undefined, { archived: req.query.archived === '1' });
       res.json({ quotes: rows.map(quoteView) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // เพิ่ม/แก้รายการในใบเดิม (ลิงก์เดิมใช้ต่อ) — เจ้าของเท่านั้น
+  router.patch('/quotes/:id', async (req, res, next) => {
+    try {
+      const q = await quoteEdit(req.profile.id, req.params.id, req.body || {});
+      if (!q) return res.status(404).json({ error: 'not_found' });
+      res.json({ quote: quoteView(q) });
+    } catch (err) {
+      if (err?.code === 'no_items') {
+        return res.status(400).json({ error: 'no_items', message: 'ใส่รายละเอียดงานอย่างน้อย 1 รายการก่อนนะคะ' });
+      }
+      next(err);
+    }
+  });
+
+  // เคลียร์/จ่ายกันแล้ว ({settled:false} = ยกเลิก) — ใบที่เคลียร์แล้วไม่นับเป็นยอดคงเหลือ
+  router.post('/quotes/:id/settle', async (req, res, next) => {
+    try {
+      const q = await quoteSettle(req.profile.id, req.params.id, req.body?.settled !== false);
+      if (!q) return res.status(404).json({ error: 'not_found' });
+      res.json({ quote: quoteView(q) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/quotes/:id/restore', async (req, res, next) => {
+    try {
+      const ok = await quoteRestore(req.profile.id, req.params.id);
+      if (!ok) return res.status(404).json({ error: 'not_found' });
+      res.json({ ok: true });
     } catch (err) {
       next(err);
     }

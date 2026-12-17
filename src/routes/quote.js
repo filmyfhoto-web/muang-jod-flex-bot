@@ -31,9 +31,14 @@ function pageHtml(quote, shopName) {
     partnerNote: quote.partner_note,
     status: quote.status,
     filledAt: quote.filled_at,
+    // ใบ 2 ฝั่ง (17 ธ.ค. 69): ours = ราคาจากร้านนัฐภรณ์ ร้านกรอกราคาเอง — หน้านี้อ่านอย่างเดียว
+    direction: quote.direction === 'ours' ? 'ours' : 'theirs',
   };
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
-  const title = shopName ? `ใบขอราคา — ${shopName}` : 'ใบขอราคา';
+  const oursTitle = quote.direction === 'ours';
+  const title = oursTitle
+    ? (shopName ? `ใบเสนอราคา — ${shopName}` : 'ใบเสนอราคา')
+    : (shopName ? `ใบขอราคา — ${shopName}` : 'ใบขอราคา');
   return `<!doctype html>
 <html lang="th">
 <head>
@@ -193,6 +198,12 @@ function pageHtml(quote, shopName) {
   var $ = function (s) { return document.querySelector(s); };
   var data = JSON.parse(document.getElementById('quote-data').textContent);
   var manual = !!data.manualTotal;
+  // ใบราคาจากร้านนัฐภรณ์ (เขาจ้างเรา): อ่านอย่างเดียว ไม่มีช่องกรอก/ปุ่มส่ง (17 ธ.ค. 69)
+  var ours = data.direction === 'ours';
+  if (ours) {
+    document.querySelector('.head h1').textContent = '🧾 ใบเสนอราคา';
+    $('#btn-img').textContent = '🖼 เซฟใบนี้เป็นรูปภาพ';
+  }
 
   var baht = function (n) {
     return '฿' + Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -203,11 +214,13 @@ function pageHtml(quote, shopName) {
     return isFinite(n) && n >= 0 && n <= 9999999 ? Math.round(n * 100) / 100 : null;
   };
 
-  $('#from-shop').textContent = data.shopName ? 'จาก ' + data.shopName : 'กรอกราคาแล้วกดส่งได้เลยค่ะ';
+  $('#from-shop').textContent = ours
+    ? (data.shopName ? 'ราคาจาก ' + data.shopName : 'ใบเสนอราคา')
+    : (data.shopName ? 'จาก ' + data.shopName : 'กรอกราคาแล้วกดส่งได้เลยค่ะ');
   $('#meta').innerHTML = (data.partnerName ? 'ถึง <b></b> · ' : '') + 'รายละเอียดงาน ' + data.items.length + ' รายการ';
   if (data.partnerName) $('#meta b').textContent = data.partnerName;
   if (data.note) { $('#shop-note').textContent = '📝 ' + data.note; $('#shop-note').hidden = false; }
-  if (data.status === 'filled' && data.filledAt) {
+  if (!ours && data.status === 'filled' && data.filledAt) {
     $('#filled-note').textContent = 'เคยกรอกส่งไปแล้วเมื่อ ' +
       new Date(data.filledAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) +
       ' — แก้ตัวเลขแล้วกดส่งใหม่ได้ค่ะ';
@@ -227,6 +240,7 @@ function pageHtml(quote, shopName) {
     d.querySelector('.iname').textContent = (i + 1) + '. ' + it.name;
     d.querySelector('.isub').textContent = (it.size ? it.size + ' · ' : '') + 'จำนวน ' + qtyText;
     if (it.price != null) d.querySelector('.price').value = it.price;
+    if (ours) { d.querySelector('.price').readOnly = true; d.querySelector('.price').tabIndex = -1; }
     itemsBox.appendChild(d);
   });
 
@@ -256,7 +270,7 @@ function pageHtml(quote, shopName) {
   var sumCard = document.getElementById('sumcard');
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
-      $('#stick').hidden = es[0].isIntersecting;
+      $('#stick').hidden = ours || es[0].isIntersecting;
     }, { threshold: 0.2 }).observe(sumCard);
   }
   $('#stick-go').addEventListener('click', function () {
@@ -275,6 +289,12 @@ function pageHtml(quote, shopName) {
   if (manual && data.total != null) $('#total').value = data.total;
   recompute();
   if (!manual && data.total != null && $('#total').value === '') $('#total').value = data.total;
+  if (ours) {
+    $('#total').readOnly = true;
+    document.querySelector('.sumline').hidden = true;
+    ['#manual-note', '#pnote', '#send', '#stick'].forEach(function (sel) { $(sel).hidden = true; });
+    document.querySelector('footer').textContent = 'ใบเสนอราคาจากร้านที่ส่งลิงก์ให้ — มีอะไรสอบถามติดต่อร้านได้เลยค่ะ';
+  }
 
   /* ── เซฟใบนี้เป็นรูปภาพ (ร้านอนุมัติดีไซน์ 2 ธ.ค. 69 "ขึ้นระบบเลยค่ะ")
      วาดจากเลขที่เห็นบนจอตอนนี้: ราคาแถว ยอดสุทธิ หมายเหตุ ตามช่องจริง
@@ -339,20 +359,20 @@ function pageHtml(quote, shopName) {
       seg.push(['isub', subBits.join(' · ')]);
     });
     var totalVal = num($('#total').value);
-    var pn = $('#pnote').value.trim();
+    var pn = ours ? String(data.note || '').trim() : $('#pnote').value.trim();
     var top = [
-      ['top', (any ? 'ราคาจาก: ' : 'ถึง: ') + (data.partnerName || '—')],
-      ['hsub', any ? 'ราคาที่คู่ค้ากรอกส่งกลับมา' : 'ยังรอคู่ค้ากรอกราคา'],
+      ['top', ours ? 'ราคาจาก: ' + (data.shopName || 'ร้านนัฐภรณ์') : (any ? 'ราคาจาก: ' : 'ถึง: ') + (data.partnerName || '—')],
+      ['hsub', ours ? 'ถึง ' + (data.partnerName || '—') : (any ? 'ราคาที่คู่ค้ากรอกส่งกลับมา' : 'ยังรอคู่ค้ากรอกราคา')],
     ];
     var tail = [['div', ''], ['total', totalVal == null ? 'ยังไม่สรุปยอด' : baht(totalVal)]];
     if (totalVal != null) tail.push(['words', '( ' + bahtWords(totalVal) + ' )']);
     if (pn) {
-      wrapText('📝 หมายเหตุจากคู่ค้า: ' + pn, F(400, 20), W - 2 * M)
+      wrapText((ours ? '📝 หมายเหตุ: ' : '📝 หมายเหตุจากคู่ค้า: ') + pn, F(400, 20), W - 2 * M)
         .forEach(function (l) { tail.push(['note', l]); });
     }
-    wrapText((any ? 'ราคาจากคู่ค้า ณ ' : 'ใบขอราคา ณ ') +
+    wrapText((ours ? 'ราคาจากร้านเรา ณ ' : any ? 'ราคาจากคู่ค้า ณ ' : 'ใบขอราคา ณ ') +
       new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) +
-      ' · เอกสารภายในร้าน ใช้เทียบราคา/ทำต้นทุน · ขอบคุณค่ะ 💜', F(400, 18), W - 2 * M)
+      (ours ? ' · ขอบคุณที่ใช้บริการค่ะ 💜' : ' · เอกสารภายในร้าน ใช้เทียบราคา/ทำต้นทุน · ขอบคุณค่ะ 💜'), F(400, 18), W - 2 * M)
       .forEach(function (l) { tail.push(['foot', l]); });
     var all = top.concat(seg, tail);
     var HK = { top: 36, hsub: 32, ihead: 32, iwrap: 30, isub: 30, div: 26, total: 58, words: 34, note: 30, foot: 28 };
@@ -365,7 +385,7 @@ function pageHtml(quote, shopName) {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 86);
     g.fillStyle = '#ffffff'; g.font = F(700, 28); g.textBaseline = 'middle';
-    g.fillText('ใบขอราคา', M, 32);
+    g.fillText(ours ? 'ใบเสนอราคา' : 'ใบขอราคา', M, 32);
     g.font = F(400, 19); g.fillText(data.shopName || '', M, 62);
     g.textAlign = 'right';
     g.fillText(new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }), W - M, 32);
@@ -400,7 +420,7 @@ function pageHtml(quote, shopName) {
     try { src = quoteImage(); } catch (e) { return; }
     $('#iv-img').src = src;
     $('#iv-dl').href = src;
-    $('#iv-dl').setAttribute('download', 'ใบขอราคา-' + (data.partnerName || 'คู่ค้า') + '.png');
+    $('#iv-dl').setAttribute('download', (ours ? 'ใบเสนอราคา-' : 'ใบขอราคา-') + (data.partnerName || 'คู่ค้า') + '.png');
     $('#imgview').hidden = false;
   }
   $('#btn-img').addEventListener('click', openImg);

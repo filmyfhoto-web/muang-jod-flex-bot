@@ -81,6 +81,37 @@
     font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 10px; cursor: pointer; text-decoration: none; }
   .q .acts .del { color: var(--red); margin-left: auto; }
   .empty { color: var(--grey); font-size: 13px; }
+  /* ใบ 2 ฝั่ง + สรุปรายร้าน (ร้านขอ 17 ธ.ค. 69: เราไปจ้างเขา และเขามาจ้างเรา) */
+  .dirseg { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
+  .dirseg button { border: 1.5px solid var(--line); background: #fff; color: var(--sub); font: inherit; font-weight: 700;
+    font-size: 13px; padding: 9px 6px; cursor: pointer; line-height: 1.3; }
+  .dirseg button small { display: block; font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+  .dirseg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dirseg button[aria-pressed="true"][data-dir="ours"] { background: #7C3AED; border-color: #7C3AED; }
+  .editbar { background: #FDF6EC; border: 1.5px dashed var(--gold); padding: 8px 11px; margin-bottom: 9px; font-size: 13px; }
+  .editbar button { border: 0; background: none; color: var(--red); font: inherit; font-size: 13px; font-weight: 700;
+    text-decoration: underline; cursor: pointer; padding: 0; }
+  .ledger { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ledger th { text-align: right; font-weight: 700; color: var(--sub); padding: 4px 4px 6px; border-bottom: 1.5px solid var(--line); }
+  .ledger th:first-child, .ledger td:first-child { text-align: left; }
+  .ledger td { text-align: right; padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .ledger td:first-child { font-weight: 700; word-break: break-word; }
+  .ledger small { display: block; font-size: 10.5px; font-weight: 400; color: var(--grey); line-height: 1.25; }
+  .ledger .pay { color: var(--red); } .ledger .get { color: var(--green); }
+  .ledger tfoot td { font-weight: 800; border-top: 2px solid var(--accent); border-bottom: 0; }
+  .ledger .nill { color: var(--grey); }
+  .shophead { margin: 14px 0 2px; font-weight: 800; font-size: 13.5px; color: var(--accent); display: flex;
+    justify-content: space-between; gap: 8px; align-items: baseline; }
+  .shophead small { font-weight: 400; color: var(--sub); font-size: 12px; }
+  .dchip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+  .dchip.theirs { background: #E8ECF5; color: var(--accent); }
+  .dchip.ours { background: #EFE7FD; color: #6D28D9; }
+  .chip.done { background: #EEF0F4; color: var(--grey); }
+  .q.settled { opacity: .72; }
+  .q .acts { flex-wrap: wrap; }
+  .q .acts .ok2 { color: var(--green); }
+  .archbtn { border: 0; background: none; color: var(--sub); font: inherit; font-size: 12.5px; text-decoration: underline;
+    cursor: pointer; margin-top: 12px; padding: 0; }
   .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent);
     padding: 5px max(14px, calc((100% - 430px) / 2)) calc(5px + var(--safe-bottom)); }
   .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px;
@@ -109,14 +140,19 @@
   <div id="fatal" class="fatal" hidden></div>
 
   <section id="app" hidden>
-    <div class="card">
-      <h2>สร้างใบขอราคาใหม่</h2>
-      <label class="fl" for="partner">ส่งถึงร้าน (ชื่อคู่ค้า)</label>
+    <div class="card" id="formcard">
+      <div class="dirseg" id="dirseg" role="group" aria-label="ใบนี้คือฝั่งไหน">
+        <button type="button" data-dir="theirs" aria-pressed="true">🛒 ขอราคาจากร้านเขา<small>เราจ้างเขา · เราต้องจ่ายเขา</small></button>
+        <button type="button" data-dir="ours" aria-pressed="false">🏷️ ราคาจากร้านนัฐภรณ์<small>เขาจ้างเรา · เขาต้องจ่ายเรา</small></button>
+      </div>
+      <h2 id="form-title">สร้างใบขอราคาใหม่</h2>
+      <div class="editbar" id="editbar" hidden>✏️ กำลังแก้ใบของ <b id="edit-who"></b> — <button type="button" id="edit-cancel">ยกเลิกการแก้</button></div>
+      <label class="fl" for="partner" id="partner-label">ส่งถึงร้าน (ชื่อคู่ค้า)</label>
       <input id="partner" placeholder="เช่น ร้านไวนิลบ้านสวน" maxlength="120" />
       <label class="fl" for="note">โน้ตถึงคู่ค้า (ถ้ามี)</label>
       <textarea id="note" placeholder="เช่น ขอราคาด่วนภายในวันนี้ / งานต้องเสร็จศุกร์นี้" maxlength="500"></textarea>
 
-      <label class="fl">รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)</label>
+      <label class="fl" id="rows-label">รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)</label>
       <div id="rows"></div>
       <div class="gtotal" id="gtotal" hidden>ราคาที่ใส่แล้วรวม ≈ <b id="gtotal-n">0</b> บาท<span id="gtotal-left"></span></div>
       <button type="button" class="addrow" id="add">＋ เพิ่มรายการ</button>
@@ -132,9 +168,18 @@
       </div>
     </div>
 
+    <!-- สรุปรายร้าน (17 ธ.ค. 69): รวมเงินที่ต้องจ่ายเขา · รวมเงินที่เขาต้องจ่ายเรา · คงเหลือ -->
+    <div class="card" id="ledger-card" hidden>
+      <h2>สรุปรายร้าน — คงเหลือที่ต้องจ่ายกัน</h2>
+      <div id="ledger"></div>
+      <div class="empty" style="margin-top:7px">นับเฉพาะใบที่ยังไม่กด "✓ เคลียร์แล้ว" · เราต้องจ่ายเขา = รวมใบ "ขอราคาจากร้านเขา" · เขาต้องจ่ายเรา = รวมใบ "ราคาจากร้านนัฐภรณ์"</div>
+    </div>
+
     <div class="card">
       <h2>ใบขอราคาที่เคยส่ง</h2>
       <div id="list"><div class="empty">กำลังโหลด…</div></div>
+      <button type="button" class="archbtn" id="arch-toggle">📁 ดูใบที่เก็บเข้าประวัติ</button>
+      <div id="archived" hidden></div>
     </div>
   </section>
 </main>
@@ -179,7 +224,10 @@ async function api(path, opts = {}) {
    แบ่งช่องเหมือนฟอร์มหน้าคิดราคา แต่ทุกช่องพิมพ์เอง (ร้านขอ 29 พ.ย. 69)
    ตอนส่ง: กว้าง×สูง หน่วย ประกอบเป็น size เดิม และงานเก็บต่อท้ายชื่อสินค้า
    — สัญญา API /quotes กับหน้าคู่ค้าไม่เปลี่ยนสักช่อง ── */
-function addRow() {
+let dir = 'theirs'; // ฝั่งของใบที่กำลังสร้าง/แก้: theirs = ขอราคาจากร้านเขา · ours = ราคาจากร้านนัฐภรณ์
+let editing = null; // { id, partnerName } เมื่อกำลังแก้ใบเดิม
+const priceLabel = () => (dir === 'ours' ? 'ราคาร้านเรา/หน่วย' : 'ราคา/หน่วย (ถ้ารู้)');
+function addRow(it, clearPrice) {
   const d = document.createElement('div');
   d.className = 'row';
   d.innerHTML = `
@@ -194,7 +242,7 @@ function addRow() {
     <div class="g3">
       <div><span class="sl">จำนวน</span><input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="เช่น 2" /></div>
       <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน / ชิ้น" maxlength="40" list="units" /></div>
-      <div><span class="sl">ราคา/หน่วย (ถ้ารู้)</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="เว้นได้" /></div>
+      <div><span class="sl r-pl">${priceLabel()}</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${dir === 'ours' ? 'ใส่ราคา' : 'เว้นได้'}" /></div>
     </div>
     <div class="calcline" hidden>
       <select class="r-pb" aria-label="ราคาที่ใส่คิดแบบไหน">
@@ -208,7 +256,18 @@ function addRow() {
       <div><span class="sl">งานเก็บ 2 (ถ้ามี)</span><input class="r-f2" placeholder="เช่น พับขอบ" maxlength="120" /></div>
     </div>`;
   d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); paintMath(); };
+  if (it) fillRow(d, it, clearPrice);
   $('#rows').appendChild(d);
+}
+// ใส่ค่าเดิมของรายการลงแถว (แก้ใบเดิม/ดึงรายการมาทำอีกฝั่ง) — size "60×90 ซม." แตกกลับเป็น กว้าง/สูง/หน่วย
+function fillRow(d, it, clearPrice) {
+  const set = (c, v) => { $(c, d).value = v == null ? '' : String(v); };
+  set('.r-name', it.name);
+  const m = String(it.size || '').match(/^\s*([\d.,]+)\s*[×xX*]\s*([\d.,]+)\s*(.*?)\s*$/);
+  if (m) { set('.r-w', m[1]); set('.r-h', m[2]); set('.r-su', m[3]); } else { set('.r-w', it.size || ''); }
+  set('.r-qty', it.qty);
+  set('.r-unit', it.unit);
+  if (!clearPrice) set('.r-price', it.price);
 }
 
 /* ── ยอดคำนวณสด (ร้านขอ 1 ธ.ค. 69: "ใส่ขนาดและราคาต่อหน่วย ต่อ ตรม
@@ -264,7 +323,9 @@ function paintMath() {
   }
   $('#gtotal').hidden = !priced;
   $('#gtotal-n').textContent = thb(r2(sum));
-  $('#gtotal-left').textContent = blank ? ` · อีก ${blank} รายการเว้นให้คู่ค้าใส่` : '';
+  $('#gtotal-left').textContent = blank
+    ? (dir === 'ours' ? ` · อีก ${blank} รายการยังไม่ใส่ราคา` : ` · อีก ${blank} รายการเว้นให้คู่ค้าใส่`)
+    : '';
 }
 $('#rows').addEventListener('input', paintMath);
 $('#rows').addEventListener('change', paintMath);
@@ -294,26 +355,102 @@ function collectItems() {
 
 $('#add').onclick = () => addRow();
 
-/* ── สร้างใบ → โชว์ลิงก์ + ปุ่มคัดลอก/ส่งไลน์ ── */
+/* ── เลือกฝั่งของใบ (17 ธ.ค. 69 "ใบ 2 ฝั่ง เราไปจ้างเขา และเขาก็มาจ้างเรา") ── */
+function applyDir() {
+  const ours = dir === 'ours';
+  document.querySelectorAll('#dirseg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.dir === dir)));
+  $('#form-title').textContent = editing
+    ? 'เพิ่ม/แก้รายการในใบเดิม'
+    : (ours ? 'สร้างใบราคาจากร้านนัฐภรณ์ (เขาจ้างเรา)' : 'สร้างใบขอราคาใหม่ (เราจ้างเขา)');
+  $('#partner-label').textContent = ours ? 'ส่งถึงร้าน (ร้านที่จ้างเรา)' : 'ส่งถึงร้าน (ชื่อคู่ค้า)';
+  $('#rows-label').textContent = ours
+    ? 'รายการงานที่เราทำให้เขา (ใส่ราคาร้านเราเองทุกบรรทัด)'
+    : 'รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)';
+  $('#create').textContent = editing ? '💾 บันทึกการแก้ไข' : (ours ? 'สร้างใบราคาจากร้านนัฐภรณ์' : 'สร้างลิงก์ขอราคา');
+  document.querySelectorAll('#rows .row').forEach((r) => {
+    $('.r-pl', r).textContent = priceLabel();
+    $('.r-price', r).placeholder = ours ? 'ใส่ราคา' : 'เว้นได้';
+  });
+  $('#editbar').hidden = !editing;
+  if (editing) $('#edit-who').textContent = editing.partnerName || 'ไม่ระบุร้าน';
+  paintMath();
+}
+$('#dirseg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-dir]');
+  if (!b || editing) return; // กำลังแก้ใบเดิม — ฝั่งของใบเปลี่ยนไม่ได้
+  dir = b.dataset.dir;
+  applyDir();
+});
+function setRows(items, clearPrice) {
+  $('#rows').innerHTML = '';
+  (items || []).forEach((it) => addRow(it, clearPrice));
+  if (!$('#rows .row')) addRow();
+}
+function toForm() { $('#formcard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+// ✏️ เพิ่ม/แก้รายการในใบเดิม — ลิงก์เดิมใช้ต่อ ไม่ต้องสร้างใหม่
+function startEdit(q) {
+  dir = q.direction === 'ours' ? 'ours' : 'theirs';
+  editing = { id: q.id, partnerName: q.partnerName };
+  $('#partner').value = q.partnerName || '';
+  $('#note').value = q.note || '';
+  $('#linkbox').hidden = true;
+  setRows(q.items, false);
+  applyDir();
+  toForm();
+}
+function exitEdit() {
+  editing = null;
+  applyDir();
+}
+$('#edit-cancel').onclick = () => {
+  exitEdit();
+  $('#partner').value = '';
+  $('#note').value = '';
+  setRows([], false);
+  applyDir();
+};
+// 🔁 ทำอีกฝั่งจากใบนี้ — ดึงรายการ (ชื่อ ขนาด จำนวน หน่วย) มาเป็นตั้งต้น ราคาเว้นให้ใส่ใหม่
+function startOtherSide(q) {
+  editing = null;
+  dir = q.direction === 'ours' ? 'theirs' : 'ours';
+  $('#partner').value = q.partnerName || '';
+  $('#note').value = '';
+  $('#linkbox').hidden = true;
+  setRows(q.items, true);
+  applyDir();
+  toForm();
+  toast(dir === 'ours'
+    ? 'ดึงรายการจากใบเดิมแล้วค่ะ — ใส่ราคาร้านเรา แล้วกดสร้างใบได้เลย'
+    : 'ดึงรายการจากใบเดิมแล้วค่ะ — กดสร้างลิงก์ส่งให้ร้านเขากรอกราคาได้เลย');
+}
+
+/* ── สร้างใบ → โชว์ลิงก์ + ปุ่มคัดลอก/ส่งไลน์ · หรือบันทึกการแก้ใบเดิม ── */
 let lastUrl = '';
 $('#create').onclick = async () => {
   const btn = $('#create');
   btn.disabled = true;
   try {
-    const { quote } = await api('/quotes', {
-      method: 'POST',
-      body: JSON.stringify({ partnerName: $('#partner').value, note: $('#note').value, items: collectItems() }),
-    });
+    const body = JSON.stringify({ partnerName: $('#partner').value, note: $('#note').value, items: collectItems(), direction: dir });
+    if (editing) {
+      await api('/quotes/' + encodeURIComponent(editing.id), { method: 'PATCH', body });
+      toast('บันทึกการแก้ไขในใบแล้วค่ะ 💜');
+      exitEdit();
+      await loadList();
+      return;
+    }
+    const { quote } = await api('/quotes', { method: 'POST', body });
     lastUrl = quote.url.startsWith('http') ? quote.url : location.origin + quote.url;
     $('#link-url').textContent = lastUrl;
-    const share = 'ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n' + lastUrl;
+    const share = dir === 'ours'
+      ? 'ใบเสนอราคาจากร้านนัฐภรณ์ค่ะ 🙏 ดูราคาได้ในลิงก์นี้เลยค่ะ\n' + lastUrl
+      : 'ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n' + lastUrl;
     $('#share').href = 'https://line.me/R/share?text=' + encodeURIComponent(share);
     $('#linkbox').hidden = false;
     $('#linkbox').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    toast('สร้างใบขอราคาแล้วค่ะ 💜');
+    toast(dir === 'ours' ? 'สร้างใบราคาจากร้านนัฐภรณ์แล้วค่ะ 💜' : 'สร้างใบขอราคาแล้วค่ะ 💜');
     await loadList();
   } catch (err) {
-    toast(err.message || 'สร้างไม่สำเร็จค่ะ', true);
+    toast(err.message || 'บันทึกไม่สำเร็จค่ะ', true);
   } finally {
     btn.disabled = false;
   }
@@ -328,69 +465,176 @@ $('#copy').onclick = async () => {
   }
 };
 
-/* ── รายการใบที่เคยส่ง ── */
+/* ── รายการใบที่เคยส่ง · สรุปรายร้าน (17 ธ.ค. 69) ── */
 const baht = (n) => '฿' + Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const bahtS = (n) => '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const thWhen = (iso) => new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+
+let allQuotes = [];
+let ledgerMod = null; // /app/quote/ledger.js — โมดูลคิดสรุปรายร้าน (โหลดตามหลัง ไม่ขวางหน้า)
+import('/app/quote/ledger.js').then((m) => { ledgerMod = m; if (allQuotes.length) renderList(); }).catch(() => {});
+
+function quoteCard(q, { archived = false } = {}) {
+  const ours = q.direction === 'ours';
+  const d = document.createElement('div');
+  d.className = 'q' + (q.settledAt ? ' settled' : '');
+  const filled = q.status === 'filled';
+  const chips = [`<span class="dchip ${ours ? 'ours' : 'theirs'}">${ours ? '🏷️ ราคาจากร้านนัฐภรณ์' : '🛒 ขอราคาจากร้านเขา'}</span>`];
+  if (q.settledAt) chips.push('<span class="chip done">✓ เคลียร์แล้ว</span>');
+  else if (!ours) chips.push(`<span class="chip ${filled ? 'ok' : 'wait'}">${filled ? '✓ กรอกแล้ว' : '⏳ รอคู่ค้ากรอก'}</span>`);
+  d.innerHTML = `
+    <div class="top"><span class="who"></span><span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${chips.join('')}</span></div>
+    <div class="sum"></div>
+    <div class="acts"></div>`;
+  d.querySelector('.who').textContent = q.partnerName || 'ไม่ระบุร้าน';
+  const url = q.url.startsWith('http') ? q.url : location.origin + q.url;
+  const parts = [`${q.items.length} รายการ`, `สร้าง ${thWhen(q.createdAt)}`];
+  const pay = ours ? 'เขาต้องจ่ายเรา' : 'เราต้องจ่ายเขา';
+  let sumHtml = parts.join(' · ');
+  if (q.total != null) sumHtml += ` · ${pay} <b></b>${q.manualTotal ? ' (คู่ค้ากรอกยอดเอง)' : ''}`;
+  else sumHtml += ours ? ' · ยังไม่ใส่ราคา' : ' · ยังไม่ครบทุกแถว';
+  d.querySelector('.sum').innerHTML = sumHtml;
+  if (q.total != null) d.querySelector('.sum b').textContent = baht(q.total);
+  const acts = d.querySelector('.acts');
+  const link = (cls, label, href) => {
+    const a = document.createElement('a');
+    a.className = cls; a.textContent = label; a.target = '_blank'; a.rel = 'noopener'; a.href = href;
+    acts.appendChild(a);
+  };
+  const btn = (cls, label, onclick) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = onclick;
+    acts.appendChild(b);
+    return b;
+  };
+  if (archived) {
+    btn('ok2', '↩ กู้คืน', async () => {
+      try { await api('/quotes/' + encodeURIComponent(q.id) + '/restore', { method: 'POST' }); toast('กู้คืนใบแล้วค่ะ'); await loadList(); await loadArchived(); }
+      catch (err) { toast(err.message || 'กู้คืนไม่สำเร็จค่ะ', true); }
+    });
+    link('open', 'เปิดดูใบ', url);
+    return d;
+  }
+  link('open', 'เปิดดูใบ', url);
+  // ส่งลิงก์ทางไลน์ได้จากทุกใบ (ร้านขอ 2 ธ.ค. 69 "เลือกส่งไลน์ให้ร้านได้ไหม")
+  link('lineshare', '📲 ส่งไลน์', 'https://line.me/R/share?text=' + encodeURIComponent(
+    (ours ? 'ใบเสนอราคาจากร้านนัฐภรณ์ค่ะ 🙏 ดูราคาได้ในลิงก์นี้เลยค่ะ\n' : 'ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n') + url));
+  link('pic', '🖼 เป็นรูป', url + '?img=1'); // เปิดใบแล้วเด้งโหมดรูปให้เซฟเลย (2 ธ.ค. 69)
+  btn('copy2', 'คัดลอกลิงก์', async () => {
+    try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); }
+    catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
+  });
+  btn('edit', '✏️ เพิ่ม/แก้รายการ', () => startEdit(q));
+  btn('other', ours ? '🛒 ทำใบขอราคาร้านเขา จากใบนี้' : '🏷️ ทำใบราคาร้านเรา จากใบนี้', () => startOtherSide(q));
+  btn('ok2', q.settledAt ? '↩ ยังไม่เคลียร์' : '✓ เคลียร์แล้ว', async () => {
+    try {
+      await api('/quotes/' + encodeURIComponent(q.id) + '/settle', { method: 'POST', body: JSON.stringify({ settled: !q.settledAt }) });
+      toast(q.settledAt ? 'ย้ายกลับเป็นยังไม่เคลียร์แล้วค่ะ' : 'เคลียร์แล้วค่ะ — ไม่นับในยอดคงเหลือ');
+      await loadList();
+    } catch (err) { toast(err.message || 'บันทึกไม่สำเร็จค่ะ', true); }
+  });
+  btn('del', 'เก็บเข้าประวัติ', async () => {
+    if (!confirm('เก็บใบนี้เข้าประวัตินะคะ?\nไม่ได้ลบทิ้ง — กู้คืนได้จาก "ดูใบที่เก็บเข้าประวัติ" ด้านล่าง (ลิงก์ที่ส่งไปแล้วยังเปิดได้)')) return;
+    try {
+      await api('/quotes/' + encodeURIComponent(q.id), { method: 'DELETE' });
+      toast('เก็บเข้าประวัติแล้วค่ะ');
+      await loadList();
+      if (!$('#archived').hidden) await loadArchived();
+    } catch (err) { toast(err.message || 'ไม่สำเร็จค่ะ', true); }
+  });
+  return d;
+}
+
+// ตารางสรุปรายร้าน: รวมเงินที่เราต้องจ่ายเขา · รวมเงินที่เขาต้องจ่ายเรา · คงเหลือ (ยังไม่เคลียร์เท่านั้น)
+function renderLedger() {
+  const card = $('#ledger-card');
+  if (!ledgerMod || !allQuotes.length) { card.hidden = true; return; }
+  const { rows, total } = ledgerMod.summarizeShops(allQuotes);
+  const netCell = (n) => {
+    const c = document.createElement('td');
+    if (n > 0) { c.className = 'get'; c.innerHTML = '<b></b><small>เขาต้องจ่ายเรา</small>'; c.querySelector('b').textContent = bahtS(n); }
+    else if (n < 0) { c.className = 'pay'; c.innerHTML = '<b></b><small>เราต้องจ่ายเขา</small>'; c.querySelector('b').textContent = bahtS(Math.abs(n)); }
+    else { c.className = 'nill'; c.textContent = '—'; }
+    return c;
+  };
+  const num = (n, cls) => { const c = document.createElement('td'); c.textContent = n ? bahtS(n) : '—'; if (cls && n) c.className = cls; return c; };
+  const t = document.createElement('table');
+  t.className = 'ledger';
+  t.innerHTML = '<thead><tr><th>ร้าน</th><th>ต้องจ่ายเขา</th><th>เขาต้องจ่าย</th><th>คงเหลือ</th></tr></thead><tbody></tbody><tfoot><tr><td>รวมทุกร้าน</td></tr></tfoot>';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const nm = document.createElement('td');
+    nm.textContent = r.name;
+    if (r.unpriced) { const sm = document.createElement('small'); sm.textContent = `${r.unpriced} ใบยังไม่มียอด`; nm.appendChild(sm); }
+    tr.append(nm, num(r.payThem, 'pay'), num(r.theyPayUs, 'get'), netCell(r.net));
+    t.querySelector('tbody').appendChild(tr);
+  }
+  t.querySelector('tfoot tr').append(num(total.payThem, 'pay'), num(total.theyPayUs, 'get'), netCell(total.net));
+  $('#ledger').textContent = '';
+  $('#ledger').appendChild(t);
+  card.hidden = false;
+}
+
+function renderList() {
+  const box = $('#list');
+  box.textContent = '';
+  renderLedger();
+  if (!allQuotes.length) {
+    box.innerHTML = '<div class="empty">ยังไม่เคยสร้างใบขอราคาค่ะ</div>';
+    return;
+  }
+  // จัดกลุ่มตามร้าน — ใบทั้งสองฝั่งของร้านเดียวกันอยู่ด้วยกัน
+  const key = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const groups = new Map();
+  for (const q of allQuotes) {
+    const k = key(q.partnerName);
+    if (!groups.has(k)) groups.set(k, { name: String(q.partnerName || '').trim() || 'ไม่ระบุร้าน', list: [] });
+    groups.get(k).list.push(q);
+  }
+  for (const g of groups.values()) {
+    const sh = document.createElement('div');
+    sh.className = 'shophead';
+    sh.innerHTML = '<span></span><small></small>';
+    sh.firstChild.textContent = g.name;
+    const theirs = g.list.filter((x) => x.direction !== 'ours').length;
+    sh.querySelector('small').textContent = `ขอราคาจากร้านเขา ${theirs} · ราคาจากร้านเรา ${g.list.length - theirs}`;
+    box.appendChild(sh);
+    for (const q of g.list) box.appendChild(quoteCard(q));
+  }
+}
 
 async function loadList() {
   const box = $('#list');
   try {
     const { quotes } = await api('/quotes');
-    box.textContent = '';
-    if (!quotes.length) {
-      box.innerHTML = '<div class="empty">ยังไม่เคยสร้างใบขอราคาค่ะ</div>';
-      return;
-    }
-    for (const q of quotes) {
-      const d = document.createElement('div');
-      d.className = 'q';
-      const filled = q.status === 'filled';
-      d.innerHTML = `
-        <div class="top"><span class="who"></span>
-          <span class="chip ${filled ? 'ok' : 'wait'}">${filled ? '✓ กรอกแล้ว' : '⏳ รอคู่ค้ากรอก'}</span></div>
-        <div class="sum"></div>
-        <div class="acts">
-          <a class="open" target="_blank" rel="noopener">เปิดดูใบ</a>
-          <a class="lineshare" target="_blank" rel="noopener">📲 ส่งไลน์</a>
-          <a class="pic" target="_blank" rel="noopener">🖼 เป็นรูป</a>
-          <button type="button" class="copy2">คัดลอกลิงก์</button>
-          <button type="button" class="del">ลบ</button>
-        </div>`;
-      d.querySelector('.who').textContent = q.partnerName || 'ไม่ระบุร้าน';
-      const url = q.url.startsWith('http') ? q.url : location.origin + q.url;
-      d.querySelector('.open').href = url;
-      d.querySelector('.pic').href = url + '?img=1'; // เปิดใบแล้วเด้งโหมดรูปให้เซฟเลย (2 ธ.ค. 69)
-      // ส่งลิงก์ให้คู่ค้าทางไลน์ได้จากทุกใบ ไม่ใช่แค่ตอนสร้างเสร็จ (ร้านขอ 2 ธ.ค. 69
-      // "เลือกส่งไลน์ให้ร้านได้ไหม") — ข้อความเดียวกับปุ่มแชร์ตอนสร้างใบ
-      d.querySelector('.lineshare').href =
-        'https://line.me/R/share?text=' + encodeURIComponent('ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\n' + url);
-      const parts = [`${q.items.length} รายการ`, `สร้าง ${thWhen(q.createdAt)}`];
-      if (filled) parts.push(q.total == null ? 'ยังไม่ครบทุกแถว' : '');
-      d.querySelector('.sum').innerHTML = parts.filter(Boolean).join(' · ') +
-        (filled && q.total != null ? ` · รวม <b></b>${q.manualTotal ? ' (คู่ค้ากรอกยอดเอง)' : ''}` : '');
-      if (filled && q.total != null) d.querySelector('.sum b').textContent = baht(q.total);
-      d.querySelector('.copy2').onclick = async () => {
-        try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); }
-        catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
-      };
-      d.querySelector('.del').onclick = async () => {
-        if (!confirm('ลบใบขอราคานี้เลยนะคะ? ลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้อีก')) return;
-        try {
-          await api('/quotes/' + q.id, { method: 'DELETE' });
-          d.remove();
-          toast('ลบแล้วค่ะ');
-        } catch (err) {
-          toast(err.message || 'ลบไม่สำเร็จค่ะ', true);
-        }
-      };
-      box.appendChild(d);
-    }
+    allQuotes = quotes;
+    renderList();
   } catch (err) {
     if (err.status === 403) throw err; // สมาชิกทีม — ให้หน้า fatal บอกตรง ๆ ว่าของเจ้าของร้าน
     box.innerHTML = '<div class="empty"></div>';
     $('.empty', box).textContent = err.message || 'โหลดรายการไม่สำเร็จค่ะ';
   }
 }
+
+// ใบที่เก็บเข้าประวัติ (ปุ่ม "ลบ" ไม่ลบถาวรแล้ว) — ดู/กู้คืนได้
+async function loadArchived() {
+  const box = $('#archived');
+  try {
+    const { quotes } = await api('/quotes?archived=1');
+    box.textContent = '';
+    if (!quotes.length) { box.innerHTML = '<div class="empty" style="margin-top:8px">ยังไม่มีใบที่เก็บเข้าประวัติค่ะ</div>'; return; }
+    for (const q of quotes) box.appendChild(quoteCard(q, { archived: true }));
+  } catch (err) {
+    box.innerHTML = '<div class="empty"></div>';
+    $('.empty', box).textContent = err.message || 'โหลดไม่สำเร็จค่ะ';
+  }
+}
+$('#arch-toggle').onclick = async () => {
+  const box = $('#archived');
+  box.hidden = !box.hidden;
+  $('#arch-toggle').textContent = box.hidden ? '📁 ดูใบที่เก็บเข้าประวัติ' : '📁 ซ่อนใบที่เก็บเข้าประวัติ';
+  if (!box.hidden) await loadArchived();
+};
 
 (async function start() {
   try {
