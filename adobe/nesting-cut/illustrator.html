@@ -647,7 +647,7 @@
     <section class="card" id="secParts" data-for="nest run" data-page="1">
       <h2>① <span data-for="nest">ชิ้นงาน</span><span data-for="run">ต้นแบบ 1 ดวง</span></h2>
       <ol id="partsEmpty" class="how">
-        <li>ใน Illustrator คลิกเลือก<span data-for="nest">ชิ้นงาน (ภาพ + เส้นตัดสีแดง) กี่ชิ้นก็ได้</span><span data-for="run">สติ๊กเกอร์ 1 ดวง (ภาพ + เส้นตัด)</span></li>
+        <li>ใน Illustrator คลิกเลือก<span data-for="nest">ชิ้นงาน (ภาพ + เส้นตัด) กี่ชิ้นก็ได้ — เส้นตัดวาดเองแยกเลเยอร์ได้ ไม่ต้อง Group (Ctrl/Cmd+A)</span><span data-for="run">สติ๊กเกอร์ 1 ดวง (ภาพ + เส้นตัด)</span></li>
         <li>กดปุ่มส้ม <b>“① ดึงชิ้นงานที่เลือก”</b> ด้านล่าง — พรีวิวขึ้นให้เอง</li>
         <li class="hint" data-for="nest">ตั้งจำนวนไว้ในชื่อได้ เช่น “โลโก้ร้าน x20”</li>
       </ol>
@@ -852,6 +852,7 @@
       <label class="check" data-for="nest"><input id="detectRed" type="checkbox" data-setting="detectRed" /> นับเส้นขอบสีแดงเป็นเส้นไดคัทด้วย</label>
       <ul class="hint tips" data-for="nest">
         <li>เส้นไดคัทต้องเป็น <b>เส้นขอบ (stroke)</b> — สีแดงที่เป็นพื้น (fill) ถือว่าเป็นงานพิมพ์</li>
+        <li>วาดเส้นตัดเองบน <b>เลเยอร์แยก</b> (สีอะไรก็ได้) ไม่ต้อง Group — เลือกทั้งหมดแล้วดึง เส้นจับคู่กับงานข้างในเป็นดวงเดียว ในแผ่นงานเป็นสี Spot บนเลเยอร์เส้นไดคัท</li>
         <li>รับสี Spot ชื่อที่ตั้งไว้ หรือชื่อที่มีคำว่า cut / die / thru / kiss และสีแดง RGB / CMYK (M+Y)</li>
         <li>ถ้าไม่พบเส้นไดคัท จะใช้กรอบสี่เหลี่ยมของชิ้นงานแทน เรียงแบบตาราง และเตือนก่อนสร้างชีต</li>
         <li>สูงสุด 400 ดวงต่อแผ่น</li>
