@@ -60,7 +60,7 @@
   var STORE_KEY = 'nongploy.nestingcut.settings.v2';
   // ค่าที่บันทึกจากรุ่นก่อน UI_VERSION: หัวงานเคยเปิดเป็นค่าเริ่มต้น → ปิดให้ครั้งเดียว
   var UI_VERSION = 6;
-  var PANEL_VERSION = '1.21.0'; // ต้องตรงกับ CSXS/manifest.xml — โชว์มุมล่างขวาของแผง ให้ร้านเช็กว่าได้รุ่นใหม่
+  var PANEL_VERSION = '1.22.0'; // ต้องตรงกับ CSXS/manifest.xml — โชว์มุมล่างขวาของแผง ให้ร้านเช็กว่าได้รุ่นใหม่
   var PV_W = 300; // กรอบพรีวิวขนาดคงที่ (px) — ต้องตรงกับ #previewBox ใน panel.css
   var PV_H = 400;
   var WIDE_MIN = 734; // แผงกว้างพอวางพรีวิว (334) คู่ช่องคำสั่ง (400) — ตรงกับ --pv-col + --ctl-w ใน panel.css
@@ -71,6 +71,7 @@
     tool: 'nest',
     guideSeen: false, // เคยเห็นการ์ด “วันนี้จะทำอะไร?” แล้ว
     layoutMode: 'auto', // auto | side | stack — ตำแหน่งพรีวิว
+    pvMini: false, // แผงแคบ: ย่อพรีวิวที่อยู่บนสุด เหลือแค่ตัวเลข (กด ▴ / ▾)
     cutter: 'graphtec',
     media: 'artboard', // เรียงลงอาร์ตบอร์ดเทมเพลตร้านที่เปิดอยู่
     sizeUnit: 'in',
@@ -523,6 +524,7 @@
   function pairedText(pr) {
     return (
       'ใช้เส้นตัดที่วาดไว้' + (pr.layer ? 'บนเลเยอร์ “' + pr.layer + '”' : '') + ' คู่กับงานข้างใน ' + pr.art + ' ชิ้น' +
+      (pr.unselected ? ' (ดึงงานใต้เส้นที่ไม่ได้เลือก/เลเยอร์ล็อกมาด้วย ' + pr.unselected + ' ชิ้น)' : '') +
       ' — ไม่ต้อง Group เลเยอร์ในไฟล์อยู่ที่เดิม · ในแผ่นงานเส้นนี้เป็นสี ' + (S.settings.spotName || 'CutContour') +
       ' บนเลเยอร์ “' + (S.settings.cutLayer || 'เส้นไดคัท') + '”'
     );
@@ -552,6 +554,7 @@
       clearPreview();
       updateFlow();
       var who = customerFromScan(res);
+      loadThumbs();
       status(
         'ได้ ' + S.parts.length + ' แบบ จาก “' + res.document + '”' + pairedNote(S.parts) + (who ? ' · ลูกค้า “' + who + '”' : '') + ' — กำลังเตรียมพรีวิว…',
         'ok'
@@ -564,13 +567,66 @@
   function pairedNote(parts) {
     var layers = [];
     var n = 0;
+    var extra = 0;
     parts.forEach(function (p) {
       if (!p.paired) return;
       n++;
+      extra += p.paired.unselected || 0;
       if (p.paired.layer && layers.indexOf(p.paired.layer) < 0) layers.push(p.paired.layer);
     });
     if (!n) return '';
-    return ' · ใช้เส้นตัดที่วาดเอง' + (layers.length ? 'บนเลเยอร์ ' + layers.map(function (l) { return '“' + l + '”'; }).join(' ') : '') + (parts.length > 1 ? ' (' + n + ' แบบ)' : '');
+    return (
+      ' · ใช้เส้นตัดที่วาดเอง' + (layers.length ? 'บนเลเยอร์ ' + layers.map(function (l) { return '“' + l + '”'; }).join(' ') : '') +
+      (parts.length > 1 ? ' (' + n + ' แบบ)' : '') +
+      (extra ? ' · ดึงงานใต้เส้นตัดมาด้วย ' + extra + ' ชิ้น (ไม่ได้เลือก / เลเยอร์ล็อก)' : '')
+    );
+  }
+
+  // ภาพงานจริงในพรีวิว: ชิ้นที่มีเส้นตัดอยู่แล้ว (Group ไว้ / เส้นที่วาดเอง) ไม่ได้ผ่านขั้นสร้างเส้นตัด เลยยังไม่มีภาพ
+  // ขอภาพ (เฉพาะงาน ไม่เอาเส้นตัด) จาก Illustrator ทีละชิ้นตอนแผงว่าง — ไม่ขวางการคำนวณ / สร้างชีต
+  var thumbGen = 0;
+  var thumbTimer = 0;
+  function whenIdle(gen) {
+    return new Promise(function (resolve) {
+      (function wait() {
+        if (gen !== thumbGen) return resolve(false);
+        if (!S.busy) return resolve(true);
+        setTimeout(wait, 250);
+      })();
+    });
+  }
+  function loadThumbs() {
+    if (host.demo || !host.readBase64) return;
+    var gen = ++thumbGen;
+    var todo = S.parts
+      .filter(function (p) {
+        return !p.thumb && p.mode === 'contour';
+      })
+      .slice(0, 40);
+    var chain = Promise.resolve();
+    todo.forEach(function (p) {
+      chain = chain.then(function () {
+        return whenIdle(gen).then(function (go) {
+          if (!go || p.thumb || S.parts.indexOf(p) < 0) return;
+          var inch = Math.max(p.vb[2] - p.vb[0], p.vb[1] - p.vb[3]) / 72;
+          var ppi = Math.max(36, Math.min(200, 800 / Math.max(0.1, inch))); // ด้านยาว ~800 px พอซูมดู
+          return host
+            .call('np_exportSilhouette', { idx: p.idx, ppi: ppi, noCut: true, cutNames: cutNames() })
+            .then(function (sil) {
+              var src = sil.dataUrl || 'data:image/png;base64,' + host.readBase64(sil.file);
+              return loadImage(src).then(function (img) {
+                if (gen !== thumbGen) return;
+                p.thumb = { img: img, vb: sil.bounds };
+                clearTimeout(thumbTimer);
+                thumbTimer = setTimeout(function () {
+                  if (S.result) drawPreview();
+                }, 120);
+              });
+            })
+            .catch(function () {}); // ไม่มีภาพก็ยังพรีวิวเป็นสีได้เหมือนเดิม
+        });
+      });
+    });
   }
 
   /* ช่อง “ลูกค้า”: ดึงชิ้นงานแล้วเดาชื่อจากชื่อสินค้า/ชื่อร้านในงาน (ตัวหนังสือใหญ่สุด · ชื่อไฟล์รูป · ชื่อไฟล์งาน)
@@ -1433,6 +1489,7 @@
     renderQuote();
     var out = $('costOut');
     var c = costInfo();
+    renderInfo(); // บรรทัดใต้พรีวิวมี “ดวงละ … บาท” ด้วย
     out.innerHTML = '';
     if (c && S.stale) {
       out.className = 'cost-out empty';
@@ -1491,8 +1548,15 @@
     var box = $('stats');
     box.innerHTML = '';
     renderCost();
+    box.hidden = false;
     if (!r) {
-      box.hidden = true;
+      // ยังไม่มีผล: จองที่ไว้ (—) พรีวิวด้านล่างไม่กระโดดตอนผลออก
+      ['ดวง', 'ใช้เนื้อที่', 'ชิ้นที่วาง'].forEach(function (t) {
+        var d = el('div', 'stat empty');
+        d.appendChild(el('b', null, '—'));
+        d.appendChild(el('span', null, t));
+        box.appendChild(d);
+      });
       return;
     }
     var used = 0;
@@ -1533,7 +1597,9 @@
     renderCost();
     $('preview').hidden = true;
     $('previewEmpty').hidden = false;
-    $('stats').hidden = true;
+    $('pvZoom').hidden = true;
+    pzReset();
+    renderStats();
     $('previewSub').textContent = '';
   }
 
@@ -1560,17 +1626,160 @@
     S.pvSheet = Math.max(0, Math.min(n - 1, S.pvSheet || 0));
     var sh = r.sheets[S.pvSheet];
     var box = $('previewBox');
+    // กรอบยังไม่โชว์ (เช่น การ์ด “วันนี้จะทำอะไร?” เปิดอยู่) — วาดตอนกรอบโผล่ (previewShown / pzApply เห็นขนาดเปลี่ยนแล้วสั่งวาด)
+    PZ.box = box.clientWidth + 'x' + box.clientHeight;
+    if (!box.clientWidth || !box.clientHeight) {
+      PZ.fitW = PZ.fitW || 1;
+      return;
+    }
     var bw = Math.min(PV_W, box.clientWidth || PV_W) - 16;
-    var bh = PV_H - 16;
+    var bh = (box.clientHeight || PV_H) - 16;
     var sc = Math.min(bw / r.plan.width, bh / sh.length);
-    var cssW = Math.max(60, r.plan.width * sc);
+    var fitW = Math.max(60, r.plan.width * sc);
+    // วาดคมตามระดับซูมปัจจุบัน — ค่าเปลี่ยน/เปลี่ยนแผ่นแล้วซูมค้างที่เดิม
+    var cssW = fitW * PZ.z;
     renderSheets(canvas, cssW, Math.min(2, window.devicePixelRatio || 1), S.pvSheet);
     canvas.style.width = cssW + 'px';
+    PZ.fitW = fitW;
+    PZ.fitH = (fitW / r.plan.width) * sh.length;
+    PZ.rz = PZ.z;
+    $('pvZoom').hidden = false;
+    pzApply();
     $('pvPager').hidden = n < 2;
     $('pvPage').textContent = 'แผ่น ' + (S.pvSheet + 1) + '/' + n;
     $('pvPrev').disabled = S.pvSheet === 0;
     $('pvNext').disabled = S.pvSheet === n - 1;
     renderInfo();
+  }
+
+  // ---------------------------------------------------------------- ซูม / เลื่อนพรีวิว
+  // กรอบพรีวิวขนาดคงที่ แคนวาสลอยข้างใน: ล้อเมาส์ซูมตรงจุดที่ชี้ · ลากเลื่อน · ดับเบิลคลิกพอดีกรอบ
+  // ระหว่างหมุนล้อใช้ภาพเดิมขยาย (ทันที) แล้ววาดใหม่ให้คมครั้งเดียวตอนหยุด
+  var PZ_MAX = 8;
+  var PZ = { z: 1, x: 0, y: 0, rz: 1, fitW: 0, fitH: 0 };
+  var pzTimer = 0;
+
+  function pzReset() {
+    PZ.z = 1;
+    PZ.x = 0;
+    PZ.y = 0;
+  }
+
+  function pzClamp(v, lim) {
+    return Math.max(-lim, Math.min(lim, v));
+  }
+
+  function pzApply() {
+    var box = $('previewBox');
+    var canvas = $('preview');
+    if (!PZ.fitW) return;
+    var bw = box.clientWidth;
+    var bh = box.clientHeight;
+    // กรอบเปลี่ยนขนาดจากตอนวาด (ปิดการ์ดสอน · ย่อ/ขยาย · ลากแผง) → วาดใหม่ครั้งเดียวเมื่อนิ่ง
+    if (bw && bh && PZ.box !== bw + 'x' + bh) {
+      // ตอนวาดรอบก่อนกรอบยังซ่อนอยู่ (ไม่ได้วาด) → วาดเลยตอนนี้
+      if (S.result && /^0x|x0$/.test(PZ.box || '0x0')) return drawPreview();
+      clearTimeout(pzTimer);
+      pzTimer = setTimeout(function () {
+        if (S.result && PZ.box !== box.clientWidth + 'x' + box.clientHeight) drawPreview();
+      }, 200);
+    }
+    var cw = PZ.fitW * PZ.z;
+    var ch = PZ.fitH * PZ.z;
+    // เลื่อนได้แค่พอเห็นขอบแผ่น (เผื่อ 8 px) ไม่หลุดออกนอกกรอบ
+    PZ.x = pzClamp(PZ.x, Math.max(0, (cw - bw) / 2 + 8));
+    PZ.y = pzClamp(PZ.y, Math.max(0, (ch - bh) / 2 + 8));
+    var left = (bw - cw) / 2 + PZ.x;
+    var top = (bh - ch) / 2 + PZ.y;
+    var k = PZ.z / (PZ.rz || 1);
+    canvas.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)' + (Math.abs(k - 1) > 1e-3 ? ' scale(' + k.toFixed(4) + ')' : '');
+    box.classList.toggle('zoomed', PZ.z > 1.001);
+    $('pzFit').textContent = Math.round(PZ.z * 100) + '%';
+    $('pzOut').disabled = PZ.z <= 1.001;
+    $('pzIn').disabled = PZ.z >= PZ_MAX - 0.001;
+  }
+
+  // ซูมไปที่ระดับ z โดยจุด (mx, my) ในกรอบอยู่ที่เดิม
+  function pzZoomAt(z, mx, my) {
+    if (!S.result || !PZ.fitW) return;
+    var box = $('previewBox');
+    var bw = box.clientWidth;
+    var bh = box.clientHeight;
+    if (mx == null) {
+      mx = bw / 2;
+      my = bh / 2;
+    }
+    z = Math.max(1, Math.min(PZ_MAX, z));
+    if (z < 1.02) z = 1;
+    var cw = PZ.fitW * PZ.z;
+    var ch = PZ.fitH * PZ.z;
+    var u = (mx - ((bw - cw) / 2 + PZ.x)) / cw;
+    var v = (my - ((bh - ch) / 2 + PZ.y)) / ch;
+    var cw2 = PZ.fitW * z;
+    var ch2 = PZ.fitH * z;
+    PZ.x = mx - u * cw2 - (bw - cw2) / 2;
+    PZ.y = my - v * ch2 - (bh - ch2) / 2;
+    PZ.z = z;
+    if (z === 1) {
+      PZ.x = 0;
+      PZ.y = 0;
+    }
+    pzApply();
+    clearTimeout(pzTimer);
+    pzTimer = setTimeout(function () {
+      if (S.result && Math.abs(PZ.z - PZ.rz) > 1e-3) drawPreview();
+    }, 160);
+  }
+
+  function bindZoom() {
+    var box = $('previewBox');
+    box.addEventListener(
+      'wheel',
+      function (e) {
+        if (!S.result) return;
+        e.preventDefault();
+        var r = box.getBoundingClientRect();
+        var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        pzZoomAt(PZ.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+      },
+      { passive: false }
+    );
+    var drag = null;
+    box.addEventListener('pointerdown', function (e) {
+      if (!S.result || PZ.z <= 1.001 || e.button !== 0 || e.target.closest('.pv-zoom')) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: PZ.x, py: PZ.y };
+      try {
+        box.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      box.classList.add('panning');
+      e.preventDefault();
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      PZ.x = drag.px + (e.clientX - drag.x);
+      PZ.y = drag.py + (e.clientY - drag.y);
+      pzApply();
+    });
+    function end(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null;
+      box.classList.remove('panning');
+    }
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    box.addEventListener('dblclick', function (e) {
+      if (e.target.closest('.pv-zoom')) return;
+      pzZoomAt(1);
+    });
+    $('pzIn').onclick = function () {
+      pzZoomAt(PZ.z * 1.5);
+    };
+    $('pzOut').onclick = function () {
+      pzZoomAt(PZ.z / 1.5);
+    };
+    $('pzFit').onclick = function () {
+      pzZoomAt(1);
+    };
   }
 
   function pvStep(d) {
@@ -1593,14 +1802,17 @@
         r.res.placedCount + ' ดวง · ' + r.run.lay.rows + ' แถว · ' + r.run.lay.w.toFixed(1) + ' × ' + r.run.lay.h.toFixed(1) + ' มม. · หน้า ' + sizes[0];
       return;
     }
+    var c = costInfo();
     $('previewInfo').textContent =
+      (c && !S.stale ? 'ดวงละ ' + baht(c.per) + ' บาท · ' : '') +
       r.res.placedCount + (r.fill ? ' ดวง' : ' ชิ้น') + ' · ' + (r.sheets.length > 1 ? r.sheets.length + ' แผ่น · ' : 'หน้า ') + sizes[0];
+    $('previewInfo').title = $('previewInfo').textContent;
   }
 
   var LAYOUT_LABEL = {
     auto: 'พรีวิว: อัตโนมัติ (แผงกว้างอยู่ข้าง ๆ) — กดเพื่อสลับ',
     side: 'พรีวิว: ข้าง ๆ เสมอ — กดเพื่อสลับ',
-    stack: 'พรีวิว: ในขั้น “สร้างชีต” — กดเพื่อสลับ',
+    stack: 'พรีวิว: อยู่บนสุดเสมอ (ไม่ย้ายไปข้าง ๆ แม้แผงกว้าง) — กดเพื่อสลับ',
   };
 
   // พรีวิวข้างเมนู: อัตโนมัติ (แผงกว้าง ≥ 734 px) · บังคับข้าง ๆ · บังคับอยู่ในหน้าขั้นที่ 3
@@ -1625,11 +1837,13 @@
     var keep = sc.scrollTop;
     wideNow = wide;
     document.body.classList.toggle('wide', wide);
-    var target = wide ? $('previewSide') : $('previewSlot');
+    // แผงแคบ: พรีวิวจัดวางดวงอยู่บนสุด นอกส่วนที่เลื่อน (เลื่อนไปปรับค่าแล้วพรีวิวไม่หนี)
     ['previewCard', 'dcPreviewCard', 'vecPreviewCard'].forEach(function (id) {
+      var target = wide ? $('previewSide') : id === 'previewCard' ? $('previewTop') : $('previewSlot');
       var card = $(id);
       if (card.parentNode !== target) target.appendChild(card);
     });
+    applyPvMini();
     applyVisibility();
     sc.scrollTop = keep;
     return true;
@@ -1637,7 +1851,7 @@
   // วาดภาพตัวอย่างใหม่ (แพง) — เฉพาะเมื่อกล่องพรีวิวเปลี่ยนขนาดจริง
   var previewKey = '';
   function redrawPreviews(force) {
-    var key = ['preview', 'dcBox', 'vecBox']
+    var key = ['previewBox', 'dcBox', 'vecBox']
       .map(function (id) {
         var e = $(id);
         return e ? e.clientWidth + 'x' + e.clientHeight : '';
@@ -1653,20 +1867,34 @@
     placeLayout(true);
     redrawPreviews(true);
   }
-  // ระหว่างลากขอบแผง: จัดหน้าแค่เฟรมละครั้ง · วาดภาพตัวอย่างใหม่ครั้งเดียวตอนหยุดลาก (ไม่กระตุก ไม่กระพริบ)
+  // กรอบพรีวิวเพิ่งโผล่/เปลี่ยนขนาด (ปิดการ์ดสอน · สลับเครื่องมือ · ย่อ/ขยาย) — วาดใหม่ถ้าขนาดไม่ตรงกับตอนวาด
+  function previewShown() {
+    redrawPreviews(false);
+    pzApply();
+  }
+  // ▴ ย่อ / ▾ ขยาย พรีวิวที่อยู่บนสุด (แผงแคบ) — จำไว้
+  function applyPvMini() {
+    var mini = !!S.settings.pvMini;
+    document.body.classList.toggle('pv-mini', mini);
+    $('btnPvMini').textContent = mini ? '▾' : '▴';
+    $('btnPvMini').title = mini ? 'ขยายพรีวิว' : 'ย่อพรีวิว — เหลือแค่ตัวเลข ให้ที่ปรับค่ากว้างขึ้น';
+  }
+  // ระหว่างลากขอบแผง: ไม่สลับหน้า ไม่วาดใหม่ — กรอบพรีวิวแค่จัดตำแหน่งภาพเดิม (เฟรมละครั้ง)
+  // หยุดลากแล้วค่อยสลับกว้าง/แคบ (ถ้าต้องสลับ) + วาดใหม่ครั้งเดียว → หน้าไม่กระโดดไปมาระหว่างลาก
   var resizeRaf = 0;
   var resizeTimer = 0;
   function onPanelResize() {
     if (!resizeRaf) {
       resizeRaf = requestAnimationFrame(function () {
         resizeRaf = 0;
-        if (placeLayout(false)) previewKey = ''; // สลับกว้าง/แคบแล้ว ต้องวาดใหม่แน่
+        pzApply();
       });
     }
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
+      if (placeLayout(false)) previewKey = ''; // สลับกว้าง/แคบแล้ว ต้องวาดใหม่แน่
       redrawPreviews(false);
-    }, 180);
+    }, 260);
   }
 
   // วาดแผ่นลงแคนวาสกว้าง cssW: ทุกแผ่นเรียงลงมา (รูปส่งลูกค้า) หรือแผ่นเดียว (only = ลำดับแผ่น, พรีวิวบนแผง)
@@ -1681,6 +1909,9 @@
     });
     var maxPx = 16000;
     if (totalH * dpr > maxPx) dpr = maxPx / totalH;
+    // พรีวิวบนแผงที่ซูมมาก: จำกัดจำนวนพิกเซล (หน่วยความจำ / ความเร็ว) — ภาพยังคมพอดูรายละเอียด
+    var maxArea = 14e6;
+    if (only != null && cssW * totalH * dpr * dpr > maxArea) dpr = Math.sqrt(maxArea / (cssW * totalH));
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(totalH * dpr);
     canvas.style.height = totalH + 'px';
@@ -4346,6 +4577,7 @@
     $('guideStart').hidden = true;
     document.body.classList.remove('choosing');
     $('btnGuide').classList.remove('on');
+    previewShown(); // พรีวิวเพิ่งโผล่ — วาดให้พอดีกรอบจริง
   }
 
   function guideStart(tool) {
@@ -4869,6 +5101,14 @@
       saveSettings();
       placePreview();
     };
+    $('btnPvMini').onclick = function () {
+      S.settings.pvMini = !S.settings.pvMini;
+      saveSettings();
+      applyPvMini();
+      previewShown();
+    };
+    bindZoom();
+    renderStats();
     placePreview();
     updateFlow();
     bindGuide();

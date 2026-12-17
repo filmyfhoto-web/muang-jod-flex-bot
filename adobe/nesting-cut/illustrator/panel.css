@@ -644,6 +644,57 @@ label.stack > select {
   width: auto;
   flex: none;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  /* ซูม/เลื่อน: แคนวาสลอยในกรอบ (main.js ตั้ง transform) — กรอบขนาดคงที่ ไม่ดันอะไร */
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.preview.pv-fixed {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+.preview.pv-fixed.zoomed {
+  cursor: grab;
+}
+.preview.pv-fixed.panning {
+  cursor: grabbing;
+}
+.pv-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+}
+.pv-zoom[hidden] {
+  display: none;
+}
+.pv-zoom button {
+  min-width: 26px;
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 18px;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  opacity: 0.92;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.pv-zoom button:hover:not(:disabled) {
+  border-color: var(--accent);
+  opacity: 1;
+}
+.pv-zoom #pzFit {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+/* ตัวเลขสรุปจองที่ไว้ตลอด (ก่อนคำนวณเป็น —) พรีวิวด้านล่างไม่กระโดดตอนผลออก */
+.stats .stat.empty b {
+  color: var(--muted);
 }
 .pv-foot {
   display: flex;
@@ -1223,6 +1274,103 @@ details.card > summary + h3.sec {
 }
 #headerFields {
   margin-top: 6px;
+}
+
+/* ---------------------------------------------------------------- แผงแคบ: พรีวิวอยู่บนสุด นอกส่วนที่เลื่อน
+   เลื่อนลงไปปรับค่า (ระยะห่าง จำนวน กระดาษ) พรีวิวยังอยู่ที่เดิม · ขนาดกรอบตามความสูงแผงแบบต่อเนื่อง ไม่กระโดด */
+#previewTop {
+  flex: none;
+}
+body.wide #previewTop,
+body.choosing #previewTop {
+  display: none;
+}
+#previewTop .preview-card {
+  margin: 0;
+  padding: 6px 8px 4px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+#previewTop .preview-card > h2 {
+  margin: 0 0 4px;
+}
+#btnPvMini {
+  display: none;
+}
+#previewTop #btnPvMini {
+  display: inline-block;
+}
+#previewTop .stats {
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+#previewTop .stat {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#previewTop .stat b {
+  display: inline;
+  font-size: 12.5px;
+}
+#previewTop .stat span {
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#previewTop .cost {
+  min-height: 0;
+  height: 26px;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  overflow: hidden;
+}
+#previewTop .cost-out {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#previewTop .cost-out.empty {
+  display: block;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+#previewTop .cost-per b {
+  font-size: 15px;
+}
+#previewTop .cost-sum {
+  min-width: 0;
+}
+/* แผงสูง 720 → กรอบ 180 · สูงขึ้นกรอบโตตาม (ถึง 280) · ต่ำลงเหลือ 120 — ต่อเนื่อง ไม่กระโดด */
+#previewTop .preview.pv-fixed {
+  height: calc(100vh - 540px);
+  min-height: 120px;
+  max-height: 280px;
+}
+/* ราคาดวงละอยู่บรรทัดใต้พรีวิวแทน (ประหยัดที่ให้ส่วนปรับค่า) */
+#previewTop .cost {
+  display: none;
+}
+#previewTop .preview-info {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#previewTop .pv-foot {
+  margin-top: 2px;
+}
+body.pv-mini #previewTop .cost,
+body.pv-mini #previewTop .preview.pv-fixed,
+body.pv-mini #previewTop .pv-foot {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- แผงเล็ก: ย่อส่วนที่อยู่กับที่ ให้ส่วนกลางยังพอใช้ */

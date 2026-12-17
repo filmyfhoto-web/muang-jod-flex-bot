@@ -45,6 +45,9 @@
       <p id="stepHint" class="step-hint"></p>
     </nav>
 
+    <!-- แผงแคบ: พรีวิวจัดวางดวงอยู่ตรงนี้ (นอกส่วนที่เลื่อน) — เลื่อนลงไปปรับค่าแล้วพรีวิวไม่หนี (main.js ย้ายให้) -->
+    <div id="previewTop"></div>
+
     <!-- ส่วนกลางเลื่อนได้ส่วนเดียว -->
     <div id="scroller">
     <!-- ล้างงานเก่า: ยืนยันในแผง (ไม่ใช้กล่อง confirm) -->
@@ -598,6 +601,7 @@
           พรีวิว <span id="previewSub" class="sub"></span><span class="grow"></span>
           <button type="button" id="btnNest" class="ghost mini" title="จัดวางใหม่ด้วยค่าล่าสุด (ยังไม่แตะไฟล์งาน)">↻ คำนวณใหม่</button>
           <button type="button" id="btnLayout" class="ghost mini" title="สลับตำแหน่งพรีวิว">⇆</button>
+          <button type="button" id="btnPvMini" class="ghost mini" title="ย่อพรีวิว — เหลือแค่ตัวเลข ให้ที่ปรับค่ากว้างขึ้น">▴</button>
         </h2>
         <div id="stats" class="stats" hidden></div>
         <!-- ลูกค้าตกดวงละกี่บาท คิดให้เองจากราคาแผ่นละในช่อง “ข้อมูลงาน & ราคา” -->
@@ -605,9 +609,15 @@
           <div id="costOut" class="cost-out"></div>
         </div>
         <!-- กรอบพรีวิวขนาดคงที่ ไม่ยืดตามแผง · หลายแผ่นกด ‹ › -->
-        <div class="preview pv-fixed" id="previewBox">
+        <!-- ซูม: ล้อเมาส์ตรงจุดที่ชี้ · ลากเพื่อเลื่อน · ดับเบิลคลิก = พอดีกรอบ (ค่าเปลี่ยนแล้วยังซูมค้างไว้) -->
+        <div class="preview pv-fixed" id="previewBox" title="ล้อเมาส์ = ซูม · ลาก = เลื่อนดู · ดับเบิลคลิก = พอดีกรอบ">
           <div id="previewEmpty" class="empty-preview">ยังไม่ได้คำนวณ</div>
           <canvas id="preview" hidden></canvas>
+          <div class="pv-zoom" id="pvZoom" hidden>
+            <button type="button" id="pzOut" title="ซูมออก">−</button>
+            <button type="button" id="pzFit" title="พอดีกรอบ (ดับเบิลคลิกที่พรีวิวก็ได้)">100%</button>
+            <button type="button" id="pzIn" title="ซูมเข้า">+</button>
+          </div>
         </div>
         <div class="pv-foot">
           <span id="pvPager" class="pv-pager" hidden>
