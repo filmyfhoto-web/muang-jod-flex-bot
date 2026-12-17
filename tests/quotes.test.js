@@ -413,6 +413,302 @@ test('ใบขอราคา /q: โฉมกระชับ — ตารา�
 test('ใบขอราคา: ปุ่ม 📲 ส่งไลน์ ต่อใบในลิสต์ (ร้านขอ 2 ธ.ค. 69 "เลือกส่งไลน์ให้ร้านได้ไหม")', () => {
   // ส่งลิงก์ให้คู่ค้าทางไลน์ได้จากทุกใบที่เคยสร้าง ไม่ใช่แค่ตอนสร้างเสร็จใหม่ ๆ
   const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
-  assert.ok(owner.includes('class="lineshare"'));
-  assert.ok(owner.includes("'https://line.me/R/share?text=' + encodeURIComponent('ขอราคางานหน่อยนะคะ"));
+  // [17 ธ.ค. 69] ปุ่มสร้างด้วยตัวช่วย link('lineshare', …) และข้อความแยกตามฝั่งของใบ
+  // (ขอราคาจากร้านเขา / ราคาจากร้านนัฐภรณ์) — ข้อความฝั่งขอราคาเดิมคงเดิมทุกตัวอักษร
+  assert.ok(owner.includes("link('lineshare', '📲 ส่งไลน์', 'https://line.me/R/share?text=' + encodeURIComponent("));
+  assert.ok(owner.includes("'ขอราคางานหน่อยนะคะ 🙏 กรอกในลิงก์นี้ได้เลยค่ะ\\n'"));
+  assert.ok(owner.includes("'ใบเสนอราคาจากร้านนัฐภรณ์ค่ะ 🙏 ดูราคาได้ในลิงก์นี้เลยค่ะ\\n'"));
+});
+
+/* ───────────────────────── ใบ 2 ฝั่ง (ร้านขอ 17 ธ.ค. 69) ─────────────────────────
+ * "มีใบ 2 ฝั่ง จากร้านดีเยี่ยมโฟโต้ อีกฝั่งจากร้านนัฐภรณ์ เราไปจ้างเขา และเขาก็มาจ้างเรา
+ *  รวมเงินที่ต้องจ่ายเขา และรวมเงินที่เขาต้องจ่ายเรา เพิ่มในตารางนั้นด้วย"
+ * + "ถ้าจะเพิ่มจากใบเดิมล่ะ" (เพิ่ม/แก้รายการในใบเดิม · ทำอีกฝั่งจากใบเดิม)
+ * + ปุ่มลบไม่ลบถาวรอีก (ใบเก่า 10 ใบหายถาวร ร้านถาม "ทำไมไม่มีประวัติใบขอราคา") */
+
+import {
+  createQuote,
+  updateQuote,
+  settleQuote,
+  deleteQuote,
+  restoreQuote,
+  listQuotes,
+  normDirection,
+} from '../src/services/quoteService.js';
+import { summarizeShops, shopKey, netText } from '../public/liff/quote/ledger.js';
+
+// ฐานข้อมูลปลอมแบบสายโซ่ที่ใช้ได้กับ insert/select/update/is/not — เก็บแถวในหน่วยความจำ
+function chainDb(initial = []) {
+  const rows = initial.map((r) => ({ ...r }));
+  const log = [];
+  const db = {
+    rows,
+    log,
+    from() {
+      const st = { op: 'select', filters: [], patch: null, insert: null, single: false };
+      const q = {
+        select() { return q; },
+        insert(v) { st.op = 'insert'; st.insert = v; return q; },
+        update(v) { st.op = 'update'; st.patch = v; return q; },
+        eq(c, v) { st.filters.push((r) => r[c] === v); return q; },
+        is(c, v) { st.filters.push((r) => (v === null ? r[c] == null : r[c] === v)); return q; },
+        not(c, op, v) { st.filters.push((r) => !(v === null ? r[c] == null : r[c] === v)); return q; },
+        order() { return q; },
+        limit() { return q; },
+        async maybeSingle() { st.single = true; return run(); },
+        async single() { st.single = true; return run(); },
+        then(res, rej) { return run().then(res, rej); },
+      };
+      async function run() {
+        if (st.op === 'insert') {
+          const row = { id: 'n' + (rows.length + 1), ...st.insert, created_at: new Date().toISOString() };
+          rows.push(row);
+          log.push(['insert', row]);
+          return { data: row, error: null };
+        }
+        const hit = rows.filter((r) => st.filters.every((f) => f(r)));
+        if (st.op === 'update') {
+          for (const r of hit) Object.assign(r, st.patch);
+          log.push(['update', st.patch]);
+          return { data: hit[0] ? { ...hit[0] } : null, error: null };
+        }
+        // เหมือน Supabase จริง: ลิสต์คืนอาร์เรย์เสมอ (แม้ใบเดียว) · maybeSingle คืนแถวเดียวหรือ null
+        return { data: st.single ? (hit[0] ? { ...hit[0] } : null) : hit.map((r) => ({ ...r })), error: null };
+      }
+      return q;
+    },
+  };
+  return db;
+}
+
+test('ใบ 2 ฝั่ง: สร้างฝั่งราคาจากร้านนัฐภรณ์ → ยอดคิดที่เซิร์ฟเวอร์ทันที ไม่มีขั้นรอคู่ค้า', async () => {
+  assert.equal(normDirection('ours'), 'ours');
+  assert.equal(normDirection('whatever'), 'theirs', 'ค่าแปลกถอยเป็นฝั่งเดิม (ขอราคาจากร้านเขา)');
+  assert.equal(normDirection(undefined), 'theirs');
+  const db = chainDb();
+  const ours = await createQuote('u1', {
+    partnerName: 'ร้านดีเยี่ยมโฟโต้',
+    direction: 'ours',
+    items: [{ name: 'ป้ายไวนิล', qty: 2, unit: 'ผืน', price: 300 }, { name: 'ตอกตาไก่', qty: 1, price: '50' }],
+  }, db);
+  assert.equal(ours.direction, 'ours');
+  assert.equal(ours.total, 650, '2×300 + 1×50');
+  assert.equal(ours.status, 'filled');
+  assert.ok(ours.filled_at);
+  // ฝั่งเดิมไม่ติดอะไรใหม่: ไม่มีราคา → รอคู่ค้า (status ปล่อยให้ค่าตั้งต้นของตาราง)
+  const theirs = await createQuote('u1', { partnerName: 'ร้านดีเยี่ยมโฟโต้', items: [{ name: 'ป้าย', qty: 1 }] }, db);
+  assert.equal(theirs.direction, 'theirs');
+  assert.equal(theirs.total, undefined);
+  assert.equal(theirs.status, undefined);
+});
+
+test('ใบ 2 ฝั่ง: คู่ค้ากรอกทับใบราคาจากร้านนัฐภรณ์ไม่ได้ (ลิงก์อ่านอย่างเดียว)', async () => {
+  const db = fakeDb({ ...baseRow(), direction: 'ours', items: [{ name: 'ป้าย', qty: 1, price: 300 }], status: 'filled', total: 300 });
+  assert.equal(await fillQuote(TOKEN, { prices: [1] }, db), null);
+  assert.equal(db.state.patch, null, 'ไม่แตะฐานข้อมูลเลย');
+});
+
+test('เพิ่ม/แก้รายการในใบเดิม: ราคาเก่าอยู่ ยอดคิดใหม่ แถวใหม่ที่ไม่มีราคา → ฝั่งเขากลับเป็นรอกรอก', async () => {
+  const db = chainDb([{
+    id: 'q1', user_id: 'u1', direction: 'theirs', status: 'filled', manual_total: false, total: 700, note: 'เดิม',
+    partner_name: 'ร้านดีเยี่ยมโฟโต้',
+    items: [{ name: 'ป้าย', size: null, qty: 2, unit: 'ผืน', price: 350 }],
+  }]);
+  const out = await updateQuote('u1', 'q1', {
+    items: [{ name: 'ป้าย', qty: 2, unit: 'ผืน', price: 350 }, { name: 'ป้ายใหม่ที่เพิ่ม', qty: 1 }],
+  }, db);
+  assert.equal(out.items.length, 2);
+  assert.equal(out.total, 700, 'แถวใหม่ยังไม่มีราคา ไม่นับ — ราคาเดิมของคู่ค้ายังอยู่');
+  assert.equal(out.status, 'waiting', 'มีแถวใหม่ให้คู่ค้ากรอก');
+  assert.equal(out.note, 'เดิม', 'ไม่ส่งโน้ตมา = ไม่ทับของเดิม');
+  // ใบของคนอื่น/ไม่มีจริง = null · ไม่มีรายการเลย = ปัดตกเหมือนตอนสร้าง
+  assert.equal(await updateQuote('other', 'q1', { items: [{ name: 'x' }] }, db), null);
+  await assert.rejects(() => updateQuote('u1', 'q1', { items: [{ name: ' ' }] }, db), (e) => e.code === 'no_items');
+});
+
+test('เพิ่ม/แก้รายการในใบเดิม: ยอดที่คู่ค้าพิมพ์รวมเอง (manual) ไม่ถูกทับ · ฝั่งเราไม่ถอยเป็นรอกรอก', async () => {
+  const db = chainDb([
+    { id: 'm1', user_id: 'u1', direction: 'theirs', status: 'filled', manual_total: true, total: 999, items: [{ name: 'ก', qty: 1, price: 100 }] },
+    { id: 'o1', user_id: 'u1', direction: 'ours', status: 'filled', manual_total: false, total: 100, items: [{ name: 'ก', qty: 1, price: 100 }] },
+  ]);
+  const m = await updateQuote('u1', 'm1', { items: [{ name: 'ก', qty: 1, price: 100 }, { name: 'ข', qty: 1, price: 50 }] }, db);
+  assert.equal(m.total, 999, 'ยอดรวมที่คู่ค้าพิมพ์เองคงไว้');
+  const o = await updateQuote('u1', 'o1', { items: [{ name: 'ก', qty: 1, price: 100 }, { name: 'ข', qty: 3, price: 50 }] }, db);
+  assert.equal(o.total, 250);
+  assert.equal(o.status, 'filled', 'ฝั่งเราร้านกรอกเอง ไม่มีขั้นรอคู่ค้า');
+});
+
+test('เคลียร์แล้ว / เก็บเข้าประวัติ / กู้คืน: ไม่ลบทิ้งถาวร และจำกัดเฉพาะใบของเจ้าของ', async () => {
+  const db = chainDb([{ id: 'q1', user_id: 'u1', archived_at: null, settled_at: null, created_at: 'x' }]);
+  assert.ok((await settleQuote('u1', 'q1', true, db)).settled_at);
+  assert.equal((await settleQuote('u1', 'q1', false, db)).settled_at, null);
+  assert.equal(await settleQuote('other', 'q1', true, db), null);
+
+  assert.equal(await deleteQuote('u1', 'q1', db), true);
+  assert.equal(db.rows.length, 1, 'แถวยังอยู่ในฐานข้อมูล — ไม่ได้ลบจริง');
+  assert.ok(db.rows[0].archived_at, 'แค่ติดเวลาเก็บเข้าประวัติ');
+  assert.equal(await deleteQuote('u1', 'q1', db), false, 'เก็บซ้ำ = ไม่เจอใบที่ใช้อยู่');
+  assert.equal((await listQuotes('u1', 200, db)).length, 0, 'หายจากลิสต์ปกติ');
+  assert.equal((await listQuotes('u1', 200, db, { archived: true })).length, 1, 'อยู่ในลิสต์ประวัติ');
+  assert.equal(await restoreQuote('u1', 'q1', db), true);
+  assert.equal(db.rows[0].archived_at, null);
+  assert.equal(await restoreQuote('u1', 'q1', db), false);
+  assert.equal(await deleteQuote('other', 'q1', db), false, 'ใบคนอื่นเก็บเข้าประวัติไม่ได้');
+});
+
+test('สรุปรายร้าน: รวมที่เราต้องจ่ายเขา / ที่เขาต้องจ่ายเรา / คงเหลือ — ตามตัวอย่างร้านดีเยี่ยมโฟโต้', () => {
+  const q = (o) => ({ partnerName: 'ร้านดีเยี่ยมโฟโต้ (ท่าวังผา)', direction: 'theirs', total: 0, settledAt: null, archivedAt: null, ...o });
+  const out = summarizeShops([
+    q({ total: 14340 }), // เราจ้างเขา — ที่เราต้องจ่ายเขา
+    q({ direction: 'ours', total: 5000 }), // เขาจ้างเรา
+    q({ direction: 'ours', total: 1200, partnerName: ' ร้านดีเยี่ยมโฟโต้   (ท่าวังผา) ' }), // ชื่อเดียวกันต่างช่องว่าง = ร้านเดียวกัน
+    q({ total: 999, settledAt: '2026-12-10' }), // เคลียร์แล้ว ไม่นับคงเหลือ
+    q({ total: 777, archivedAt: '2026-12-11' }), // เก็บเข้าประวัติ ไม่นับ
+    q({ partnerName: 'ร้านบ้านสวน', direction: 'ours', total: 300 }),
+    q({ partnerName: 'ร้านบ้านสวน', total: null }), // ยังไม่มียอด (รอราคา)
+  ]);
+  assert.equal(out.rows.length, 2);
+  const d = out.rows.find((r) => r.key === shopKey('ร้านดีเยี่ยมโฟโต้ (ท่าวังผา)'));
+  assert.equal(d.payThem, 14340);
+  assert.equal(d.theyPayUs, 6200);
+  assert.equal(d.net, 6200 - 14340, 'ลบ = เราต้องจ่ายเขา');
+  assert.equal(d.settledPayThem, 999);
+  const b = out.rows.find((r) => r.name === 'ร้านบ้านสวน');
+  assert.equal(b.net, 300);
+  assert.equal(b.unpriced, 1, 'ใบที่ยังไม่มียอดบอกไว้ ไม่นับเป็น 0 เงียบ ๆ');
+  assert.deepEqual(out.total, { payThem: 14340, theyPayUs: 6500, net: 6500 - 14340 });
+  assert.equal(out.rows[0].name, 'ร้านดีเยี่ยมโฟโต้ (ท่าวังผา)', 'เรียงร้านที่ยอดคงเหลือมากสุดขึ้นก่อน');
+  assert.equal(netText(-8140, String), 'เราต้องจ่ายเขา ฿8140');
+  assert.equal(netText(300, String), 'เขาต้องจ่ายเรา ฿300');
+  assert.equal(netText(0), 'ไม่มียอดคงเหลือ');
+  assert.deepEqual(summarizeShops([]).rows, []);
+  assert.deepEqual(summarizeShops(undefined).total, { payThem: 0, theyPayUs: 0, net: 0 });
+});
+
+test('ใบ 2 ฝั่ง API: แก้ใบเดิม/เคลียร์/เก็บเข้าประวัติ/กู้คืน เจ้าของเท่านั้น และ POST บอกฝั่งของใบ', async () => {
+  const calls = [];
+  const app = express();
+  app.use(
+    '/api',
+    createApiRouter({
+      verify: async (token) => ({ userId: token }),
+      resolveProfile: async (uid) => ({ id: 'owner1', line_user_id: uid }),
+      findTeamFor: async (uid) =>
+        uid === MEMBER_LINE ? { member: { name: 'ฟิล์ม', line_user_id: uid }, owner: { id: 'owner1', line_user_id: OWNER_LINE } } : null,
+      ensureTaxonomy: async () => {},
+      createQuote: async (userId, body) => {
+        calls.push(['create', body.direction]);
+        return { ...baseRow(), direction: body.direction === 'ours' ? 'ours' : 'theirs', settled_at: null, archived_at: null };
+      },
+      updateQuote: async (userId, id, body) => {
+        calls.push(['update', id, body.items?.length]);
+        if (id === 'none') return null;
+        if (!body.items?.some((i) => i.name?.trim())) { const e = new Error('no_items'); e.code = 'no_items'; throw e; }
+        return { ...baseRow(), id, items: body.items };
+      },
+      settleQuote: async (userId, id, settled) => {
+        calls.push(['settle', id, settled]);
+        return id === 'none' ? null : { ...baseRow(), id, settled_at: settled ? '2026-12-17T00:00:00Z' : null };
+      },
+      restoreQuote: async (userId, id) => { calls.push(['restore', id]); return id !== 'none'; },
+      listQuotes: async (userId, limit, client, opt) => { calls.push(['list', opt?.archived]); return []; },
+    })
+  );
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const call = (method, path, who, body) =>
+    fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${who}` },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  try {
+    const made = await (await call('POST', '/quotes', OWNER_LINE, { direction: 'ours', items: [{ name: 'x', price: 1 }] })).json();
+    assert.equal(made.quote.direction, 'ours');
+    assert.equal(made.quote.settledAt, null);
+    assert.deepEqual(calls.shift(), ['create', 'ours']);
+
+    const edit = await call('PATCH', '/quotes/q1', OWNER_LINE, { items: [{ name: 'ป้าย' }, { name: 'เพิ่ม' }] });
+    assert.equal(edit.status, 200);
+    assert.deepEqual(calls.shift(), ['update', 'q1', 2]);
+    assert.equal((await call('PATCH', '/quotes/none', OWNER_LINE, { items: [{ name: 'x' }] })).status, 404);
+    const empty = await call('PATCH', '/quotes/q1', OWNER_LINE, { items: [{ name: ' ' }] });
+    assert.equal(empty.status, 400);
+    assert.equal((await empty.json()).error, 'no_items');
+    calls.length = 0;
+
+    const set = await (await call('POST', '/quotes/q1/settle', OWNER_LINE, { settled: true })).json();
+    assert.ok(set.quote.settledAt);
+    const unset = await (await call('POST', '/quotes/q1/settle', OWNER_LINE, { settled: false })).json();
+    assert.equal(unset.quote.settledAt, null);
+    assert.equal((await call('POST', '/quotes/none/settle', OWNER_LINE, {})).status, 404);
+
+    assert.equal((await call('POST', '/quotes/q1/restore', OWNER_LINE)).status, 200);
+    assert.equal((await call('POST', '/quotes/none/restore', OWNER_LINE)).status, 404);
+
+    await call('GET', '/quotes?archived=1', OWNER_LINE);
+    await call('GET', '/quotes', OWNER_LINE);
+    assert.deepEqual(calls.filter((c) => c[0] === 'list'), [['list', true], ['list', false]]);
+
+    // สมาชิกทีมโดนปัดทุกเส้นใหม่ (เรื่องเงิน/ต้นทุนของร้าน)
+    for (const [m, p, b] of [
+      ['PATCH', '/quotes/q1', { items: [{ name: 'x' }] }],
+      ['POST', '/quotes/q1/settle', {}],
+      ['POST', '/quotes/q1/restore', {}],
+    ]) {
+      const r = await call(m, p, MEMBER_LINE, b);
+      assert.equal(r.status, 403, `${m} ${p}`);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('ใบ 2 ฝั่ง หน้า /q: ฝั่งราคาจากร้านนัฐภรณ์อ่านอย่างเดียว ฝั่งเดิมไม่เปลี่ยน', async () => {
+  const ours = { ...baseRow(), direction: 'ours', status: 'filled', total: 650, items: [{ name: 'ป้าย', size: '3×1 ม.', qty: 2, unit: 'ผืน', price: 300 }] };
+  const make = (row) => {
+    const app = express();
+    app.use('/q', createQuotePageRouter({ getQuoteByToken: async () => row, getShopProfile: async () => ({ shop_name: 'นัฐภรณ์คัลเลอร์แล็บ' }) }));
+    return app;
+  };
+  for (const [row, expectOurs] of [[ours, true], [baseRow(), false]]) {
+    const server = make(row).listen(0);
+    try {
+      const html = await (await fetch(`http://127.0.0.1:${server.address().port}/q/${TOKEN}`)).text();
+      assert.ok(html.includes(`"direction":"${expectOurs ? 'ours' : 'theirs'}"`), 'ฝังฝั่งของใบให้หน้ารู้');
+      assert.ok(html.includes('<title>' + (expectOurs ? 'ใบเสนอราคา' : 'ใบขอราคา') + ' — นัฐภรณ์คัลเลอร์แล็บ</title>'));
+    } finally {
+      server.close();
+    }
+  }
+  const qpage = readFileSync(new URL('../src/routes/quote.js', import.meta.url), 'utf8');
+  assert.ok(qpage.includes("var ours = data.direction === 'ours'"));
+  assert.ok(qpage.includes('readOnly = true'), 'ช่องราคา/ยอดรวมอ่านอย่างเดียวบนฝั่งเรา');
+  assert.ok(qpage.includes("['#manual-note', '#pnote', '#send', '#stick'].forEach"), 'ฝั่งเราไม่มีช่องกรอก/ปุ่มส่ง/แถบลอย');
+  assert.ok(qpage.includes("ours ? 'ราคาจาก: ' + (data.shopName || 'ร้านนัฐภรณ์')"), 'รูปใบหัว "ราคาจาก: ร้านนัฐภรณ์"');
+});
+
+test('หน้าร้าน /app/quote: เลือกฝั่ง · แก้/เพิ่มรายการใบเดิม · ทำอีกฝั่งจากใบเดิม · สรุปรายร้าน · ประวัติ (17 ธ.ค. 69)', () => {
+  const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
+  for (const id of ['dirseg', 'form-title', 'editbar', 'edit-cancel', 'ledger-card', 'ledger', 'arch-toggle', 'archived']) {
+    assert.ok(owner.includes(`id="${id}"`), id);
+  }
+  assert.ok(owner.includes('data-dir="theirs"') && owner.includes('data-dir="ours"'));
+  assert.ok(owner.includes('ราคาจากร้านนัฐภรณ์') && owner.includes('เราจ้างเขา · เราต้องจ่ายเขา') && owner.includes('เขาจ้างเรา · เขาต้องจ่ายเรา'));
+  // ส่งฝั่งของใบไปกับ POST/PATCH (เซิร์ฟเวอร์คิดเงิน ไม่เชื่อเลขจากหน้า)
+  assert.ok(owner.includes('items: collectItems(), direction: dir'));
+  assert.ok(owner.includes("method: 'PATCH'"), 'บันทึกการแก้ใบเดิม');
+  assert.ok(owner.includes('function startEdit(q)') && owner.includes('function startOtherSide(q)'));
+  assert.ok(owner.includes('setRows(q.items, true)'), 'ทำอีกฝั่ง: ดึงรายการมา ราคาเว้นให้ใส่ใหม่');
+  assert.ok(owner.includes("if (!b || editing) return;"), 'กำลังแก้ใบเดิม เปลี่ยนฝั่งไม่ได้');
+  // สรุปรายร้านมาจากโมดูลกลาง (เทสต์ตรงได้) ไม่คิดซ้ำในหน้า
+  assert.ok(owner.includes("import('/app/quote/ledger.js')"));
+  assert.ok(owner.includes('ledgerMod.summarizeShops(allQuotes)'));
+  assert.ok(owner.includes('เราต้องจ่ายเขา') && owner.includes('เขาต้องจ่ายเรา') && owner.includes('คงเหลือ'));
+  // เคลียร์แล้ว / เก็บเข้าประวัติ (ไม่ลบถาวร) / กู้คืน
+  assert.ok(owner.includes("'/settle', { method: 'POST'"));
+  assert.ok(owner.includes("'/restore', { method: 'POST' }"));
+  assert.ok(owner.includes("api('/quotes?archived=1')"));
+  assert.ok(owner.includes('ไม่ได้ลบทิ้ง — กู้คืนได้จาก'));
+  assert.ok(!owner.includes('ลิงก์ที่ส่งไปแล้วจะเปิดไม่ได้อีก'), 'ข้อความเตือนลบถาวรเดิมถูกแทนที่');
 });

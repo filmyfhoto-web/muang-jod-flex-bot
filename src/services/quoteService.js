@@ -58,13 +58,21 @@ export function autoTotal(items) {
   return any ? round2(sum) : null;
 }
 
-export async function createQuote(userId, { partnerName, note, items } = {}, client = supabase) {
+/* ใบ 2 ฝั่ง (17 ธ.ค. 69 "เราไปจ้างเขา และเขาก็มาจ้างเรา"):
+ *   theirs = ราคาจากร้านเขา — เราจ้างเขา คู่ค้ากรอกราคาเอง ยอดนี้คือที่เราต้องจ่ายเขา
+ *   ours   = ราคาจากร้านนัฐภรณ์ — เขาจ้างเรา ร้านกรอกราคาเอง หน้าลิงก์อ่านอย่างเดียว
+ *            ยอดนี้คือที่เขาต้องจ่ายเรา (เงินคิดที่เซิร์ฟเวอร์เหมือนกัน: จำนวน×ราคา) */
+export const normDirection = (d) => (d === 'ours' ? 'ours' : 'theirs');
+
+export async function createQuote(userId, { partnerName, note, items, direction } = {}, client = supabase) {
   const clean = sanitizeQuoteItems(items);
   if (!clean.length) {
     const err = new Error('no_items');
     err.code = 'no_items';
     throw err;
   }
+  const dir = normDirection(direction);
+  const now = new Date().toISOString();
   const { data, error } = await client
     .from('partner_quotes')
     .insert({
@@ -73,6 +81,9 @@ export async function createQuote(userId, { partnerName, note, items } = {}, cli
       partner_name: text(partnerName, 120),
       note: text(note, 500),
       items: clean,
+      direction: dir,
+      // ฝั่งเรา: ร้านกรอกราคาเองตั้งแต่สร้าง — ยอดคิดเลย ไม่มีขั้น "รอคู่ค้ากรอก"
+      ...(dir === 'ours' ? { total: autoTotal(clean), status: 'filled', filled_at: now } : {}),
     })
     .select('*')
     .single();
@@ -80,13 +91,62 @@ export async function createQuote(userId, { partnerName, note, items } = {}, cli
   return data;
 }
 
-export async function listQuotes(userId, limit = 50, client = supabase) {
-  const { data, error } = await client
+// เจ้าของร้านเพิ่ม/แก้รายการในใบเดิม (ลิงก์เดิมใช้ต่อ) — ยอดคิดใหม่ที่เซิร์ฟเวอร์เสมอ
+// ยกเว้นใบฝั่งเขาที่คู่ค้าพิมพ์ยอดรวมเอง (manual_total) ซึ่งเก็บยอดนั้นไว้ไม่ทับ
+// เพิ่มแถวที่ยังไม่มีราคาในใบฝั่งเขา → กลับเป็น "รอคู่ค้ากรอก" ให้เขาเห็นว่ามีแถวใหม่
+export async function updateQuote(userId, id, { partnerName, note, items } = {}, client = supabase) {
+  const clean = sanitizeQuoteItems(items);
+  if (!clean.length) {
+    const err = new Error('no_items');
+    err.code = 'no_items';
+    throw err;
+  }
+  const { data: row, error: readErr } = await client
     .from('partner_quotes')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+    .eq('id', id)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!row) return null;
+  const ours = row.direction === 'ours';
+  const keepManual = !ours && row.manual_total && row.total != null;
+  const patch = {
+    partner_name: partnerName === undefined ? row.partner_name : text(partnerName, 120),
+    note: note === undefined ? row.note : text(note, 500),
+    items: clean,
+    total: keepManual ? Number(row.total) : autoTotal(clean),
+    updated_at: new Date().toISOString(),
+  };
+  if (!ours && clean.some((it) => it.price == null)) patch.status = 'waiting';
+  const { data, error } = await client
+    .from('partner_quotes')
+    .update(patch)
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+// เคลียร์/จ่ายกันแล้ว — ใบที่เคลียร์แล้วไม่นับเป็นยอดคงเหลือในสรุปรายร้าน (กดยกเลิกได้)
+export async function settleQuote(userId, id, settled = true, client = supabase) {
+  const { data, error } = await client
+    .from('partner_quotes')
+    .update({ settled_at: settled ? new Date().toISOString() : null })
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+export async function listQuotes(userId, limit = 200, client = supabase, { archived = false } = {}) {
+  let q = client.from('partner_quotes').select('*').eq('user_id', userId);
+  q = archived ? q.not('archived_at', 'is', null) : q.is('archived_at', null);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(limit);
   if (error) throw error;
   return data || [];
 }
@@ -106,6 +166,7 @@ export async function getQuoteByToken(token, client = supabase) {
 export async function fillQuote(token, { prices, total, manualTotal, partnerNote } = {}, client = supabase) {
   const row = await getQuoteByToken(token, client);
   if (!row) return null;
+  if (row.direction === 'ours') return null; // ใบราคาจากร้านนัฐภรณ์ — คู่ค้าดูได้อย่างเดียว กรอกทับไม่ได้
   const items = sanitizeQuoteItems(row.items).map((it, i) => ({
     ...it,
     price: money(Array.isArray(prices) ? prices[i] : undefined),
@@ -130,12 +191,28 @@ export async function fillQuote(token, { prices, total, manualTotal, partnerNote
   return data;
 }
 
+/* ปุ่ม "ลบ" = เก็บเข้าประวัติ ไม่ลบทิ้งถาวร (17 ธ.ค. 69 ร้านถาม "ทำไมไม่มีประวัติใบขอราคา" —
+ * ใบเก่า 10 ใบหายถาวรเพราะลบจริงในฐานข้อมูล) ลิงก์ที่ส่งไปแล้วยังเปิดได้ กู้คืนได้จากหน้าร้าน */
 export async function deleteQuote(userId, id, client = supabase) {
   const { data, error } = await client
     .from('partner_quotes')
-    .delete()
+    .update({ archived_at: new Date().toISOString() })
     .eq('user_id', userId)
     .eq('id', id)
+    .is('archived_at', null)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function restoreQuote(userId, id, client = supabase) {
+  const { data, error } = await client
+    .from('partner_quotes')
+    .update({ archived_at: null })
+    .eq('user_id', userId)
+    .eq('id', id)
+    .not('archived_at', 'is', null)
     .select('id')
     .maybeSingle();
   if (error) throw error;
