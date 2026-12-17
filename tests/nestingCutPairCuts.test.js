@@ -22,7 +22,7 @@ let Z = 0;
 
 // ---- เอกสารปลอม: พิกัด Illustrator (y ขึ้น) bounds = [ซ้าย, บน, ขวา, ล่าง] ----
 function layer(doc, name) {
-  const lay = { typename: 'Layer', name, parent: doc, layers: [], pageItems: [] };
+  const lay = { typename: 'Layer', name, parent: doc, layers: [], pageItems: [], visible: true, printable: true, locked: false };
   doc.layers.push(lay);
   return lay;
 }
@@ -37,6 +37,7 @@ class Item {
   constructor(typename, lay, props) {
     Object.assign(this, { typename, layer: lay, parent: lay, hidden: false, locked: false, note: '', name: '' }, props);
     this.absoluteZOrderPosition = ++Z;
+    if (lay && lay.pageItems) lay.pageItems.unshift(this); // ชิ้นใหม่อยู่หน้าสุดของเลเยอร์
   }
   get position() {
     const b = this.geometricBounds;
@@ -66,7 +67,11 @@ class Group extends Item {
   constructor(lay, kids, props) {
     super('GroupItem', lay, { clipped: false, ...props });
     this.pageItems = kids;
-    kids.forEach((k) => (k.parent = this));
+    kids.forEach((k) => {
+      const top = k.layer.pageItems;
+      if (top.includes(k)) top.splice(top.indexOf(k), 1); // อยู่ในกลุ่ม ไม่ใช่ชิ้นบนสุดของเลเยอร์
+      k.parent = this;
+    });
   }
   get geometricBounds() {
     return boundsOf(this.pageItems.flatMap((k) => [k.geometricBounds.slice(0, 2), k.geometricBounds.slice(2)]));
@@ -259,6 +264,56 @@ test('เส้นล่องหน (ไม่มีเส้น ไม่ม�
   assert.deepEqual(res.parts[0].vb, [0, 100, 100, 0]);
 });
 
+test('เลือกแค่เส้นตัด (เลเยอร์งานล็อกไว้ / ไม่ได้เลือกงาน) → งานใต้เส้นมาด้วย ไม่ได้มาแต่เส้น', () => {
+  const { doc, cut, art } = shopFile();
+  doc.layers[1].locked = true; // Layer 2 ล็อก — Ctrl+A เลือกไม่ติด
+  doc.selection = [cut];
+  const api = hostWith(doc);
+  const res = plain(api.np_scan({ cutNames: ['CutContour'] }));
+  assert.equal(res.parts.length, 1);
+  const p = res.parts[0];
+  assert.equal(p.paired.layer, 'Layer 3');
+  assert.equal(p.paired.art, 5, 'ตัวหนังสือ รูป โลโก้ (Layer 2 ที่ล็อกไว้) + สี่เหลี่ยมครอบ');
+  assert.equal(p.paired.unselected, 5);
+  assert.deepEqual(p.files, ['ลูกชิด.png'], 'ไฟล์รูปมาด้วย');
+  const part = api.NP.parts[0];
+  assert.equal(part.items[0], cut);
+  for (const a of art) assert.ok(part.art.includes(a));
+  assert.equal(part.art.filter((a) => a.typename === 'GroupItem').length, 1, 'ชิ้นในกลุ่มโลโก้ไม่ถูกนับซ้ำ');
+});
+
+test('เลือกแค่เส้นตัด: งานบนเลเยอร์ที่ซ่อน / ไม่พิมพ์ ไม่ติดมา · งานนอกเส้นไม่ติดมา', () => {
+  const doc = newDoc();
+  const cutL = layer(doc, 'Layer 3');
+  const artL = layer(doc, 'Layer 2');
+  const refL = layer(doc, 'ภาพอ้างอิง');
+  const hidL = layer(doc, 'ซ่อน');
+  refL.printable = false;
+  hidL.visible = false;
+  const cut = new Path(cutL, rect(0, 100, 100, 0), { stroked: true, filled: false, strokeColor: ORANGE });
+  const art = new Text(artL, 'ร้าน', [10, 90, 90, 10], 24);
+  new Placed(artL, 'นอกเส้น.png', [200, 90, 280, 10]);
+  new Placed(refL, 'ref.png', [0, 100, 100, 0]);
+  new Placed(hidL, 'old.png', [5, 95, 95, 5]);
+  doc.selection = [cut];
+  const api = hostWith(doc);
+  const res = plain(api.np_scan({ cutNames: ['CutContour'] }));
+  assert.equal(res.parts.length, 1);
+  assert.deepEqual(list(api.NP.parts[0].art), [art]);
+});
+
+test('เลือกแค่เส้น ไม่มีงานใต้เส้น → เหมือนเดิม (ชิ้นเวกเตอร์ชิ้นเดียว)', () => {
+  const doc = newDoc();
+  const L1 = layer(doc, 'Layer 1');
+  const line = new Path(L1, rect(0, 100, 100, 0), { stroked: true, filled: false, strokeColor: ORANGE });
+  new Text(L1, 'ไกล', [300, 90, 380, 10], 24);
+  doc.selection = [line];
+  const res = plain(hostWith(doc).np_scan({ cutNames: ['CutContour'] }));
+  assert.equal(res.parts.length, 1);
+  assert.equal(res.paired, 0);
+  assert.equal(res.parts[0].vectorOnly, true);
+});
+
 test('ปิดการจับคู่ได้ (pairCuts: false) → แบบเดิม', () => {
   const { doc } = shopFile();
   const res = hostWith(doc).np_scan({ cutNames: ['CutContour'], pairCuts: false });
@@ -378,4 +433,22 @@ test('ชิ้นที่จับคู่: วางตรงตำแหน
     assert.equal(gc.filled, false);
   }
   assert.equal(cut.strokeColor, ORANGE, 'เส้นต้นฉบับในไฟล์ของร้านไม่ถูกเปลี่ยนสี');
+});
+
+// ---- แผง: พรีวิวไม่หนี · ซูมได้ · ไม่สลับหน้าระหว่างลากแผง ----
+test('แผงแคบ: พรีวิวอยู่นอกส่วนที่เลื่อน + ปุ่มซูม · ลากแผงแล้วสลับหน้าตอนหยุดเท่านั้น', () => {
+  const html = readFileSync(path.join(ROOT, 'illustrator.html'), 'utf8');
+  const main = readFileSync(path.join(ROOT, 'illustrator', 'main.js'), 'utf8');
+  const css = readFileSync(path.join(ROOT, 'illustrator', 'panel.css'), 'utf8');
+  const at = (s) => html.indexOf(s);
+  assert.ok(at('id="steps"') < at('id="previewTop"') && at('id="previewTop"') < at('id="scroller"'), 'พรีวิวอยู่ระหว่างหัวแผงกับส่วนที่เลื่อน');
+  for (const id of ['pzIn', 'pzOut', 'pzFit', 'btnPvMini']) assert.ok(at(`id="${id}"`) > 0, id);
+  assert.match(main, /id === 'previewCard' \? \$\('previewTop'\)/, 'แผงแคบย้ายการ์ดพรีวิวไปบนสุด');
+  const onResize = main.slice(main.indexOf('function onPanelResize'), main.indexOf('function renderSheets'));
+  const raf = onResize.slice(onResize.indexOf('requestAnimationFrame'), onResize.indexOf('clearTimeout'));
+  assert.ok(!/placeLayout/.test(raf), 'ระหว่างลาก (ทุกเฟรม) ไม่สลับหน้า');
+  assert.match(onResize, /setTimeout\(function \(\) \{\s*if \(placeLayout\(false\)\)/, 'สลับกว้าง/แคบตอนหยุดลาก');
+  assert.match(main, /addEventListener\(\s*'wheel'[\s\S]{0,200}preventDefault/, 'ล้อเมาส์ซูม ไม่เลื่อนแผง');
+  // ไม่ใช้ clamp()/min()/max() ของ CSS — Illustrator รุ่นเก่า (CEP 9–10, Chromium 61–74) ไม่รู้จัก
+  assert.ok(!/:\s*(clamp|min|max)\(/.test(css), 'CSS clamp/min/max');
 });

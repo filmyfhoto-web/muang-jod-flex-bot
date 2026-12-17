@@ -234,7 +234,8 @@ test('แผงนิ่งตอนลาก/ย่อขยาย + กระ�
   assert.match(main, /window\.addEventListener\('resize', onPanelResize\);/);
   assert.ok(!/addEventListener\('resize', placePreview\)/.test(main), 'ห้ามวาดพรีวิวใหม่ทุกครั้งที่ลาก');
   assert.match(main, /resizeRaf = requestAnimationFrame\(/);
-  assert.match(main, /resizeTimer = setTimeout\(function \(\) \{\n\s*redrawPreviews\(false\);\n\s*\}, 180\);/);
+  // 1.22: ระหว่างลากแค่จัดตำแหน่งภาพเดิม · หยุดลากแล้วค่อยสลับกว้าง/แคบ + วาดใหม่ครั้งเดียว
+  assert.match(main, /resizeTimer = setTimeout\(function \(\) \{\n\s*if \(placeLayout\(false\)\) previewKey = '';[^\n]*\n\s*redrawPreviews\(false\);\n\s*\}, 260\);/);
   assert.match(main, /return wideNow \? w >= WIDE_MIN - HYST : w >= WIDE_MIN \+ HYST;/); // เข้า 758 ออก 710
   assert.match(main, /if \(key === previewKey && !force\) return;/); // กล่องไม่เปลี่ยนขนาด ไม่วาดใหม่
   assert.match(main, /sc\.scrollTop = keep;/);

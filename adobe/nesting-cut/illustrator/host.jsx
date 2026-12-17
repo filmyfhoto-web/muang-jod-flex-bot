@@ -156,6 +156,9 @@ function np_dupPart(src, container, spot) {
   var first = null;
   for (var i = 0; i < src.items.length; i++) {
     var d = src.items[i].duplicate(g, ElementPlacement.PLACEATEND);
+    try {
+      if (d.locked) d.locked = false; // art from a locked layer (np_pairCuts picks it up unselected)
+    } catch (e) {}
     if (!first) first = d;
     if (spot && i < src.cuts.length) np_recolorCut(d, spot);
   }
@@ -181,7 +184,31 @@ function np_recolorCut(it, spot) {
 
 function np_translatePart(p, dx, dy) {
   var list = np_isMulti(p) ? p.items : [p];
-  for (var i = 0; i < list.length; i++) list[i].translate(dx, dy);
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i];
+    var lay = null;
+    var relockLay = false;
+    var relockIt = false;
+    try {
+      lay = np_layerOf(it);
+      if (lay && lay.locked) {
+        lay.locked = false;
+        relockLay = true;
+      }
+      if (it.locked) {
+        it.locked = false;
+        relockIt = true;
+      }
+    } catch (e0) {}
+    try {
+      it.translate(dx, dy);
+    } finally {
+      try {
+        if (relockIt) it.locked = true;
+        if (relockLay) lay.locked = true;
+      } catch (e1) {}
+    }
+  }
 }
 
 function np_sourceDoc() {
@@ -507,7 +534,9 @@ function np_pairCuts(doc, items, names) {
     if (e.line) lines.push(e);
     else if (!e.own) arts.push(e);
   }
-  if (!lines.length || !arts.length) return null;
+  if (!lines.length) return null;
+  np_addUnselected(doc, items, names, entries, lines, arts);
+  if (!arts.length) return null;
   var cuts = np_pickCuts(entries, lines, arts);
   if (!cuts.length) return null;
   var pieces = [];
@@ -570,11 +599,86 @@ function np_pairCuts(doc, items, names) {
     var multi = { typename: 'NPMulti', items: cutItems.concat(art), cuts: cutItems, art: art, layer: pk.cut.layer };
     var n = res.pieces.length;
     res.pieces.push(multi);
-    for (i = 0; i < pk.cuts.length; i++) res.of[pk.cuts[i].i] = n;
-    for (i = 0; i < pk.art.length; i++) res.of[pk.art[i].i] = n;
-    for (i = 0; i < pk.hidden.length; i++) res.drop[pk.hidden[i].i] = true;
+    for (i = 0; i < pk.cuts.length; i++) if (pk.cuts[i].i >= 0) res.of[pk.cuts[i].i] = n;
+    for (i = 0; i < pk.art.length; i++) if (pk.art[i].i >= 0) res.of[pk.art[i].i] = n;
+    for (i = 0; i < pk.hidden.length; i++) if (pk.hidden[i].i >= 0) res.drop[pk.hidden[i].i] = true;
+    for (i = 0; i < pk.art.length; i++) if (pk.art[i].extra) multi.unselected = (multi.unselected || 0) + 1;
   }
   return res.pieces.length ? res : null;
+}
+
+// a line was selected without its artwork (only the line clicked, or the art layer locked):
+// the artwork under it comes along - top-level items of visible, printable layers, locked ones too
+function np_addUnselected(doc, items, names, entries, lines, arts) {
+  var lone = [];
+  var i;
+  var k;
+  for (i = 0; i < lines.length; i++) {
+    var held = false;
+    for (k = 0; k < arts.length && !held; k++) if (np_holds(lines[i], arts[k])) held = true;
+    if (!held) lone.push(lines[i]);
+  }
+  if (!lone.length) return;
+  var found = [];
+  function inLone(e) {
+    for (var q = 0; q < lone.length; q++) {
+      if (lone[q] === e) continue;
+      if (e.line ? np_shareIn(e.gb, lone[q].gb) >= 0.85 : np_holds(lone[q], e)) return true;
+    }
+    return false;
+  }
+  function selected(it) {
+    var b = null;
+    for (var q = 0; q < items.length; q++) {
+      try {
+        if (items[q] === it) return true;
+        if (items[q].typename !== it.typename) continue;
+        if (!b) b = it.geometricBounds;
+        var c = items[q].geometricBounds;
+        if (Math.abs(c[0] - b[0]) + Math.abs(c[1] - b[1]) + Math.abs(c[2] - b[2]) + Math.abs(c[3] - b[3]) < 0.01) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+  function walk(lay, depth) {
+    try {
+      if (!lay.visible || lay.printable === false) return;
+    } catch (e0) {}
+    var n;
+    for (n = 0; n < lay.pageItems.length && found.length < 300; n++) {
+      var it = lay.pageItems[n];
+      try {
+        if (it.hidden || (it.typename === 'PathItem' && (it.guides || it.clipping))) continue;
+      } catch (e1) {
+        continue;
+      }
+      if (np_tagged(it)) continue;
+      // cheap test first (bounds only) - a big document has thousands of items
+      var gb;
+      try {
+        gb = it.geometricBounds;
+      } catch (e2) {
+        continue;
+      }
+      var near = false;
+      for (var q = 0; q < lone.length && !near; q++) near = np_shareIn(gb, lone[q].gb) >= 0.5;
+      if (!near) continue;
+      var e = np_entry(doc, it, names);
+      if (e.own || !inLone(e) || selected(it)) continue;
+      e.i = -1;
+      e.extra = true;
+      found.push(e);
+    }
+    if (depth < 5) {
+      for (n = 0; n < lay.layers.length; n++) walk(lay.layers[n], depth + 1);
+    }
+  }
+  for (i = 0; i < doc.layers.length; i++) walk(doc.layers[i], 0);
+  for (i = 0; i < found.length; i++) {
+    entries.push(found[i]);
+    if (found[i].line) lines.push(found[i]);
+    else arts.push(found[i]);
+  }
 }
 
 function np_readLine(it, out) {
@@ -620,7 +724,7 @@ function np_describeMulti(p, idx, names) {
     vectorOnly: false,
     texts: info.texts,
     files: info.files,
-    paired: { layer: p.layer, lines: p.cuts.length, art: p.art.length }
+    paired: { layer: p.layer, lines: p.cuts.length, art: p.art.length, unselected: p.unselected || 0 }
   };
 }
 
@@ -835,7 +939,7 @@ function np_walkVectors(it, out, count, depth) {
 }
 
 // render one part to a transparent PNG so the panel can trace its outline
-// args: { idx, ppi }
+// args: { idx, ppi, noCut, cutNames } - noCut: artwork only (thumbnail for the preview), bounds = what was drawn
 function np_exportSilhouette(args) {
   var it = np_part(args.idx);
   var src = np_sourceDoc();
@@ -848,8 +952,33 @@ function np_exportSilhouette(args) {
   var tmp = app.documents.add(DocumentColorSpace.RGB, Math.max(1, w), Math.max(1, h));
   try {
     var dup = np_dupPart(it, tmp.layers[0], null).item;
+    try {
+      dup.locked = false;
+    } catch (eL) {}
     var ab = tmp.artboards[0].artboardRect;
     var dvb = dup.visibleBounds;
+    if (args.noCut) {
+      // the copy sits at an offset from the original: remember it, drop the cut lines, report the bounds left
+      var ox = dvb[0] - vb[0];
+      var oy = dvb[1] - vb[1];
+      var cutNames = args.cutNames && args.cutNames.length ? args.cutNames : ['CutContour'];
+      var cuts = [];
+      if (np_isMulti(it)) {
+        for (var c = 0; c < it.cuts.length && c < dup.pageItems.length; c++) cuts.push(dup.pageItems[c]);
+      } else np_collectCutItems(dup, cutNames, cuts, 0);
+      for (var k = cuts.length - 1; k >= 0; k--) {
+        try {
+          cuts[k].remove();
+        } catch (eR) {}
+      }
+      try {
+        dvb = dup.visibleBounds;
+      } catch (eB) {
+        dvb = null;
+      }
+      if (!dvb || !(dvb[2] - dvb[0] > 0.01 && dvb[1] - dvb[3] > 0.01)) throw np_E('EMPTY_ITEM');
+      vb = [dvb[0] - ox, dvb[1] - oy, dvb[2] - ox, dvb[3] - oy];
+    }
     dup.translate(ab[0] - dvb[0], ab[1] - dvb[1]);
     dvb = dup.visibleBounds;
     tmp.artboards[0].artboardRect = [dvb[0], dvb[1], dvb[2], dvb[3]];
