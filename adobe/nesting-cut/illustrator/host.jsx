@@ -116,8 +116,72 @@ function np_alive(obj) {
 function np_part(idx) {
   var it = NP.parts[idx];
   if (!it) throw np_E('PART_MISSING');
-  if (!np_alive(it)) throw np_E('PART_GONE');
+  if (!np_partAlive(it)) throw np_E('PART_GONE');
   return it;
+}
+
+// A part is one selected item, or (np_pairCuts) a cut line drawn on its own layer + the artwork inside it:
+// { typename: 'NPMulti', items: cuts then art, cuts: [...], art: [...], layer: name of the cut line's layer }
+function np_isMulti(p) {
+  try {
+    return !!p && p.typename === 'NPMulti';
+  } catch (e) {
+    return false;
+  }
+}
+
+function np_partAlive(p) {
+  if (!np_isMulti(p)) return np_alive(p);
+  for (var i = 0; i < p.items.length; i++) if (!np_alive(p.items[i])) return false;
+  return p.items.length > 0;
+}
+
+function np_grow(u, b) {
+  if (!u) return [b[0], b[1], b[2], b[3]];
+  return [Math.min(u[0], b[0]), Math.max(u[1], b[1]), Math.max(u[2], b[2]), Math.min(u[3], b[3])];
+}
+
+function np_vbOf(p) {
+  if (!np_isMulti(p)) return p.visibleBounds;
+  var u = null;
+  for (var i = 0; i < p.items.length; i++) u = np_grow(u, p.items[i].visibleBounds);
+  return u;
+}
+
+// copy of a part inside container: { item, first } (first = the copy of items[0] of a paired part)
+// spot given: the copied cut lines become that spot color, so the layout treats them like any CutContour
+function np_dupPart(src, container, spot) {
+  if (!np_isMulti(src)) return { item: src.duplicate(container, ElementPlacement.PLACEATEND), first: null };
+  var g = container.groupItems.add();
+  var first = null;
+  for (var i = 0; i < src.items.length; i++) {
+    var d = src.items[i].duplicate(g, ElementPlacement.PLACEATEND);
+    if (!first) first = d;
+    if (spot && i < src.cuts.length) np_recolorCut(d, spot);
+  }
+  return { item: g, first: first };
+}
+
+function np_recolorCut(it, spot) {
+  var t = it.typename;
+  var k;
+  try {
+    if (t === 'PathItem') {
+      it.filled = false;
+      it.stroked = true;
+      it.strokeColor = np_spotColor(spot);
+      it.strokeOverprint = true;
+    } else if (t === 'CompoundPathItem') {
+      for (k = 0; k < it.pathItems.length; k++) np_recolorCut(it.pathItems[k], spot);
+    } else if (t === 'GroupItem') {
+      for (k = 0; k < it.pageItems.length; k++) np_recolorCut(it.pageItems[k], spot);
+    }
+  } catch (e) {}
+}
+
+function np_translatePart(p, dx, dy) {
+  var list = np_isMulti(p) ? p.items : [p];
+  for (var i = 0; i < list.length; i++) list[i].translate(dx, dy);
 }
 
 function np_sourceDoc() {
@@ -273,6 +337,293 @@ function np_describe(it, idx, names) {
   };
 }
 
+// ---------------------------------------------------------------- cut line drawn by hand on its own layer
+//
+// Shops often draw the cut line themselves on a layer of its own (any color), above the artwork, without
+// grouping the two. np_scan pairs every such line with the artwork inside it so art + line count as ONE
+// sticker - the file keeps its layers, nothing is grouped or moved. In the layout the copies of the line
+// become the CutContour spot on the cut layer, the same as a cut line the plugin made.
+
+var NP_CUT_LAYER = /cut|die|contour|thru|kiss|\u0e15\u0e31\u0e14|\u0e04\u0e31\u0e17/i; // ... / tat (cut) / khat (die-cut)
+
+function np_area(b) {
+  return Math.max(0, b[2] - b[0]) * Math.max(0, b[1] - b[3]);
+}
+
+// share of box a that lies inside box b (0..1)
+function np_shareIn(a, b) {
+  var w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  var h = Math.min(a[1], b[1]) - Math.max(a[3], b[3]);
+  var A = np_area(a);
+  if (w <= 0 || h <= 0 || !(A > 0)) return 0;
+  return (w * h) / A;
+}
+
+function np_centerOf(b) {
+  return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+}
+
+function np_inPoly(pt, poly) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var a = poly[i];
+    var c = poly[j];
+    if (a[1] > pt[1] !== c[1] > pt[1] && pt[0] < ((c[0] - a[0]) * (pt[1] - a[1])) / (c[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+// anchors of a line (the biggest sub-path of a compound one) - good enough to tell which line an artwork sits in
+function np_polyOf(it) {
+  var p = it;
+  try {
+    if (it.typename === 'CompoundPathItem') {
+      var best = 0;
+      p = null;
+      for (var k = 0; k < it.pathItems.length; k++) {
+        var a = np_area(it.pathItems[k].geometricBounds);
+        if (!p || a > best) {
+          p = it.pathItems[k];
+          best = a;
+        }
+      }
+    }
+    var out = [];
+    for (var i = 0; p && i < p.pathPoints.length; i++) out.push(p.pathPoints[i].anchor);
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function np_strokeKey(p) {
+  try {
+    var c = p.strokeColor;
+    if (c.typename === 'SpotColor') return 'S' + c.spot.name + '/' + Math.round(c.tint);
+    if (c.typename === 'RGBColor') return 'R' + Math.round(c.red) + ',' + Math.round(c.green) + ',' + Math.round(c.blue);
+    if (c.typename === 'CMYKColor')
+      return 'C' + Math.round(c.cyan) + ',' + Math.round(c.magenta) + ',' + Math.round(c.yellow) + ',' + Math.round(c.black);
+    if (c.typename === 'GrayColor') return 'G' + Math.round(c.gray);
+    return c.typename;
+  } catch (e) {
+    return '';
+  }
+}
+
+function np_layerIndex(doc, lay) {
+  if (!lay) return -1;
+  var i;
+  for (i = 0; i < doc.layers.length; i++) if (doc.layers[i] === lay) return i;
+  for (i = 0; i < doc.layers.length; i++) if (doc.layers[i].name === lay.name) return i;
+  return -1;
+}
+
+// what one selected item is: a drawn line (stroke only, closed), painted artwork, or a finished sticker
+function np_entry(doc, it, names) {
+  var t = it.typename;
+  var first = t === 'PathItem' ? it : t === 'CompoundPathItem' && it.pathItems.length ? it.pathItems[0] : null;
+  var e = { it: it, gb: it.geometricBounds, line: false, paint: true, explicit: false, own: false, key: '', poly: null };
+  if (first) {
+    try {
+      e.paint = first.stroked || first.filled;
+      e.line = first.stroked && !first.filled && !first.guides && !first.clipping && (t === 'CompoundPathItem' || (it.closed && it.pathPoints.length > 2));
+    } catch (e0) {}
+  }
+  var lay = np_layerOf(it);
+  e.layer = lay ? String(lay.name) : '';
+  e.li = np_layerIndex(doc, lay);
+  e.area = np_area(e.gb);
+  if (e.line) {
+    e.explicit = np_isCutStroke(first, names) || NP_CUT_LAYER.test(e.layer);
+    e.key = np_strokeKey(first);
+  } else {
+    var tmp = [];
+    np_collectCut(it, names, tmp, 0);
+    e.own = tmp.length > 0;
+  }
+  return e;
+}
+
+// line c holds artwork a: the art's middle is inside the line and most of the art is within it
+function np_holds(c, a) {
+  var m = np_centerOf(a.gb);
+  var b = c.gb;
+  if (m[0] < b[0] - 1 || m[0] > b[2] + 1 || m[1] > b[1] + 1 || m[1] < b[3] - 1) return false;
+  return np_shareIn(a.gb, b) >= 0.6;
+}
+
+// the lines that are cut lines: marked ones (cut color / layer named cut, die-cut ...) first, else the
+// lines of the top-most layer that has nothing but lines, else (all on one layer) the outermost lines
+function np_pickCuts(entries, lines, arts) {
+  var withArt = [];
+  var i;
+  var k;
+  for (i = 0; i < lines.length; i++) {
+    for (k = 0; k < arts.length; k++) {
+      if (np_holds(lines[i], arts[k])) {
+        withArt.push(lines[i]);
+        break;
+      }
+    }
+  }
+  if (!withArt.length) return [];
+  var out = [];
+  for (i = 0; i < withArt.length; i++) if (withArt[i].explicit) out.push(withArt[i]);
+  if (out.length) return out;
+  var top = -1;
+  for (i = 0; i < withArt.length; i++) {
+    var li = withArt[i].li;
+    if (li < 0 || (top >= 0 && li >= top)) continue;
+    var pure = true;
+    for (k = 0; k < entries.length && pure; k++) if (entries[k].li === li && !entries[k].line) pure = false;
+    if (pure) top = li;
+  }
+  if (top >= 0) {
+    for (i = 0; i < withArt.length; i++) if (withArt[i].li === top) out.push(withArt[i]);
+    return out;
+  }
+  for (i = 0; i < withArt.length; i++) {
+    var inner = false;
+    for (k = 0; k < withArt.length && !inner; k++) {
+      if (k !== i && withArt[k].area > withArt[i].area && np_shareIn(withArt[i].gb, withArt[k].gb) >= 0.85) inner = true;
+    }
+    if (!inner) out.push(withArt[i]);
+  }
+  return out;
+}
+
+// items: the selected items (unlocked, visible). Returns null when nothing pairs, else
+// { pieces: [NPMulti], of: [piece index or -1 per item], drop: [true = leave out (invisible helper inside a sticker)] }
+function np_pairCuts(doc, items, names) {
+  var entries = [];
+  var lines = [];
+  var arts = [];
+  var i;
+  var k;
+  for (i = 0; i < items.length; i++) {
+    var e = np_entry(doc, items[i], names);
+    e.i = i;
+    entries.push(e);
+    if (e.line) lines.push(e);
+    else if (!e.own) arts.push(e);
+  }
+  if (!lines.length || !arts.length) return null;
+  var cuts = np_pickCuts(entries, lines, arts);
+  if (!cuts.length) return null;
+  var pieces = [];
+  for (i = 0; i < cuts.length; i++) {
+    cuts[i].poly = np_polyOf(cuts[i].it);
+    cuts[i].isCut = true;
+    pieces.push({ cut: cuts[i], cuts: [cuts[i]], art: [], hidden: [] });
+  }
+  // every artwork -> the (smallest) cut line around it
+  for (i = 0; i < arts.length; i++) {
+    var a = arts[i];
+    var best = -1;
+    var bestIn = false;
+    var m = np_centerOf(a.gb);
+    for (k = 0; k < pieces.length; k++) {
+      var c = pieces[k].cut;
+      if (!np_holds(c, a)) continue;
+      var inPoly = c.poly.length > 2 && np_inPoly(m, c.poly);
+      if (best < 0 || (inPoly && !bestIn) || (inPoly === bestIn && c.area < pieces[best].cut.area)) {
+        best = k;
+        bestIn = inPoly;
+      }
+    }
+    if (best >= 0) (a.paint ? pieces[best].art : pieces[best].hidden).push(a);
+  }
+  // other lines in a sticker: same layer + same color as its cut line = more cut (a hole), else artwork
+  for (i = 0; i < lines.length; i++) {
+    var l = lines[i];
+    if (l.isCut) {
+      var own = null;
+      for (k = 0; k < pieces.length; k++) if (pieces[k].cut === l) own = pieces[k];
+      if (own && own.art.length) continue;
+    }
+    var into = -1;
+    for (k = 0; k < pieces.length; k++) {
+      var pc = pieces[k];
+      if (pc.cut === l || !pc.art.length) continue;
+      // inside the sticker, or a frame hugging it (the cut line inside, at most twice its size)
+      var hugs = np_shareIn(pc.cut.gb, l.gb) >= 0.98 && l.area <= pc.cut.area * 2;
+      if (np_shareIn(l.gb, pc.cut.gb) < 0.85 && !hugs) continue;
+      if (into < 0 || pc.cut.area < pieces[into].cut.area) into = k;
+    }
+    if (into < 0) continue;
+    if (l.li === pieces[into].cut.li && l.key === pieces[into].cut.key) pieces[into].cuts.push(l);
+    else pieces[into].art.push(l);
+  }
+  var res = { pieces: [], of: [], drop: [] };
+  for (i = 0; i < items.length; i++) {
+    res.of.push(-1);
+    res.drop.push(false);
+  }
+  for (k = 0; k < pieces.length; k++) {
+    var pk = pieces[k];
+    if (!pk.art.length) continue;
+    var art = [];
+    var cutItems = [];
+    for (i = 0; i < pk.art.length; i++) art.push(pk.art[i].it);
+    art = np_frontFirst(art);
+    for (i = 0; i < pk.cuts.length; i++) cutItems.push(pk.cuts[i].it);
+    var multi = { typename: 'NPMulti', items: cutItems.concat(art), cuts: cutItems, art: art, layer: pk.cut.layer };
+    var n = res.pieces.length;
+    res.pieces.push(multi);
+    for (i = 0; i < pk.cuts.length; i++) res.of[pk.cuts[i].i] = n;
+    for (i = 0; i < pk.art.length; i++) res.of[pk.art[i].i] = n;
+    for (i = 0; i < pk.hidden.length; i++) res.drop[pk.hidden[i].i] = true;
+  }
+  return res.pieces.length ? res : null;
+}
+
+function np_readLine(it, out) {
+  if (it.typename === 'PathItem') out.push(np_readPath(it));
+  else if (it.typename === 'CompoundPathItem') {
+    for (var k = 0; k < it.pathItems.length; k++) out.push(np_readPath(it.pathItems[k]));
+  }
+}
+
+// same shape as np_describe; vb = artwork + the cut line itself (its stroke width does not count as bleed)
+function np_describeMulti(p, idx, names) {
+  var cut = [];
+  var info = { texts: [], files: [], seen: 0 };
+  var vb = null;
+  var gb = null;
+  var name = '';
+  var note = '';
+  var i;
+  for (i = 0; i < p.cuts.length; i++) {
+    np_readLine(p.cuts[i], cut);
+    vb = np_grow(vb, p.cuts[i].geometricBounds);
+  }
+  for (i = 0; i < p.art.length; i++) {
+    var a = p.art[i];
+    try {
+      np_collectInfo(a, info, 0);
+    } catch (e0) {}
+    vb = np_grow(vb, a.visibleBounds);
+    if (!name) name = np_nameOf(a);
+    try {
+      if (!note && a.note) note = a.note;
+    } catch (e1) {}
+  }
+  for (i = 0; i < p.items.length; i++) gb = np_grow(gb, p.items[i].geometricBounds);
+  return {
+    idx: idx,
+    name: name,
+    typename: 'GroupItem',
+    vb: np_rb(vb),
+    gb: np_rb(gb),
+    note: note,
+    cut: cut,
+    vectorOnly: false,
+    texts: info.texts,
+    files: info.files,
+    paired: { layer: p.layer, lines: p.cuts.length, art: p.art.length }
+  };
+}
+
 function np_spot(doc, name) {
   try {
     return doc.spots.getByName(name);
@@ -417,17 +768,43 @@ function np_scan(args) {
   NP.sourceDoc = doc;
   NP.parts = [];
   NP.stock = [];
-  var out = [];
-  for (var i = 0; i < sel.length; i++) {
+  var items = [];
+  var i;
+  for (i = 0; i < sel.length; i++) {
     var it = sel[i];
     try {
       if (it.locked || it.hidden) continue;
     } catch (e) {}
-    NP.parts.push(it);
-    out.push(np_describe(it, NP.parts.length - 1, names));
+    items.push(it);
   }
-  if (!out.length) throw np_E('ALL_LOCKED');
-  return { document: doc.name, parts: out };
+  if (!items.length) throw np_E('ALL_LOCKED');
+  // cut lines drawn on a layer of their own -> one part with the artwork inside each
+  var pairs = null;
+  if (args.pairCuts !== false) {
+    try {
+      pairs = np_pairCuts(doc, items, names);
+    } catch (eP) {
+      pairs = null;
+    }
+  }
+  var out = [];
+  var done = [];
+  var paired = 0;
+  for (i = 0; i < items.length; i++) {
+    var g = pairs ? pairs.of[i] : -1;
+    if (g >= 0) {
+      if (done[g]) continue;
+      done[g] = true;
+      NP.parts.push(pairs.pieces[g]);
+      out.push(np_describeMulti(pairs.pieces[g], NP.parts.length - 1, names));
+      paired++;
+      continue;
+    }
+    if (pairs && pairs.drop[i]) continue;
+    NP.parts.push(items[i]);
+    out.push(np_describe(items[i], NP.parts.length - 1, names));
+  }
+  return { document: doc.name, parts: out, paired: paired };
 }
 
 // all paths of a pure-vector part (the vectors themselves are the cut lines)
@@ -436,7 +813,8 @@ function np_readVectors(args) {
   var it = np_part(args.idx);
   var out = [];
   var count = { n: 0, max: args.maxPoints || 60000 };
-  np_walkVectors(it, out, count, 0);
+  var list = np_isMulti(it) ? it.items : [it];
+  for (var i = 0; i < list.length; i++) np_walkVectors(list[i], out, count, 0);
   return { paths: out };
 }
 
@@ -461,7 +839,7 @@ function np_walkVectors(it, out, count, depth) {
 function np_exportSilhouette(args) {
   var it = np_part(args.idx);
   var src = np_sourceDoc();
-  var vb = it.visibleBounds;
+  var vb = np_vbOf(it);
   var w = vb[2] - vb[0];
   var h = vb[1] - vb[3];
   if (!(w > 0.01 && h > 0.01)) throw np_E('EMPTY_ITEM');
@@ -469,7 +847,7 @@ function np_exportSilhouette(args) {
   var f = new File(Folder.temp.fsName + '/nongploy_sil_' + args.idx + '_' + new Date().getTime() + '.png');
   var tmp = app.documents.add(DocumentColorSpace.RGB, Math.max(1, w), Math.max(1, h));
   try {
-    var dup = it.duplicate(tmp.layers[0], ElementPlacement.PLACEATEND);
+    var dup = np_dupPart(it, tmp.layers[0], null).item;
     var ab = tmp.artboards[0].artboardRect;
     var dvb = dup.visibleBounds;
     dup.translate(ab[0] - dvb[0], ab[1] - dvb[1]);
@@ -501,7 +879,19 @@ function np_addCutLines(args) {
   var out = [];
   for (var i = 0; i < args.items.length; i++) {
     var item = args.items[i];
-    var holder = np_cutHolder(np_part(item.idx));
+    var part = np_part(item.idx);
+    if (np_isMulti(part)) {
+      // a paired part: the new line goes next to its first item (layers stay as they are)
+      for (var m = 0; m < item.paths.length; m++) {
+        var line = np_drawPath(part.items[0].parent, item.paths[m], spot, args.strokeWidth);
+        part.cuts.unshift(line);
+        part.items.unshift(line);
+      }
+      NP.stock[item.idx] = null;
+      out.push(np_describeMulti(part, item.idx, names));
+      continue;
+    }
+    var holder = np_cutHolder(part);
     for (var k = 0; k < item.paths.length; k++) {
       var cut = np_drawPath(holder, item.paths[k], spot, args.strokeWidth);
       cut.move(holder, ElementPlacement.PLACEATBEGINNING);
@@ -546,9 +936,11 @@ function np_placePiece(stock, layer, pc, ox, oy) {
 function np_stockFor(idx, layer) {
   if (NP.stock[idx] && np_alive(NP.stock[idx].item)) return NP.stock[idx];
   var src = np_part(idx);
-  var item = src.duplicate(layer, ElementPlacement.PLACEATEND);
-  var sp = src.position;
-  var dp = item.position;
+  var dup = np_dupPart(src, layer, NP.cutSpot);
+  var item = dup.item;
+  // a paired part: any one item gives the copy offset (every item moves by the same amount)
+  var sp = dup.first ? src.items[0].position : src.position;
+  var dp = dup.first ? dup.first.position : item.position;
   NP.stock[idx] = { item: item, ref: [dp[0], dp[1]], d: [dp[0] - sp[0], dp[1] - sp[1]] };
   return NP.stock[idx];
 }
@@ -706,14 +1098,17 @@ function np_tagged(it) {
 function np_isPart(it) {
   var b = null;
   for (var i = 0; i < NP.parts.length; i++) {
-    var p = NP.parts[i];
-    try {
-      if (p === it) return true;
-      if (!np_alive(p) || p.typename !== it.typename) continue;
-      if (!b) b = it.visibleBounds;
-      var q = p.visibleBounds;
-      if (Math.abs(q[0] - b[0]) + Math.abs(q[1] - b[1]) + Math.abs(q[2] - b[2]) + Math.abs(q[3] - b[3]) < 0.01) return true;
-    } catch (e) {}
+    var list = np_isMulti(NP.parts[i]) ? NP.parts[i].items : [NP.parts[i]];
+    for (var k = 0; k < list.length; k++) {
+      var p = list[k];
+      try {
+        if (p === it) return true;
+        if (!np_alive(p) || p.typename !== it.typename) continue;
+        if (!b) b = it.visibleBounds;
+        var q = p.visibleBounds;
+        if (Math.abs(q[0] - b[0]) + Math.abs(q[1] - b[1]) + Math.abs(q[2] - b[2]) + Math.abs(q[3] - b[3]) < 0.01) return true;
+      } catch (e) {}
+    }
   }
   return false;
 }
@@ -816,7 +1211,7 @@ function np_readTemplate(args) {
   var onBoard = 0;
   var p;
   for (p = 0; p < NP.parts.length; p++) {
-    if (np_alive(NP.parts[p]) && np_overlaps(NP.parts[p].visibleBounds, r)) onBoard++;
+    if (np_partAlive(NP.parts[p]) && np_overlaps(np_vbOf(NP.parts[p]), r)) onBoard++;
   }
   for (p = 0; p < doc.layers.length; p++) {
     for (var q = 0; q < doc.layers[p].pageItems.length; q++) {
@@ -894,11 +1289,11 @@ function np_parkParts(r) {
   var moved = 0;
   for (var i = 0; i < NP.parts.length; i++) {
     var it = NP.parts[i];
-    if (!np_alive(it)) continue;
-    var b = it.visibleBounds;
+    if (!np_partAlive(it)) continue;
+    var b = np_vbOf(it);
     if (!np_overlaps(b, r)) continue;
     try {
-      it.translate(r[0] - 36 - b[2], 0);
+      np_translatePart(it, r[0] - 36 - b[2], 0);
       moved++;
     } catch (e) {}
   }
@@ -1160,6 +1555,7 @@ function np_buildLayout(args) {
   var layMarks = regs ? regs[np_regMarkLayer(regNames)] : np_layer(doc, names.marks || 'Marks');
   var color = args.markColor ? np_cmyk(doc, args.markColor) : np_black(doc);
   var spot = np_spot(doc, args.spotName || 'CutContour');
+  NP.cutSpot = spot; // copies of hand-drawn cut lines (paired parts) take this spot color
 
   var x = left;
   var rowLeft = left;
@@ -1227,6 +1623,7 @@ function np_buildLayout(args) {
     if (NP.stock[i] && np_alive(NP.stock[i].item)) NP.stock[i].item.remove();
   }
   NP.stock = [];
+  NP.cutSpot = null;
 
   // cut lines of the new copies: onto the cut layer, or away entirely when grid lines replace them
   var cuts = [];

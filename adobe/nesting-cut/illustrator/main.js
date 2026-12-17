@@ -60,7 +60,7 @@
   var STORE_KEY = 'nongploy.nestingcut.settings.v2';
   // ค่าที่บันทึกจากรุ่นก่อน UI_VERSION: หัวงานเคยเปิดเป็นค่าเริ่มต้น → ปิดให้ครั้งเดียว
   var UI_VERSION = 6;
-  var PANEL_VERSION = '1.20.0'; // ต้องตรงกับ CSXS/manifest.xml — โชว์มุมล่างขวาของแผง ให้ร้านเช็กว่าได้รุ่นใหม่
+  var PANEL_VERSION = '1.21.0'; // ต้องตรงกับ CSXS/manifest.xml — โชว์มุมล่างขวาของแผง ให้ร้านเช็กว่าได้รุ่นใหม่
   var PV_W = 300; // กรอบพรีวิวขนาดคงที่ (px) — ต้องตรงกับ #previewBox ใน panel.css
   var PV_H = 400;
   var WIDE_MIN = 734; // แผงกว้างพอวางพรีวิว (334) คู่ช่องคำสั่ง (400) — ตรงกับ --pv-col + --ctl-w ใน panel.css
@@ -408,6 +408,8 @@
       cut: hasCut ? d.cut : null,
       vec: null,
       vectorOnly: d.vectorOnly,
+      // เส้นตัดที่ร้านวาดเองบนเลเยอร์แยก จับคู่กับงานข้างในเป็นชิ้นเดียว (host.jsx np_pairCuts)
+      paired: d.paired || null,
       mode: hasCut ? 'contour' : defaultMode(d),
       qty: qtyFrom(d),
       rotate: true,
@@ -458,7 +460,9 @@
       var meta = el('div', 'meta');
       meta.appendChild(el('span', null, sizeText(p.vb)));
       var chip = MODE_CHIP[p.mode];
-      meta.appendChild(el('span', 'chip ' + chip[1], chip[0]));
+      var chipEl = el('span', 'chip ' + chip[1], p.paired && p.mode === 'contour' ? '✂ เส้นตัดที่วาดเอง' : chip[0]);
+      if (p.paired) chipEl.title = pairedText(p.paired);
+      meta.appendChild(chipEl);
       if (p.mode !== 'contour') {
         var sel = el('select', 'mode');
         [
@@ -516,6 +520,14 @@
     renderTotal();
   }
 
+  function pairedText(pr) {
+    return (
+      'ใช้เส้นตัดที่วาดไว้' + (pr.layer ? 'บนเลเยอร์ “' + pr.layer + '”' : '') + ' คู่กับงานข้างใน ' + pr.art + ' ชิ้น' +
+      ' — ไม่ต้อง Group เลเยอร์ในไฟล์อยู่ที่เดิม · ในแผ่นงานเส้นนี้เป็นสี ' + (S.settings.spotName || 'CutContour') +
+      ' บนเลเยอร์ “' + (S.settings.cutLayer || 'เส้นไดคัท') + '”'
+    );
+  }
+
   function renderTotal() {
     var total = S.parts.reduce(function (s, p) {
       return s + p.qty;
@@ -525,7 +537,7 @@
 
   function scan() {
     status('กำลังดึงชิ้นงานที่เลือก…');
-    return host.call('np_scan', { cutNames: cutNames(), detectRed: !!S.settings.detectRed }).then(function (res) {
+    return host.call('np_scan', { cutNames: cutNames(), detectRed: !!S.settings.detectRed, pairCuts: true }).then(function (res) {
       S.parts = res.parts.map(fromHost);
       S.result = null;
       S.stale = false;
@@ -540,9 +552,25 @@
       clearPreview();
       updateFlow();
       var who = customerFromScan(res);
-      status('ได้ ' + S.parts.length + ' แบบ จาก “' + res.document + '”' + (who ? ' · ลูกค้า “' + who + '”' : '') + ' — กำลังเตรียมพรีวิว…', 'ok');
+      status(
+        'ได้ ' + S.parts.length + ' แบบ จาก “' + res.document + '”' + pairedNote(S.parts) + (who ? ' · ลูกค้า “' + who + '”' : '') + ' — กำลังเตรียมพรีวิว…',
+        'ok'
+      );
       autoCalc();
     });
+  }
+
+  // “ใช้เส้นตัดที่วาดเองบนเลเยอร์ Layer 3 (1 แบบ)” — บอกว่าจับคู่เส้นตัดกับงานให้แล้ว
+  function pairedNote(parts) {
+    var layers = [];
+    var n = 0;
+    parts.forEach(function (p) {
+      if (!p.paired) return;
+      n++;
+      if (p.paired.layer && layers.indexOf(p.paired.layer) < 0) layers.push(p.paired.layer);
+    });
+    if (!n) return '';
+    return ' · ใช้เส้นตัดที่วาดเอง' + (layers.length ? 'บนเลเยอร์ ' + layers.map(function (l) { return '“' + l + '”'; }).join(' ') : '') + (parts.length > 1 ? ' (' + n + ' แบบ)' : '');
   }
 
   /* ช่อง “ลูกค้า”: ดึงชิ้นงานแล้วเดาชื่อจากชื่อสินค้า/ชื่อร้านในงาน (ตัวหนังสือใหญ่สุด · ชื่อไฟล์รูป · ชื่อไฟล์งาน)
