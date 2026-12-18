@@ -688,9 +688,9 @@ test('ใบ 2 ฝั่ง หน้า /q: ฝั่งราคาจาก�
   assert.ok(qpage.includes("ours ? 'ราคาจาก: ' + (data.shopName || 'ร้านนัฐภรณ์')"), 'รูปใบหัว "ราคาจาก: ร้านนัฐภรณ์"');
 });
 
-test('หน้าร้าน /app/quote: เลือกฝั่ง · แก้/เพิ่มรายการใบเดิม · ทำอีกฝั่งจากใบเดิม · สรุปรายร้าน · ประวัติ (17 ธ.ค. 69)', () => {
+test('หน้าร้าน /app/quote: 2 แท็บฝั่งแยกกัน · แก้/เพิ่มรายการใบเดิม · สรุปรายร้าน · ประวัติ (17-18 ธ.ค. 69)', () => {
   const owner = readFileSync(new URL('../public/liff/quote/index.html', import.meta.url), 'utf8');
-  for (const id of ['dirseg', 'form-title', 'editbar', 'edit-cancel', 'ledger-card', 'ledger', 'arch-toggle', 'archived']) {
+  for (const id of ['dirseg', 'cnt-theirs', 'cnt-ours', 'form-title', 'list-title', 'editbar', 'edit-cancel', 'ledger-card', 'ledger', 'arch-toggle', 'archived']) {
     assert.ok(owner.includes(`id="${id}"`), id);
   }
   assert.ok(owner.includes('data-dir="theirs"') && owner.includes('data-dir="ours"'));
@@ -698,10 +698,20 @@ test('หน้าร้าน /app/quote: เลือกฝั่ง · แก
   // ส่งฝั่งของใบไปกับ POST/PATCH (เซิร์ฟเวอร์คิดเงิน ไม่เชื่อเลขจากหน้า)
   assert.ok(owner.includes('items: collectItems(), direction: dir'));
   assert.ok(owner.includes("method: 'PATCH'"), 'บันทึกการแก้ใบเดิม');
-  assert.ok(owner.includes('function startEdit(q)') && owner.includes('function startOtherSide(q)'));
-  assert.ok(owner.includes('setRows(q.items, true)'), 'ทำอีกฝั่ง: ดึงรายการมา ราคาเว้นให้ใส่ใหม่');
-  assert.ok(owner.includes("if (!b || editing) return;"), 'กำลังแก้ใบเดิม เปลี่ยนฝั่งไม่ได้');
-  // สรุปรายร้านมาจากโมดูลกลาง (เทสต์ตรงได้) ไม่คิดซ้ำในหน้า
+  assert.ok(owner.includes('function startEdit(q)'));
+  // [18 ธ.ค. 69] ร้านบอก "ราคาของเรากรอกใหม่ไม่ต้องดึงของเขามา มันคนละงาน สร้างไว้เป็น 2 ฝั่งได้ไหม"
+  // — แทนปุ่ม "ทำอีกฝั่งจากใบนี้" (ดึงรายการข้ามฝั่ง) ด้วยแท็บสองฝั่งที่แยกขาดจากกัน
+  assert.ok(!owner.includes('startOtherSide') && !owner.includes('ทำอีกฝั่ง') && !owner.includes('จากใบนี้'), 'ไม่มีการดึงรายการข้ามฝั่งอีก');
+  assert.ok(owner.includes("mj-quote-side"), 'จำฝั่งที่ใช้ล่าสุด');
+  assert.ok(owner.includes('const drafts = { theirs: null, ours: null }'), 'ร่างฟอร์มแยกต่อฝั่ง');
+  assert.ok(owner.includes('function snapshotForm()') && owner.includes('function restoreForm(snap)'));
+  assert.ok(owner.includes("if (!b || b.dataset.dir === dir) return;"));
+  assert.ok(owner.includes("กำลังแก้ใบอยู่ — ยกเลิกการแก้แล้วสลับฝั่งเลยไหมคะ?"), 'สลับฝั่งระหว่างแก้ใบถามก่อน ไม่ทิ้งเงียบ ๆ');
+  assert.ok(owner.includes("const mine = allQuotes.filter((q) => (q.direction === 'ours') === ours)"), 'รายการแสดงเฉพาะฝั่งที่เปิด');
+  assert.ok(owner.includes("'ใบราคาจากร้านนัฐภรณ์ (เขาจ้างเรา)'") && owner.includes("'ใบขอราคาจากร้านเขา (เราจ้างเขา)'"));
+  // สรุปรายร้านอยู่เหนือแท็บ รวมสองฝั่ง และมาจากโมดูลกลาง (เทสต์ตรงได้) ไม่คิดซ้ำในหน้า
+  assert.ok(owner.indexOf('id="ledger-card"') < owner.indexOf('id="dirseg"'), 'สรุปอยู่เหนือแท็บ');
+  assert.ok(owner.indexOf('id="dirseg"') < owner.indexOf('id="formcard"'), 'แท็บอยู่เหนือฟอร์ม (ฟอร์มเป็นของฝั่งที่เลือก)');
   assert.ok(owner.includes("import('/app/quote/ledger.js')"));
   assert.ok(owner.includes('ledgerMod.summarizeShops(allQuotes)'));
   assert.ok(owner.includes('เราต้องจ่ายเขา') && owner.includes('เขาต้องจ่ายเรา') && owner.includes('คงเหลือ'));
