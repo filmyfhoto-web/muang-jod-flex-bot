@@ -86,6 +86,11 @@
   .dirseg button { border: 1.5px solid var(--line); background: #fff; color: var(--sub); font: inherit; font-weight: 700;
     font-size: 13px; padding: 9px 6px; cursor: pointer; line-height: 1.3; }
   .dirseg button small { display: block; font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+  .dirseg .cnt { display: inline-block; min-width: 19px; padding: 0 5px; border-radius: 99px; background: rgba(0, 0, 0, .12);
+    font-size: 11.5px; line-height: 19px; text-align: center; }
+  .dirseg .cnt:empty { display: none; }
+  .dirseg button { margin-bottom: 0; }
+  .dirseg { margin: 0 0 11px; }
   .dirseg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
   .dirseg button[aria-pressed="true"][data-dir="ours"] { background: #7C3AED; border-color: #7C3AED; }
   .editbar { background: #FDF6EC; border: 1.5px dashed var(--gold); padding: 8px 11px; margin-bottom: 9px; font-size: 13px; }
@@ -140,16 +145,26 @@
   <div id="fatal" class="fatal" hidden></div>
 
   <section id="app" hidden>
+    <!-- สรุปรายร้าน (17 ธ.ค. 69): รวมเงินที่ต้องจ่ายเขา · รวมเงินที่เขาต้องจ่ายเรา · คงเหลือ — รวมทั้งสองฝั่ง -->
+    <div class="card" id="ledger-card" hidden>
+      <h2>สรุปรายร้าน — คงเหลือที่ต้องจ่ายกัน</h2>
+      <div id="ledger"></div>
+      <div class="empty" style="margin-top:7px">นับเฉพาะใบที่ยังไม่กด "✓ เคลียร์แล้ว" · ต้องจ่ายเขา = รวมใบ "ขอราคาจากร้านเขา" · เขาต้องจ่าย = รวมใบ "ราคาจากร้านนัฐภรณ์"</div>
+    </div>
+
+    <!-- 2 ฝั่งแยกกันเด็ดขาด (ร้านขอ 18 ธ.ค. 69 "ราคาของเรากรอกใหม่ไม่ต้องดึงของเขามา มันคนละงาน
+         สร้างไว้เป็น 2 ฝั่งได้ไหม จะได้ดูง่าย กรอกง่าย") — แท็บเดียวคุมทั้งฟอร์มและรายการของฝั่งนั้น -->
+    <div class="dirseg" id="dirseg" role="tablist" aria-label="เลือกฝั่งของใบ">
+      <button type="button" data-dir="theirs" aria-pressed="true">🛒 ขอราคาจากร้านเขา <b class="cnt" id="cnt-theirs"></b><small>เราจ้างเขา · เราต้องจ่ายเขา</small></button>
+      <button type="button" data-dir="ours" aria-pressed="false">🏷️ ราคาจากร้านนัฐภรณ์ <b class="cnt" id="cnt-ours"></b><small>เขาจ้างเรา · เขาต้องจ่ายเรา</small></button>
+    </div>
+
     <div class="card" id="formcard">
-      <div class="dirseg" id="dirseg" role="group" aria-label="ใบนี้คือฝั่งไหน">
-        <button type="button" data-dir="theirs" aria-pressed="true">🛒 ขอราคาจากร้านเขา<small>เราจ้างเขา · เราต้องจ่ายเขา</small></button>
-        <button type="button" data-dir="ours" aria-pressed="false">🏷️ ราคาจากร้านนัฐภรณ์<small>เขาจ้างเรา · เขาต้องจ่ายเรา</small></button>
-      </div>
       <h2 id="form-title">สร้างใบขอราคาใหม่</h2>
       <div class="editbar" id="editbar" hidden>✏️ กำลังแก้ใบของ <b id="edit-who"></b> — <button type="button" id="edit-cancel">ยกเลิกการแก้</button></div>
       <label class="fl" for="partner" id="partner-label">ส่งถึงร้าน (ชื่อคู่ค้า)</label>
       <input id="partner" placeholder="เช่น ร้านไวนิลบ้านสวน" maxlength="120" />
-      <label class="fl" for="note">โน้ตถึงคู่ค้า (ถ้ามี)</label>
+      <label class="fl" for="note" id="note-label">โน้ตถึงคู่ค้า (ถ้ามี)</label>
       <textarea id="note" placeholder="เช่น ขอราคาด่วนภายในวันนี้ / งานต้องเสร็จศุกร์นี้" maxlength="500"></textarea>
 
       <label class="fl" id="rows-label">รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)</label>
@@ -168,15 +183,8 @@
       </div>
     </div>
 
-    <!-- สรุปรายร้าน (17 ธ.ค. 69): รวมเงินที่ต้องจ่ายเขา · รวมเงินที่เขาต้องจ่ายเรา · คงเหลือ -->
-    <div class="card" id="ledger-card" hidden>
-      <h2>สรุปรายร้าน — คงเหลือที่ต้องจ่ายกัน</h2>
-      <div id="ledger"></div>
-      <div class="empty" style="margin-top:7px">นับเฉพาะใบที่ยังไม่กด "✓ เคลียร์แล้ว" · เราต้องจ่ายเขา = รวมใบ "ขอราคาจากร้านเขา" · เขาต้องจ่ายเรา = รวมใบ "ราคาจากร้านนัฐภรณ์"</div>
-    </div>
-
     <div class="card">
-      <h2>ใบขอราคาที่เคยส่ง</h2>
+      <h2 id="list-title">ใบขอราคาจากร้านเขา (เราจ้างเขา)</h2>
       <div id="list"><div class="empty">กำลังโหลด…</div></div>
       <button type="button" class="archbtn" id="arch-toggle">📁 ดูใบที่เก็บเข้าประวัติ</button>
       <div id="archived" hidden></div>
@@ -225,6 +233,7 @@ async function api(path, opts = {}) {
    ตอนส่ง: กว้าง×สูง หน่วย ประกอบเป็น size เดิม และงานเก็บต่อท้ายชื่อสินค้า
    — สัญญา API /quotes กับหน้าคู่ค้าไม่เปลี่ยนสักช่อง ── */
 let dir = 'theirs'; // ฝั่งของใบที่กำลังสร้าง/แก้: theirs = ขอราคาจากร้านเขา · ours = ราคาจากร้านนัฐภรณ์
+try { if (localStorage.getItem('mj-quote-side') === 'ours') dir = 'ours'; } catch {} // จำฝั่งที่ใช้ล่าสุด
 let editing = null; // { id, partnerName } เมื่อกำลังแก้ใบเดิม
 const priceLabel = () => (dir === 'ours' ? 'ราคาร้านเรา/หน่วย' : 'ราคา/หน่วย (ถ้ารู้)');
 function addRow(it, clearPrice) {
@@ -259,7 +268,7 @@ function addRow(it, clearPrice) {
   if (it) fillRow(d, it, clearPrice);
   $('#rows').appendChild(d);
 }
-// ใส่ค่าเดิมของรายการลงแถว (แก้ใบเดิม/ดึงรายการมาทำอีกฝั่ง) — size "60×90 ซม." แตกกลับเป็น กว้าง/สูง/หน่วย
+// ใส่ค่าเดิมของรายการลงแถว (แก้ใบเดิม) — size "60×90 ซม." แตกกลับเป็น กว้าง/สูง/หน่วย
 function fillRow(d, it, clearPrice) {
   const set = (c, v) => { $(c, d).value = v == null ? '' : String(v); };
   set('.r-name', it.name);
@@ -363,6 +372,8 @@ function applyDir() {
     ? 'เพิ่ม/แก้รายการในใบเดิม'
     : (ours ? 'สร้างใบราคาจากร้านนัฐภรณ์ (เขาจ้างเรา)' : 'สร้างใบขอราคาใหม่ (เราจ้างเขา)');
   $('#partner-label').textContent = ours ? 'ส่งถึงร้าน (ร้านที่จ้างเรา)' : 'ส่งถึงร้าน (ชื่อคู่ค้า)';
+  $('#note-label').textContent = ours ? 'โน้ตถึงร้านที่จ้างเรา (ถ้ามี)' : 'โน้ตถึงคู่ค้า (ถ้ามี)';
+  $('#note').placeholder = ours ? 'เช่น ราคานี้รวมส่ง / งานเสร็จภายในศุกร์นี้' : 'เช่น ขอราคาด่วนภายในวันนี้ / งานต้องเสร็จศุกร์นี้';
   $('#rows-label').textContent = ours
     ? 'รายการงานที่เราทำให้เขา (ใส่ราคาร้านเราเองทุกบรรทัด)'
     : 'รายละเอียดงาน (รู้ราคาอันไหนใส่เองได้เลย · อันที่เว้นไว้คู่ค้าเป็นคนกรอก)';
@@ -375,11 +386,39 @@ function applyDir() {
   if (editing) $('#edit-who').textContent = editing.partnerName || 'ไม่ระบุร้าน';
   paintMath();
 }
+/* ร่างฟอร์มแยกต่อฝั่ง: พิมพ์ค้างไว้ฝั่งหนึ่งแล้วสลับไปอีกฝั่ง ของที่พิมพ์ไม่หาย และสองฝั่งไม่ปนกัน */
+const drafts = { theirs: null, ours: null };
+function snapshotForm() {
+  return {
+    partner: $('#partner').value,
+    note: $('#note').value,
+    rows: Array.from(document.querySelectorAll('#rows .row')).map((r) => Array.from(r.querySelectorAll('input, select')).map((el) => el.value)),
+  };
+}
+function restoreForm(snap) {
+  $('#partner').value = snap ? snap.partner : '';
+  $('#note').value = snap ? snap.note : '';
+  $('#rows').innerHTML = '';
+  const rows = snap && snap.rows.length ? snap.rows : [null];
+  rows.forEach((vals) => {
+    addRow();
+    if (!vals) return;
+    $('#rows .row:last-child').querySelectorAll('input, select').forEach((el, i) => { if (vals[i] != null) el.value = vals[i]; });
+  });
+  $('#linkbox').hidden = true;
+}
 $('#dirseg').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-dir]');
-  if (!b || editing) return; // กำลังแก้ใบเดิม — ฝั่งของใบเปลี่ยนไม่ได้
+  if (!b || b.dataset.dir === dir) return;
+  if (editing && !confirm('กำลังแก้ใบอยู่ — ยกเลิกการแก้แล้วสลับฝั่งเลยไหมคะ?')) return;
+  if (editing) editing = null; // ร่างเดิมของฝั่งนี้ถูกเก็บไว้ตอนกดแก้ — คืนตอนกลับมา
+  else drafts[dir] = snapshotForm();
   dir = b.dataset.dir;
+  try { localStorage.setItem('mj-quote-side', dir); } catch {}
+  restoreForm(drafts[dir]);
   applyDir();
+  renderList();
+  if (!$('#archived').hidden) loadArchived();
 });
 function setRows(items, clearPrice) {
   $('#rows').innerHTML = '';
@@ -387,9 +426,9 @@ function setRows(items, clearPrice) {
   if (!$('#rows .row')) addRow();
 }
 function toForm() { $('#formcard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-// ✏️ เพิ่ม/แก้รายการในใบเดิม — ลิงก์เดิมใช้ต่อ ไม่ต้องสร้างใหม่
+// ✏️ เพิ่ม/แก้รายการในใบเดิม — ลิงก์เดิมใช้ต่อ ไม่ต้องสร้างใหม่ (ฝั่งเดียวกับแท็บที่เปิดอยู่เสมอ)
 function startEdit(q) {
-  dir = q.direction === 'ours' ? 'ours' : 'theirs';
+  if (!editing) drafts[dir] = snapshotForm(); // เก็บร่างที่พิมพ์ค้างไว้ก่อน แก้เสร็จ/ยกเลิกแล้วคืนให้
   editing = { id: q.id, partnerName: q.partnerName };
   $('#partner').value = q.partnerName || '';
   $('#note').value = q.note || '';
@@ -398,31 +437,14 @@ function startEdit(q) {
   applyDir();
   toForm();
 }
+// ออกจากโหมดแก้ (บันทึกแล้ว/ยกเลิก): ฟอร์มกลับเป็นร่างเดิมของฝั่งนี้ ไม่ค้างเนื้อหาของใบที่เพิ่งแก้
 function exitEdit() {
   editing = null;
+  restoreForm(drafts[dir]);
+  drafts[dir] = null;
   applyDir();
 }
-$('#edit-cancel').onclick = () => {
-  exitEdit();
-  $('#partner').value = '';
-  $('#note').value = '';
-  setRows([], false);
-  applyDir();
-};
-// 🔁 ทำอีกฝั่งจากใบนี้ — ดึงรายการ (ชื่อ ขนาด จำนวน หน่วย) มาเป็นตั้งต้น ราคาเว้นให้ใส่ใหม่
-function startOtherSide(q) {
-  editing = null;
-  dir = q.direction === 'ours' ? 'theirs' : 'ours';
-  $('#partner').value = q.partnerName || '';
-  $('#note').value = '';
-  $('#linkbox').hidden = true;
-  setRows(q.items, true);
-  applyDir();
-  toForm();
-  toast(dir === 'ours'
-    ? 'ดึงรายการจากใบเดิมแล้วค่ะ — ใส่ราคาร้านเรา แล้วกดสร้างใบได้เลย'
-    : 'ดึงรายการจากใบเดิมแล้วค่ะ — กดสร้างลิงก์ส่งให้ร้านเขากรอกราคาได้เลย');
-}
+$('#edit-cancel').onclick = () => exitEdit();
 
 /* ── สร้างใบ → โชว์ลิงก์ + ปุ่มคัดลอก/ส่งไลน์ · หรือบันทึกการแก้ใบเดิม ── */
 let lastUrl = '';
@@ -525,7 +547,6 @@ function quoteCard(q, { archived = false } = {}) {
     catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
   });
   btn('edit', '✏️ เพิ่ม/แก้รายการ', () => startEdit(q));
-  btn('other', ours ? '🛒 ทำใบขอราคาร้านเขา จากใบนี้' : '🏷️ ทำใบราคาร้านเรา จากใบนี้', () => startOtherSide(q));
   btn('ok2', q.settledAt ? '↩ ยังไม่เคลียร์' : '✓ เคลียร์แล้ว', async () => {
     try {
       await api('/quotes/' + encodeURIComponent(q.id) + '/settle', { method: 'POST', body: JSON.stringify({ settled: !q.settledAt }) });
@@ -576,17 +597,27 @@ function renderLedger() {
 }
 
 function renderList() {
+  const ours = dir === 'ours';
   const box = $('#list');
   box.textContent = '';
   renderLedger();
-  if (!allQuotes.length) {
-    box.innerHTML = '<div class="empty">ยังไม่เคยสร้างใบขอราคาค่ะ</div>';
+  const nOurs = allQuotes.filter((q) => q.direction === 'ours').length;
+  $('#cnt-ours').textContent = nOurs ? String(nOurs) : '';
+  $('#cnt-theirs').textContent = allQuotes.length - nOurs ? String(allQuotes.length - nOurs) : '';
+  $('#list-title').textContent = ours ? 'ใบราคาจากร้านนัฐภรณ์ (เขาจ้างเรา)' : 'ใบขอราคาจากร้านเขา (เราจ้างเขา)';
+  // แสดงเฉพาะใบของฝั่งที่เปิดอยู่ — สองฝั่งเป็นคนละงาน ไม่ปนกัน (18 ธ.ค. 69)
+  const mine = allQuotes.filter((q) => (q.direction === 'ours') === ours);
+  if (!mine.length) {
+    box.innerHTML = '<div class="empty"></div>';
+    $('.empty', box).textContent = ours
+      ? 'ยังไม่มีใบราคาจากร้านนัฐภรณ์ค่ะ — กรอกฟอร์มด้านบนแล้วกดสร้างใบได้เลย'
+      : 'ยังไม่เคยสร้างใบขอราคาค่ะ';
     return;
   }
-  // จัดกลุ่มตามร้าน — ใบทั้งสองฝั่งของร้านเดียวกันอยู่ด้วยกัน
+  // จัดกลุ่มตามร้านภายในฝั่ง + ยอดที่ยังไม่เคลียร์ของร้านนั้น
   const key = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const groups = new Map();
-  for (const q of allQuotes) {
+  for (const q of mine) {
     const k = key(q.partnerName);
     if (!groups.has(k)) groups.set(k, { name: String(q.partnerName || '').trim() || 'ไม่ระบุร้าน', list: [] });
     groups.get(k).list.push(q);
@@ -596,8 +627,8 @@ function renderList() {
     sh.className = 'shophead';
     sh.innerHTML = '<span></span><small></small>';
     sh.firstChild.textContent = g.name;
-    const theirs = g.list.filter((x) => x.direction !== 'ours').length;
-    sh.querySelector('small').textContent = `ขอราคาจากร้านเขา ${theirs} · ราคาจากร้านเรา ${g.list.length - theirs}`;
+    const open = g.list.filter((x) => !x.settledAt && x.total != null).reduce((t, x) => t + Number(x.total), 0);
+    sh.querySelector('small').textContent = `${g.list.length} ใบ` + (open ? ` · ${ours ? 'เขาต้องจ่ายเรา' : 'เราต้องจ่ายเขา'} ${bahtS(open)}` : '');
     box.appendChild(sh);
     for (const q of g.list) box.appendChild(quoteCard(q));
   }
@@ -622,8 +653,9 @@ async function loadArchived() {
   try {
     const { quotes } = await api('/quotes?archived=1');
     box.textContent = '';
-    if (!quotes.length) { box.innerHTML = '<div class="empty" style="margin-top:8px">ยังไม่มีใบที่เก็บเข้าประวัติค่ะ</div>'; return; }
-    for (const q of quotes) box.appendChild(quoteCard(q, { archived: true }));
+    const mine = quotes.filter((q) => (q.direction === 'ours') === (dir === 'ours'));
+    if (!mine.length) { box.innerHTML = '<div class="empty" style="margin-top:8px">ยังไม่มีใบที่เก็บเข้าประวัติในฝั่งนี้ค่ะ</div>'; return; }
+    for (const q of mine) box.appendChild(quoteCard(q, { archived: true }));
   } catch (err) {
     box.innerHTML = '<div class="empty"></div>';
     $('.empty', box).textContent = err.message || 'โหลดไม่สำเร็จค่ะ';
@@ -659,6 +691,7 @@ $('#arch-toggle').onclick = async () => {
     }
     $('#app').hidden = false;
     addRow();
+    applyDir(); // ฝั่งที่ใช้ล่าสุด (จำไว้ในเครื่อง) — ป้ายแท็บ/ฟอร์มให้ตรง
     await loadList();
   } catch (err) {
     const f = $('#fatal');
