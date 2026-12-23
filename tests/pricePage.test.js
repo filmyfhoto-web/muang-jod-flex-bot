@@ -283,6 +283,19 @@ test('คิดราคา: ตารางเรทโปสการ์ด/�
   assert.ok(!/fetch\('\/api[^']*rates/.test(page));
 });
 
+test('คิดราคา: หมวดบัตรรันนัมเบอร์ — ตารางแบบโปสการ์ด ชื่อแถว/ราคาร้านใส่เอง ไม่มีเลขตั้งต้น (ร้านขอ 23 ธ.ค. 69)', () => {
+  assert.ok(page.includes('data-mode="rn"') && page.includes('บัตรรันนัมเบอร์</button>'));
+  assert.ok(page.includes('id="pane-rn"') && page.includes('id="rn-table"') && page.includes('id="rn-qty"'));
+  // ไม่มีราคาตั้งต้น: แถวเริ่มต้นว่างทั้งแถว ราคาไม่ถูกเดา — ช่องว่างแปลว่ายังไม่มีราคา ไม่ใช่ 0
+  assert.ok(page.includes("const RN = { rows: [{ n: '', p: ['', '', '', '', ''] }], sel: 0 }"));
+  assert.ok(page.includes("raw === '' || !(per > 0)"), 'ช่วงที่ยังไม่ใส่ราคา ไม่คิดเงินให้เงียบ ๆ');
+  // ช่วงจำนวนใช้ขั้นเดียวกับโปสการ์ด และจำตารางไว้ในเครื่อง ไม่ส่งเซิร์ฟเวอร์
+  assert.ok(page.includes('const i = pcTierIdx(qty);') && page.includes("const RN_KEY = 'mj-price-rn-v1'"));
+  assert.ok(page.includes('work: `บัตรรันนัมเบอร์${nm} × ${qty} ใบ (ใบละ ${per}) = ${total}`'));
+  // เป็นหมวดที่ต้องแตะก่อนถึงนับเป็นรายการค้าง (เหมือนโปสการ์ด/สติ๊กเกอร์) เพราะตารางจำราคาข้ามครั้ง
+  assert.ok(page.includes("const NEEDS_TOUCH = ['pc', 'st', 'fr', 'rn']"));
+});
+
 test('คิดราคา: ปุ่ม 🧹 เริ่มใบใหม่ + ออกใบงานจากใบรอจัดทำแล้วไปหน้าใบงานเลย (ร้านขอ 4 ธ.ค. 69)', () => {
   /* "เพิ่มปุ่มรีเซทหน้าว่าง โดยล้างการคำนวนทั้งหมด" และ "ตรงใบรอจัด หากกด
    * ออกใบงานแล้วควรไปเป็นเอกสารใบงานได้เลย" — พฤติกรรมกดจริงอยู่ใน price-smoke */
@@ -314,8 +327,8 @@ test('คิดราคา: หมวดตรายาง (คิดเป็�
   assert.ok(page.includes('id="pane-rs"'));
   assert.ok(page.includes('function calcRs()'));
   // [11 ธ.ค. 69] เพิ่มหมวด กรอบรูป (fm) ต่อท้ายรายการ — หมุดเดิมของตรายางปรับตามพร้อมกัน
-  assert.ok(page.includes("calcRs() : mode === 'fm' ? calcFm() : calcFr()"), 'paintCat ต้องรู้จักหมวดตรายาง (+ กรอบรูป)');
-  assert.ok(page.includes("['sign', 'pc', 'st', 'fr', 'rs', 'fm']"), 'applyMode ซ่อน/โชว์ pane ตรายาง/กรอบรูป');
+  assert.ok(page.includes("calcRs() : mode === 'fm' ? calcFm() : mode === 'rn' ? calcRn() : calcFr()"), 'paintCat ต้องรู้จักหมวดตรายาง (+ กรอบรูป)');
+  assert.ok(page.includes("['sign', 'pc', 'st', 'fr', 'rs', 'fm', 'rn']"), 'applyMode ซ่อน/โชว์ pane ตรายาง/กรอบรูป');
   const rs = page.slice(page.indexOf('function calcRs()'), page.indexOf('function paintFrGrid()'));
   assert.ok(rs.includes('r2(per * qty)'), 'รวม = ราคาต่ออัน × จำนวน');
   assert.ok(!/DEFAULTS[\s\S]{0,40}stamp/.test(page), 'ห้ามตั้งราคาตรายางแทนร้าน');
@@ -341,7 +354,9 @@ test('คิดราคา: บรรทัดที่กำลังคิด
   assert.ok(!page.includes('askKeepPending'), 'เลิกถามก่อนบันทึก — รวมให้เลย');
   assert.ok(!page.includes('แต่ยังไม่ได้เก็บลงรายการค่ะ'));
   // เงื่อนไข "กำลังคิด": ตะกร้ามีของ + วิธีคิดไม่ซ้ำบรรทัดที่เพิ่งเก็บ + (หมวดมีค่าตั้งต้นต้องมีการแตะ)
-  assert.ok(page.includes("const NEEDS_TOUCH = ['pc', 'st', 'fr']"), 'เฉพาะหมวดที่มีราคาตั้งต้นต้องแตะฟอร์มก่อน');
+  // [23 ธ.ค. 69] เพิ่ม 'rn' บัตรรันนัมเบอร์: ไม่มีเลขตั้งต้น แต่ตารางที่ร้านตั้งไว้จำข้ามครั้ง
+  // เปิดหน้ามาก็คิดราคาได้เลย จึงต้องรอให้แตะก่อนถึงนับเป็นรายการค้าง เหมือนหมวดที่มีเรทตั้งต้น
+  assert.ok(page.includes("const NEEDS_TOUCH = ['pc', 'st', 'fr', 'rn']"), 'หมวดที่คิดราคาได้ตั้งแต่เปิดหน้าต้องแตะฟอร์มก่อน');
   assert.ok(page.includes(
     "const pendingLine = () => cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork\n  && (!NEEDS_TOUCH.includes(mode) || formTouched);"));
   assert.ok(page.includes('const allLines = () => (pendingLine() ? [...cart, {'));
@@ -422,7 +437,7 @@ test('คิดราคา: หมวด กรอบรูป — ขนาด
   // ต่อท่อเดียวกับหมวดอื่น: ตะกร้า/ยอด/บันทึก ผ่าน catCalc — และเริ่มใบใหม่ล้างช่องกรอบรูปด้วย
   assert.ok(page.includes("$('#fm-size').value = ''"));
   assert.ok(page.includes("$('#fm-price').value = ''"));
-  assert.ok(page.includes("['pc', 'st', 'fr', 'rs', 'fm'].includes(localStorage.getItem('mj-price-mode'))"), 'จำแท็บล่าสุดข้ามครั้งได้');
+  assert.ok(page.includes("['pc', 'st', 'fr', 'rs', 'fm', 'rn'].includes(localStorage.getItem('mj-price-mode'))"), 'จำแท็บล่าสุดข้ามครั้งได้');
   // 6 หมวด = 3 คอลัมน์ 2 แถวเท่ากัน
   assert.ok(page.includes('.pmrow { display: grid; grid-template-columns: repeat(3, 1fr);'));
 });
