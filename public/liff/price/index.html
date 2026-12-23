@@ -158,6 +158,18 @@
   .rate-ref input.rc { -moz-appearance: textfield; appearance: textfield; }
   .rate-ref input.rc::-webkit-inner-spin-button, .rate-ref input.rc::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .rate-ref td.edited { background: #FFF4E8; }
+  /* บัตรรันนัมเบอร์ (23 ธ.ค. 69) — ตารางแบบโปสการ์ด แต่ชื่อแถวกับราคาร้านใส่เองทั้งหมด */
+  #rn-table { table-layout: fixed; }
+  #rn-table th:first-child, #rn-table td:first-child { width: 27%; }
+  #rn-table th { font-size: 11px; padding: 4px 2px; white-space: nowrap; }
+  #rn-table input.rc { padding: 5px 3px; }
+  #rn-table th.dl, #rn-table td.dl { width: 30px; padding: 0; text-align: center; }
+  #rn-table input.rn-name { text-align: left; }
+  #rn-table tr.sel td { background: #FFF4E8; }
+  #rn-table tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+  #rn-table button.rn-del { border: 0; background: transparent; color: var(--grey); font-size: 14px; cursor: pointer; padding: 6px 2px; }
+  .rn-add { margin-top: 8px; border: 1px dashed var(--line); background: #fff; color: var(--accent-text, #2F5A8A); font: inherit;
+    font-weight: 700; font-size: 13px; padding: 7px 10px; cursor: pointer; width: 100%; }
   .rate-ref td.edited input.rc { color: #B3284F; font-weight: 800; }
   .rate-ref .rate-reset { margin-top: 8px; border: 1px dashed var(--line); background: #fff; color: var(--sub);
     font: inherit; font-size: 12.5px; padding: 6px 10px; cursor: pointer; }
@@ -314,6 +326,7 @@
       <button type="button" class="pmchip" data-mode="fr" aria-pressed="false"><span>🖼️</span>กรอบลอย</button>
       <button type="button" class="pmchip" data-mode="rs" aria-pressed="false"><span>🔖</span>ตรายาง</button>
       <button type="button" class="pmchip" data-mode="fm" aria-pressed="false"><span>🏞️</span>กรอบรูป</button>
+      <button type="button" class="pmchip" data-mode="rn" aria-pressed="false"><span>🎟️</span>บัตรรันนัมเบอร์</button>
     </div>
 
     <div id="pane-sign">
@@ -422,6 +435,24 @@
         <div><label class="fl" for="fm-price">ราคาต่อกรอบ ฿</label><input id="fm-price" type="number" inputmode="decimal" min="0" step="1" placeholder="ใส่เอง" /></div>
       </div>
       <div class="ratehint" id="fm-hint"></div>
+    </div>
+    <!-- บัตรรันนัมเบอร์ (23 ธ.ค. 69 "เอาตารางแบบโปสการ์ดนี่เลย เดี๋ยวให้ฉันใส่ราคาเอง"):
+         ตารางช่วงจำนวนเหมือนโปสการ์ด แต่ไม่มีเลขตั้งต้นเลย — ชื่อแถว (ขนาด/แบบ) และราคาต่อใบทุกช่วงร้านพิมพ์เอง
+         จำไว้ในเครื่องนี้ ระบบแค่เลือกช่วงตามจำนวนแล้วคูณ ไม่เดาราคาแทนร้าน -->
+    <div id="pane-rn" hidden>
+      <label class="fl">ตารางราคาบัตรรันนัมเบอร์ (บาท/ใบ · พิมพ์เอง · แตะแถวเพื่อเลือก)</label>
+      <div class="rate-ref" style="margin-top:4px;border-style:solid">
+        <table id="rn-table">
+          <thead><tr><th>แบบ / ขนาด</th><th>100+</th><th>300+</th><th>500+</th><th>1,000+</th><th>2,000+</th><th class="dl"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button type="button" class="rn-add" id="rn-add">+ เพิ่มแถว</button>
+        <div class="shint">ใส่ชื่อแบบ (เช่น ขนาด/จำนวนหน้า) แล้วราคาต่อใบของแต่ละช่วงจำนวน · ช่องไหนเว้นว่าง = ยังไม่มีราคาช่วงนั้น · เก็บไว้ในเครื่องนี้</div>
+      </div>
+      <label class="fl" for="rn-qty">จำนวน (ใบ)</label>
+      <input id="rn-qty" type="number" inputmode="numeric" min="1" step="1" value="100" />
+      <div class="qchips" id="rn-qchips"></div>
+      <div class="ratehint" id="rn-hint"></div>
     </div>
     <!-- ช่องจากหน้าจดเดิม (4 ธ.ค. 69) — ติดไปกับการบันทึกเป็นงานจริง -->
     <div class="grid2">
@@ -765,12 +796,12 @@ function curLabel() {
  * (โปสการ์ด/สติ๊กเกอร์/กรอบลอย คิดราคาเองทันทีที่เปิดแท็บ) ต้องมีการแตะฟอร์มจริงก่อน ไม่งั้นจะรวม
  * ฿700 ของค่าตั้งต้นที่ร้านไม่ได้พิมพ์ — ป้าย/ตรายาง/กรอบรูปไม่มีราคาตั้งต้น ราคาขึ้น = ร้านพิมพ์เอง */
 let formTouched = false;
-const NEEDS_TOUCH = ['pc', 'st', 'fr'];
+const NEEDS_TOUCH = ['pc', 'st', 'fr', 'rn'];
 const pendingLine = () => cart.length > 0 && Boolean(curWork()) && curWork() !== lastKeptWork
   && (!NEEDS_TOUCH.includes(mode) || formTouched);
 const allLines = () => (pendingLine() ? [...cart, { name: '', label: curLabel(), price: curPrice(), work: curWork() }] : cart);
 const allTotal = () => allLines().reduce((sum, it) => sum + (Number(it.price) || 0), 0);
-for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm']) {
+for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm', 'rn']) {
   const pane = $('#pane-' + m);
   pane.addEventListener('input', () => { formTouched = true; }, true); // capture — ให้ธงขึ้นก่อน paint ของตัวจัดการชั้นใน
   pane.addEventListener('click', (e) => { if (e.target.closest('button')) formTouched = true; }, true);
@@ -977,7 +1008,7 @@ function saveRateEdits() {
 })();
 
 let mode = 'sign';
-try { if (['pc', 'st', 'fr', 'rs', 'fm'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
+try { if (['pc', 'st', 'fr', 'rs', 'fm', 'rn'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
 let catCalc = null; // บรรทัดที่กำลังคิดอยู่ของหมวดใหม่ {label, price, work, subs}
 let stFrom = 'sheets'; // สติ๊กเกอร์: ช่องไหนเป็นตัวตั้ง (แผ่น/ตร.ม.) — อีกช่องตามให้
 let frSel = 4; // กรอบลอยขนาดที่เลือก — เปิดมาที่ 8×12 ขนาดกลางที่ขายบ่อย
@@ -1098,6 +1129,93 @@ function calcFm() {
     subs: [`กรอบละ ${baht(per)} บาท × ${baht(qty)} กรอบ`, ...(size ? [size] : [])],
   };
 }
+/* บัตรรันนัมเบอร์ (23 ธ.ค. 69) — ตารางแบบโปสการ์ด ราคา/ชื่อแถวร้านใส่เองทั้งหมด ไม่มีค่าตั้งต้น
+ * RN.rows = [{n: ชื่อแบบ, p: [ราคา/ใบ ช่วง 100+,300+,500+,1000+,2000+ เป็นข้อความ — ว่าง = ยังไม่ใส่]}]
+ * ช่วงเลือกตามจำนวนด้วยขั้นเดียวกับโปสการ์ด (PC_QTY_STEPS) ต่ำกว่า 100 ตกช่อง 100+ */
+const RN_KEY = 'mj-price-rn-v1';
+const RN = { rows: [{ n: '', p: ['', '', '', '', ''] }], sel: 0 };
+(function loadRn() {
+  try {
+    const sv = JSON.parse(localStorage.getItem(RN_KEY) || 'null');
+    if (!sv || !Array.isArray(sv.rows) || !sv.rows.length) return;
+    RN.rows = sv.rows.slice(0, 30).map((r) => ({
+      n: String((r && r.n) || '').slice(0, 40),
+      p: [0, 1, 2, 3, 4].map((i) => { const v = r && r.p ? r.p[i] : ''; return v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e6 ? String(v) : ''; }),
+    }));
+    RN.sel = Math.min(Math.max(0, Number(sv.sel) || 0), RN.rows.length - 1);
+  } catch {}
+})();
+const saveRn = () => { try { localStorage.setItem(RN_KEY, JSON.stringify(RN)); } catch {} };
+function paintRnTable() {
+  $('#rn-table tbody').innerHTML = RN.rows.map((r, ri) =>
+    `<tr data-r="${ri}"${ri === RN.sel ? ' class="sel"' : ''}><td class="ce"><input class="rc rn-name" maxlength="40" data-n="${ri}" value="${escH(r.n)}" placeholder="เช่น 2×5 นิ้ว" aria-label="ชื่อแบบแถว ${ri + 1}"></td>`
+    + r.p.map((v, i) => `<td class="ce"><input class="rc" type="number" inputmode="decimal" min="0" step="any" data-rp="${ri}|${i}" value="${escH(v)}" placeholder="—" aria-label="${escH(r.n || 'แถว ' + (ri + 1))} ช่วง ${baht(PC_QTY_STEPS[i])}+ ใบ"></td>`).join('')
+    + `<td class="dl"><button type="button" class="rn-del" data-del="${ri}" aria-label="ลบแถว ${ri + 1}">🗑</button></td></tr>`).join('');
+  $('#rn-qchips').innerHTML = PC_QTY_STEPS.map((q) => `<button type="button" data-q="${q}">${baht(q)}</button>`).join('');
+}
+function calcRn() {
+  const row = RN.rows[RN.sel] || RN.rows[0];
+  const name = (row.n || '').replace(/[|\r\n=]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const qty = Math.floor(Number($('#rn-qty').value) || 0);
+  if (!(qty > 0)) { $('#rn-hint').textContent = 'ใส่จำนวนใบก่อน แล้วเลือกแถวในตาราง ราคาจะขึ้นทันที'; return null; }
+  const i = pcTierIdx(qty);
+  const raw = row.p[i];
+  const per = Number(raw);
+  if (raw === '' || !(per > 0)) {
+    $('#rn-hint').innerHTML = `แถว${name ? ' “' + escH(name) + '”' : ''} ช่วง <b>${baht(PC_QTY_STEPS[i])}+ ใบ</b> ยังไม่ได้ใส่ราคา — พิมพ์ราคาต่อใบในตารางก่อนค่ะ`;
+    return null;
+  }
+  const total = r2(per * qty);
+  $('#rn-hint').innerHTML = `ใบละ <b>${baht(per)} บาท</b> (ช่วง ${baht(PC_QTY_STEPS[i])}+ ใบ) · รวม <b>${baht(total)} บาท</b>`
+    + (qty < PC_QTY_STEPS[0] ? '<br>ต่ำกว่า 100 ใบ ไม่มีช่วงในตาราง — คิดตามช่อง 100+ ไปก่อน แก้ราคาในรายการเองได้ค่ะ' : '');
+  const nm = name ? ' ' + name : '';
+  return {
+    label: `บัตรรันนัมเบอร์${nm} × ${baht(qty)} ใบ`,
+    price: total,
+    work: `บัตรรันนัมเบอร์${nm} × ${qty} ใบ (ใบละ ${per}) = ${total}`,
+    subs: [`ใบละ ${baht(per)} บาท × ${baht(qty)} ใบ`, ...(name ? [name] : []), 'ราคาตามตารางที่ร้านตั้งเอง'],
+  };
+}
+// พิมพ์ชื่อ/ราคาในตาราง — อัปเดตที่เดิมไม่วาดใหม่ (โฟกัสไม่หลุด) แตะแถวไหน = เลือกแถวนั้น
+function rnSelect(ri) {
+  if (ri === RN.sel || !RN.rows[ri]) return;
+  RN.sel = ri; saveRn();
+  document.querySelectorAll('#rn-table tbody tr').forEach((tr) => tr.classList.toggle('sel', Number(tr.dataset.r) === ri));
+}
+$('#rn-table').addEventListener('focusin', (e) => { const tr = e.target.closest('tr[data-r]'); if (tr) { rnSelect(Number(tr.dataset.r)); paint(); } });
+$('#rn-table').addEventListener('input', (e) => {
+  const inp = e.target.closest('input.rc');
+  if (!inp) return;
+  if (inp.dataset.n !== undefined) RN.rows[Number(inp.dataset.n)].n = inp.value;
+  else { const [ri, i] = inp.dataset.rp.split('|').map(Number); const v = inp.value.trim(); RN.rows[ri].p[i] = v === '' ? '' : (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e6 ? v : RN.rows[ri].p[i]); }
+  saveRn(); paint();
+});
+$('#rn-table').addEventListener('click', (e) => {
+  const d = e.target.closest('button[data-del]');
+  if (!d) return;
+  const ri = Number(d.dataset.del);
+  const r = RN.rows[ri];
+  if ((r.n || r.p.some((v) => v !== '')) && !confirm('ลบแถวนี้ออกจากตารางนะคะ?')) return;
+  RN.rows.splice(ri, 1);
+  if (!RN.rows.length) RN.rows.push({ n: '', p: ['', '', '', '', ''] });
+  RN.sel = Math.min(RN.sel > ri ? RN.sel - 1 : RN.sel, RN.rows.length - 1);
+  saveRn(); paintRnTable(); paint();
+});
+$('#rn-add').addEventListener('click', () => {
+  if (RN.rows.length >= 30) return toast('แถวเยอะพอแล้วค่ะ (สูงสุด 30 แถว)');
+  RN.rows.push({ n: '', p: ['', '', '', '', ''] });
+  RN.sel = RN.rows.length - 1;
+  saveRn(); paintRnTable(); paint();
+  const last = document.querySelector('#rn-table tbody tr:last-child input.rn-name');
+  if (last) last.focus();
+});
+$('#rn-qchips').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-q]');
+  if (!b) return;
+  $('#rn-qty').value = b.dataset.q;
+  paint();
+});
+$('#rn-qty').addEventListener('input', () => paint());
 function stampPriceFill() {
   const v = (S.stamp || {})[segVal('rs-type') || 'หมึกในตัว'];
   $('#rs-price').value = v ? String(v) : '';
@@ -1156,7 +1274,7 @@ $('#st-reset').addEventListener('click', () => {
 
 function applyMode() {
   document.querySelectorAll('#pmrow .pmchip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm']) $('#pane-' + m).hidden = m !== mode;
+  for (const m of ['sign', 'pc', 'st', 'fr', 'rs', 'fm', 'rn']) $('#pane-' + m).hidden = m !== mode;
   // การ์ดเฉพาะงานป้าย (มุมกำไร/ม้วน + ไซซ์ยอดนิยม) พักไว้ตอนอยู่หมวดอื่น
   $('#card-shop').hidden = mode !== 'sign';
   $('#card-pop').hidden = mode !== 'sign';
@@ -1196,7 +1314,7 @@ $('#st-sqm').addEventListener('input', () => {
 });
 
 function paintCat() {
-  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : mode === 'rs' ? calcRs() : mode === 'fm' ? calcFm() : calcFr();
+  catCalc = mode === 'pc' ? calcPc() : mode === 'st' ? calcSt() : mode === 'rs' ? calcRs() : mode === 'fm' ? calcFm() : mode === 'rn' ? calcRn() : calcFr();
   if (!catCalc) {
     $('#out-total').textContent = '—';
     $('#out-break').innerHTML = '<div>ใส่จำนวนก่อน แล้วราคาจะขึ้นทันทีค่ะ</div>';
@@ -2035,6 +2153,7 @@ function resetBill() {
   $('#fm-size').value = '';
   $('#fm-qty').value = '1';
   $('#fm-price').value = '';
+  $('#rn-qty').value = '100';
   frSel = 4;
   paintFrGrid();
   for (const [id, v] of [['pc-size', '4x6'], ['pc-side', '1'], ['st-surf', 'ขาวมัน']]) {
@@ -2067,6 +2186,7 @@ fillSelects(false);
 paintSettings();
 paintFrGrid();
 paintRateTables();
+paintRnTable();
 wireSeg('pc-size');
 wireSeg('pc-side');
 wireSeg('st-surf');
