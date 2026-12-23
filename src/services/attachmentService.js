@@ -84,6 +84,30 @@ export async function listJobImages(jobId, client = supabase) {
   return data || [];
 }
 
+// รูปที่แนบของหลายงานในคราวเดียว (หน้าใบแจ้งยอด/ใบเสร็จของลูกค้า แสดงรูปงานข้างใบ) — เก่าสุดก่อน
+// คืน [{ id, jobId, url }] ลิงก์เปิดรูปได้เลย (ลายเซ็น) · รูปที่เซ็นลิงก์ไม่ได้ข้ามไป ไม่ทำให้ใบพัง
+export async function listImagesForJobs(jobIds, limit = 12, client = supabase) {
+  const ids = (Array.isArray(jobIds) ? jobIds : []).filter(Boolean);
+  if (!ids.length) return [];
+  const { data, error } = await client
+    .from('attachments')
+    .select('id, job_id, file_url, file_type, created_at')
+    .in('job_id', ids)
+    .in('file_type', ['image/jpeg', 'image/png'])
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (error) {
+    console.error('[attachmentService] list bill images failed:', error.message);
+    return [];
+  }
+  const out = [];
+  for (const row of data || []) {
+    const url = await signedImageUrl(row.file_url, client);
+    if (url) out.push({ id: row.id, jobId: row.job_id, url });
+  }
+  return out;
+}
+
 // ไฟล์รูปหนึ่งรูปของงาน → { buffer, fileType } หรือ null
 // file_url เป็นลิงก์ลายเซ็นอายุ 1 ปี (หรือ path ถ้าเซ็นไม่ได้ตอนบันทึก) → ดาวน์โหลดผ่าน storage ด้วย path เสมอ
 export async function readJobImage(jobId, attachmentId, client = supabase) {
