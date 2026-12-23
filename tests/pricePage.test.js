@@ -267,6 +267,22 @@ test('คิดราคา: หมวดสินค้าตามบอร์
   assert.ok(page.includes("localStorage.setItem('mj-price-mode', mode)"));
 });
 
+test('คิดราคา: ตารางเรทโปสการ์ด/สติ๊กเกอร์แตะแก้เลขได้ จำไว้ในเครื่อง คืนค่าบอร์ดได้ (ร้านขอ 23 ธ.ค. 69)', () => {
+  /* "แก้ไขราคาในตารางได้" — ตัวเลขบอร์ดยังเป็นค่าตั้งต้น (PC_BOARD/ST_BOARD เก็บสำเนา)
+   * ที่ร้านแก้เองเก็บเฉพาะช่องที่ต่างจากบอร์ดใน localStorage ไม่ส่งขึ้นเซิร์ฟเวอร์
+   * (ราคาในใบยังถูกเซิร์ฟเวอร์คำนวณ/รับตามเดิม — ไม่มีท่อเงินใหม่) */
+  assert.ok(page.includes("const RATE_KEY = 'mj-price-rates-v1'"));
+  assert.ok(page.includes('const PC_BOARD = JSON.parse(JSON.stringify(PC_PRICE))'));
+  assert.ok(page.includes('data-pc="${k}|${i}"') && page.includes('data-st="${i}"'), 'ช่องตัวเลขในตารางเป็น input');
+  assert.ok(page.includes("$('#pc-table').addEventListener('change', onRateEdit)"));
+  assert.ok(page.includes("$('#st-table').addEventListener('change', onRateEdit)"));
+  // ค่าว่าง/ติดลบ/เกินพิกัด ไม่ถูกรับ — ย้อนเป็นค่าเดิม ไม่ปล่อยให้ราคากลายเป็น 0 เงียบ ๆ
+  assert.ok(page.includes("inp.value.trim() === '' || !Number.isFinite(v) || v < 0 || v > 1e6"));
+  assert.ok(page.includes('id="pc-reset"') && page.includes('id="st-reset"'), 'ปุ่มคืนเรทตามบอร์ด');
+  // ไม่ยิง API เพิ่ม (นับ fetch('/api ไม่ขยับ)
+  assert.ok(!/fetch\('\/api[^']*rates/.test(page));
+});
+
 test('คิดราคา: ปุ่ม 🧹 เริ่มใบใหม่ + ออกใบงานจากใบรอจัดทำแล้วไปหน้าใบงานเลย (ร้านขอ 4 ธ.ค. 69)', () => {
   /* "เพิ่มปุ่มรีเซทหน้าว่าง โดยล้างการคำนวนทั้งหมด" และ "ตรงใบรอจัด หากกด
    * ออกใบงานแล้วควรไปเป็นเอกสารใบงานได้เลย" — พฤติกรรมกดจริงอยู่ใน price-smoke */

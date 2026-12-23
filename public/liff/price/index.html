@@ -150,6 +150,17 @@
   .rate-ref summary { font-size: 12.5px; color: var(--grey); }
   .rate-ref table { margin-top: 7px; font-size: 12.5px; }
   .rate-ref th, .rate-ref td { padding: 4px 6px; }
+  /* [23 ธ.ค. 69] ร้านขอ "แก้ไขราคาในตารางได้" — ช่องตัวเลขแตะแก้ได้ เก็บไว้ในเครื่อง ช่องที่ต่างจากบอร์ดขึ้นสีส้ม */
+  .rate-ref td.ce { padding: 0; }
+  .rate-ref input.rc { width: 100%; min-width: 44px; border: 0; background: transparent; text-align: right; font: inherit;
+    font-size: 13px; padding: 5px 6px; color: var(--ink); border-radius: 0; box-shadow: none; }
+  .rate-ref input.rc:focus { background: #FFF4E8; outline: 2px solid var(--gold); outline-offset: -2px; }
+  .rate-ref input.rc { -moz-appearance: textfield; appearance: textfield; }
+  .rate-ref input.rc::-webkit-inner-spin-button, .rate-ref input.rc::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .rate-ref td.edited { background: #FFF4E8; }
+  .rate-ref td.edited input.rc { color: #B3284F; font-weight: 800; }
+  .rate-ref .rate-reset { margin-top: 8px; border: 1px dashed var(--line); background: #fff; color: var(--sub);
+    font: inherit; font-size: 12.5px; padding: 6px 10px; cursor: pointer; }
   .paysum { display: flex; justify-content: space-between; gap: 10px; background: var(--tint);
     border-radius: 10px; padding: 9px 12px; margin-top: 10px; font-size: 13.5px; flex-wrap: wrap; }
   .paysum b { color: var(--ink); }
@@ -342,12 +353,13 @@
       <input id="pc-qty" type="number" inputmode="numeric" min="1" step="1" value="100" />
       <div class="qchips" id="pc-qchips"></div>
       <div class="ratehint" id="pc-hint"></div>
-      <details class="rate-ref"><summary>📋 ตารางเรทโปสการ์ด (ตามบอร์ดร้าน)</summary>
+      <details class="rate-ref"><summary>📋 ตารางเรทโปสการ์ด (ตามบอร์ดร้าน · แตะตัวเลขแก้ราคาได้)</summary>
         <table id="pc-table">
           <thead><tr><th>แบบ · บาท/ใบ</th><th>100+</th><th>300+</th><th>500+</th><th>1,000+</th><th>2,000+</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="shint">ออกแบบฟรี · รวมซองสี SCT 80 แกรม (ครีม/ชมพู/ฟ้า/เขียว) · ยังไม่รวมจัดส่ง</div>
+        <div class="shint">ออกแบบฟรี · รวมซองสี SCT 80 แกรม (ครีม/ชมพู/ฟ้า/เขียว) · ยังไม่รวมจัดส่ง · แก้เลขในตารางแล้วเก็บไว้ในเครื่องนี้ (ช่องสีส้ม = ที่ปรับเอง)</div>
+        <button type="button" class="rate-reset" id="pc-reset">↩️ คืนเรทโปสการ์ดตามบอร์ด</button>
       </details>
     </div>
 
@@ -363,12 +375,13 @@
         <div><label class="fl" for="st-sqm">หรือกรอก ตร.ม.</label><input id="st-sqm" type="number" inputmode="decimal" min="0" step="0.01" value="1" /></div>
       </div>
       <div class="ratehint" id="st-hint"></div>
-      <details class="rate-ref"><summary>📋 ตารางเรทสติ๊กเกอร์กระดาษ (ตามบอร์ดร้าน)</summary>
+      <details class="rate-ref"><summary>📋 ตารางเรทสติ๊กเกอร์กระดาษ (ตามบอร์ดร้าน · แตะตัวเลขแก้ราคาได้)</summary>
         <table id="st-table">
           <thead><tr><th>ยอดรวมถึงช่วง</th><th>฿/ตร.ม.</th><th>เฉลี่ย ฿/แผ่น</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="shint">คำนวณจาก 6 แผ่น = 1 ตร.ม. · ยอดรวมถึงช่วงไหน คิดเรทช่วงนั้นทั้งงาน</div>
+        <div class="shint">คำนวณจาก 6 แผ่น = 1 ตร.ม. · ยอดรวมถึงช่วงไหน คิดเรทช่วงนั้นทั้งงาน · แก้ ฿/ตร.ม. ได้ เก็บไว้ในเครื่องนี้</div>
+        <button type="button" class="rate-reset" id="st-reset">↩️ คืนเรทสติ๊กเกอร์ตามบอร์ด</button>
       </details>
     </div>
 
@@ -938,6 +951,31 @@ const FR_SIZES = [ // [ขนาดนิ้ว, บาท/กรอบ รว�
   ['12×18', 400], ['16×20', 580], ['16×24', 650], ['20×24', 1000], ['20×30', 1200],
 ];
 
+/* ── แก้เรทในตารางเอง (23 ธ.ค. 69 "แก้ไขราคาในตารางได้") ──
+ * ตัวเลขบอร์ดยังเป็นค่าตั้งต้น เก็บสำเนาไว้เทียบ/คืนค่า · ที่ร้านแก้เองจำไว้ในเครื่องนี้
+ * (เหมือนช่อง ⚙️ ตั้งค่าเรทราคา) ไม่ส่งขึ้นเซิร์ฟเวอร์ — เป็นแค่ราคาตั้งต้นของช่องคิดราคา
+ * ราคาที่ลงในใบยังแก้ในรายการได้เหมือนเดิม */
+const RATE_KEY = 'mj-price-rates-v1';
+const PC_BOARD = JSON.parse(JSON.stringify(PC_PRICE));
+const ST_BOARD = ST_TIERS.map((t) => t[1]);
+function saveRateEdits() {
+  const pc = {}; const st = {};
+  for (const k of Object.keys(PC_PRICE)) PC_PRICE[k].forEach((v, i) => { if (v !== PC_BOARD[k][i]) (pc[k] = pc[k] || {})[i] = v; });
+  ST_TIERS.forEach((t, i) => { if (t[1] !== ST_BOARD[i]) st[i] = t[1]; });
+  try { localStorage.setItem(RATE_KEY, JSON.stringify({ pc, st })); } catch {}
+}
+(function loadRateEdits() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(RATE_KEY) || 'null'); } catch {}
+  if (!saved) return;
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1e6;
+  for (const [k, cells] of Object.entries(saved.pc || {})) {
+    if (!PC_PRICE[k]) continue;
+    for (const [i, v] of Object.entries(cells || {})) if (PC_PRICE[k][i] !== undefined && ok(v)) PC_PRICE[k][i] = v;
+  }
+  for (const [i, v] of Object.entries(saved.st || {})) if (ST_TIERS[i] && ok(v)) ST_TIERS[i][1] = v;
+})();
+
 let mode = 'sign';
 try { if (['pc', 'st', 'fr', 'rs', 'fm'].includes(localStorage.getItem('mj-price-mode'))) mode = localStorage.getItem('mj-price-mode'); } catch {}
 let catCalc = null; // บรรทัดที่กำลังคิดอยู่ของหมวดใหม่ {label, price, work, subs}
@@ -1072,11 +1110,49 @@ function paintFrGrid() {
 function paintRateTables() {
   const names = { '4x6-1': '4×6 · 1 ด้าน', '4x6-2': '4×6 · 2 ด้าน', '5x7-1': '5×7 · 1 ด้าน', '5x7-2': '5×7 · 2 ด้าน' };
   $('#pc-table tbody').innerHTML = Object.entries(PC_PRICE).map(([k, row]) =>
-    `<tr><td>${names[k]}</td>${row.map((p) => `<td>${p}</td>`).join('')}</tr>`).join('');
-  $('#st-table tbody').innerHTML = ST_TIERS.slice().reverse().map(([, rate, lb]) =>
-    `<tr><td>${lb}</td><td>${baht(rate)}</td><td>${baht(r2(rate / SHEETS_PER_SQM))}</td></tr>`).join('');
+    `<tr><td>${names[k]}</td>${row.map((p, i) => `<td class="ce${p !== PC_BOARD[k][i] ? ' edited' : ''}"><input class="rc" type="number" inputmode="decimal" min="0" step="any" data-pc="${k}|${i}" value="${p}" aria-label="${names[k]} ช่วง ${baht(PC_QTY_STEPS[i])}+ ใบ"></td>`).join('')}</tr>`).join('');
+  $('#st-table tbody').innerHTML = ST_TIERS.slice().reverse().map((t) => {
+    const [, rate, lb] = t; const i = ST_TIERS.indexOf(t);
+    return `<tr><td>${lb}</td><td class="ce${rate !== ST_BOARD[i] ? ' edited' : ''}"><input class="rc" type="number" inputmode="decimal" min="0" step="any" data-st="${i}" value="${rate}" aria-label="${lb} บาทต่อตร.ม."></td><td>${baht(r2(rate / SHEETS_PER_SQM))}</td></tr>`;
+  }).join('');
   $('#pc-qchips').innerHTML = PC_QTY_STEPS.map((q) => `<button type="button" data-q="${q}">${baht(q)}</button>`).join('');
 }
+
+/* แก้เลขในตาราง: อัปเดตที่เดิมไม่วาดตารางใหม่ (ไม่ให้โฟกัสหลุดตอนกด Tab ไปช่องถัดไป) แล้วคิดราคาใหม่ทันที */
+function onRateEdit(e) {
+  const inp = e.target.closest('input.rc');
+  if (!inp) return;
+  const v = Number(inp.value);
+  const cell = inp.closest('td');
+  if (inp.value.trim() === '' || !Number.isFinite(v) || v < 0 || v > 1e6) { // ว่าง/ผิด = ย้อนเป็นค่าเดิม ไม่ปล่อยให้ราคาเป็น 0 เงียบ ๆ
+    paintRateTables();
+    return;
+  }
+  if (inp.dataset.pc) {
+    const [k, i] = inp.dataset.pc.split('|');
+    PC_PRICE[k][Number(i)] = v;
+    cell.classList.toggle('edited', v !== PC_BOARD[k][Number(i)]);
+  } else {
+    const i = Number(inp.dataset.st);
+    ST_TIERS[i][1] = v;
+    cell.classList.toggle('edited', v !== ST_BOARD[i]);
+    cell.nextElementSibling.textContent = baht(r2(v / SHEETS_PER_SQM));
+  }
+  saveRateEdits();
+  paint();
+}
+$('#pc-table').addEventListener('change', onRateEdit);
+$('#st-table').addEventListener('change', onRateEdit);
+$('#pc-reset').addEventListener('click', () => {
+  if (!confirm('คืนเรทโปสการ์ดเป็นตามบอร์ดร้านทั้งหมดนะคะ?')) return;
+  for (const k of Object.keys(PC_PRICE)) PC_PRICE[k] = PC_BOARD[k].slice();
+  saveRateEdits(); paintRateTables(); paint();
+});
+$('#st-reset').addEventListener('click', () => {
+  if (!confirm('คืนเรทสติ๊กเกอร์เป็นตามบอร์ดร้านทั้งหมดนะคะ?')) return;
+  ST_TIERS.forEach((t, i) => { t[1] = ST_BOARD[i]; });
+  saveRateEdits(); paintRateTables(); paint();
+});
 
 function applyMode() {
   document.querySelectorAll('#pmrow .pmchip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
