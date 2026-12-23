@@ -1,6 +1,7 @@
 import express from 'express';
 import { escapeHtml } from '../utils/html.js';
 import { getBillByToken, isCancelledToken } from '../services/billService.js';
+import { listImagesForJobs } from '../services/attachmentService.js';
 import { getShopProfile, hasShopDetails, defaultQrUrl } from '../services/shopService.js';
 import { isShopKey } from '../utils/receiptLink.js';
 import { formatBaht, numText, round2 } from '../utils/currency.js';
@@ -589,6 +590,8 @@ export function receiptData(bill, shop = {}, shopView = false, qrUrl = null) {
 
 export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   const jobs = bill.jobs || [];
+  // รูปที่แนบกับงานในใบนี้ (ลิงก์เซ็นแล้ว) — แสดงฝั่งขวาของใบ · https เท่านั้น กันลิงก์แปลกปลอม
+  const images = (opts.images || []).filter((im) => im && /^https:\/\//.test(String(im.url || '')));
   const paid = bill.payment_status === 'paid';
   const shopView = Boolean(opts.shopView);
   /* QR รับเงิน ขึ้นเฉพาะใบที่ยังค้างจ่าย
@@ -629,6 +632,16 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   *{box-sizing:border-box}
   body{margin:0;background:#f7f4ff;color:var(--ink);font-family:'Noto Sans Thai',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;padding:18px}
   .sheet{max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:24px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
+  /* [23 ธ.ค. 69] ร้านขอ "แสดงรูปที่แนบไปด้วย ใบแจ้งอยู่ฝั่งซ้าย รูปอยู่ฝั่งขวา" — จอกว้างวางเคียงกัน
+     จอแคบ (มือถือ) รูปลงไปอยู่ใต้ใบ · ไม่มีรูปแนบ = หน้าเดิมเป๊ะ (ใบอยู่กลาง) · ตอนพิมพ์ซ่อนรูป */
+  .layout{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-start;max-width:1100px;margin:0 auto}
+  .layout>.sheet{flex:1 1 440px;max-width:520px;margin:0}
+  .gallery{flex:1 1 300px;max-width:520px;background:#fff;border-radius:18px;padding:18px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
+  .gallery h2{margin:0 0 12px;font-size:15px;color:var(--purple-dark)}
+  .gallery a{display:block;margin-bottom:12px;border-radius:12px;overflow:hidden;background:var(--purple-soft)}
+  .gallery a:last-child{margin-bottom:0}
+  .gallery img{display:block;width:100%;height:auto}
+  @media print{.gallery{display:none}.layout{display:block}.layout>.sheet{max-width:none}}
   .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px}
   .mark{width:46px;height:46px;border-radius:50%;background:${paid ? 'var(--purple)' : '#e8833a'};color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
   h1{margin:0;font-size:19px;color:var(--purple-dark)}
@@ -733,6 +746,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
 </style>
 </head>
 <body>
+  <div class="layout">
   <div class="sheet">
     <div class="head">
       <div class="mark">${paid ? '✓' : '฿'}</div>
@@ -817,6 +831,20 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
       shop.footer_note ? `<div class="shopfoot">${escapeHtml(shop.footer_note)}</div>` : ''
     }</footer>
   </div>
+${
+  images.length
+    ? `  <aside class="gallery" id="gallery" aria-label="รูปงานที่แนบ">
+    <h2>🖼️ รูปงาน</h2>
+${images
+  .map(
+    (im, i) =>
+      `    <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="รูปงาน ${i + 1}" loading="lazy" /></a>`
+  )
+  .join('\n')}
+  </aside>
+`
+    : ''
+}  </div>
 
   <div class="shot" id="shot" hidden>
     <div class="wrap">
@@ -872,7 +900,14 @@ router.get('/:token', async (req, res) => {
     // ลิงก์รูป QR เซ็นสดตอนเปิดหน้า ไม่ได้เก็บลิงก์ไว้ในฐานข้อมูล — ลิงก์ที่เซ็น
     // ไว้มีวันหมดอายุ เก็บไว้แล้ว QR จะหายไปเงียบ ๆ ตอนหมดอายุ
     const qrUrl = Number(bill.balance_due) > 0 ? await defaultQrUrl(bill.user_id) : null;
-    res.type('html').send(renderReceiptHtml(bill, shop, { shopView, qrUrl }));
+    // รูปแนบของงานในบิล แสดงข้างใบ — ดึงไม่สำเร็จก็ไม่ทำให้ใบพัง (ไม่มีรูป = หน้าเดิม)
+    let images = [];
+    try {
+      images = await listImagesForJobs((bill.jobs || []).map((j) => j.id));
+    } catch (err) {
+      logger.warn('receipt.images_failed', { message: err?.message });
+    }
+    res.type('html').send(renderReceiptHtml(bill, shop, { shopView, qrUrl, images }));
   } catch (err) {
     logger.error('receipt.render_failed', { message: err?.message });
     res.status(500).type('html').send('<!doctype html><meta charset="utf-8"><p>เปิดใบเสร็จไม่สำเร็จค่ะ</p>');

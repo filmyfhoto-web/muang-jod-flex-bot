@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderReceiptHtml } from '../src/routes/receipt.js';
+import { listImagesForJobs } from '../src/services/attachmentService.js';
+
+/* ร้านขอ (23 ธ.ค. 69): "ต้องการให้แสดงรูปที่แนบไปด้วย ใบแจ้งอยู่ฝั่งซ้าย รูปอยู่ฝั่งขวา"
+ * หน้าใบแจ้งยอด/ใบเสร็จที่ลูกค้าเปิด โชว์รูปที่แนบกับงานในใบนั้นไว้ข้างใบ */
+
+const bill = {
+  bill_number: 'MJ-B-20261223-0003',
+  customer_name: 'การ์ดบ้านห้วยตง',
+  payment_status: 'pending',
+  subtotal: 2100, discount: 0, total: 2100, paid_amount: 500, balance_due: 1600,
+  created_at: '2026-12-23T06:48:00Z',
+  share_token: 'b'.repeat(32),
+  jobs: [{ id: 'j1', job_name: 'งานพิมพ์ / โปสการ์ด / การ์ด', job_date: '2026-12-23', total: 2100 }],
+};
+const IMG1 = 'https://x.supabase.co/storage/v1/object/sign/job-evidence/u/j1/a.jpg?token=t1';
+const IMG2 = 'https://x.supabase.co/storage/v1/object/sign/job-evidence/u/j1/b.png?token=t2';
+
+test('มีรูปแนบ → ใบอยู่ซ้าย (มาก่อนในหน้า) รูปอยู่ขวา (aside ถัดจากใบ) ครบทุกรูป', () => {
+  const html = renderReceiptHtml(bill, {}, { images: [{ url: IMG1 }, { url: IMG2 }] });
+  const iSheet = html.indexOf('<div class="sheet">');
+  const iGallery = html.indexOf('<aside class="gallery"');
+  assert.ok(iSheet > 0 && iGallery > iSheet, 'ใบมาก่อน รูปตามหลัง = ซ้ายขวาในแถวเดียวกัน');
+  assert.ok(html.includes('class="layout"'));
+  assert.ok(html.includes(`src="${IMG1}"`) && html.includes(`src="${IMG2}"`));
+  assert.equal((html.match(/<aside class="gallery"/g) || []).length, 1);
+  // ตัวเลขของใบยังอยู่ครบ ไม่โดนรูปแทรก
+  assert.ok(html.includes('รวมทั้งสิ้น') && html.includes('MJ-B-20261223-0003'));
+  // จอแคบรูปลงใต้ใบ (flex-wrap) · พิมพ์ซ่อนรูป
+  assert.match(html, /\.layout\{display:flex;flex-wrap:wrap/);
+  assert.match(html, /@media print\{\.gallery\{display:none\}/);
+});
+
+test('ไม่มีรูปแนบ → ไม่มีกล่องรูปเลย หน้าเหมือนเดิม', () => {
+  for (const opts of [{}, { images: [] }]) {
+    const html = renderReceiptHtml(bill, {}, opts);
+    assert.ok(!html.includes('<aside class="gallery"'), JSON.stringify(opts));
+    assert.ok(html.includes('<div class="sheet">'));
+  }
+});
+
+test('รับเฉพาะลิงก์ https — ลิงก์แปลก (javascript:/data:/http) ไม่ถูกใส่เป็นรูป และอักขระพิเศษถูกหนี', () => {
+  const html = renderReceiptHtml(bill, {}, { images: [
+    { url: 'javascript:alert(1)' }, { url: 'data:image/png;base64,AAAA' }, { url: 'http://insecure/x.jpg' },
+    { url: 'https://ok.example/p.jpg?a=1&b="2"' },
+  ] });
+  assert.ok(!html.includes('javascript:alert'));
+  assert.ok(!html.includes('data:image/png'));
+  assert.ok(!html.includes('http://insecure'));
+  assert.equal((html.match(/<img src=/g) || []).length, 1);
+  assert.ok(html.includes('a=1&amp;b=&quot;2&quot;'));
+});
+
+// ฐานข้อมูลปลอม: จดว่าถามอะไร แล้วคืนแถวรูป
+function fakeClient(rows, { failQuery = false } = {}) {
+  const calls = {};
+  const chain = {
+    select: () => chain,
+    in: (col, vals) => { (calls.in = calls.in || []).push([col, vals]); return chain; },
+    order: () => chain,
+    limit: (n) => { calls.limit = n; return chain; },
+    then: (res) => res(failQuery ? { data: null, error: { message: 'boom' } } : { data: rows, error: null }),
+  };
+  return { calls, client: { from: (t) => { calls.table = t; return chain; }, storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: 'https://signed/' + p } }) }) } } };
+}
+
+test('listImagesForJobs: ถามเฉพาะรูป jpg/png ของงานในบิล · เซ็นลิงก์ให้ · ไม่มีงานก็ไม่ยิงฐานข้อมูล', async () => {
+  assert.deepEqual(await listImagesForJobs([]), []);
+  const f = fakeClient([
+    { id: 'a1', job_id: 'j1', file_url: IMG1, file_type: 'image/jpeg' },
+    { id: 'a2', job_id: 'j1', file_url: 'u1/j1/c.png', file_type: 'image/png' }, // แถวเก่าเป็น path → เซ็นใหม่
+    { id: 'a3', job_id: 'j2', file_url: 'ไม่ใช่รูปของ bucket งาน', file_type: 'image/png' }, // เซ็นไม่ได้ → ข้าม
+  ]);
+  const got = await listImagesForJobs(['j1', 'j2'], 12, f.client);
+  assert.equal(f.calls.table, 'attachments');
+  assert.deepEqual(f.calls.in[0], ['job_id', ['j1', 'j2']]);
+  assert.deepEqual(f.calls.in[1], ['file_type', ['image/jpeg', 'image/png']]);
+  assert.equal(f.calls.limit, 12);
+  assert.deepEqual(got.map((g) => g.id), ['a1', 'a2']);
+  assert.equal(got[0].url, IMG1);
+  assert.equal(got[1].url, 'https://signed/u1/j1/c.png');
+});
+
+test('listImagesForJobs: ฐานข้อมูลล้ม → คืนว่าง ไม่ throw (ใบต้องเปิดได้เสมอ)', async () => {
+  const f = fakeClient([], { failQuery: true });
+  assert.deepEqual(await listImagesForJobs(['j1'], 12, f.client), []);
+});
