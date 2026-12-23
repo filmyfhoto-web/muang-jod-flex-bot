@@ -641,7 +641,17 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   .gallery a{display:block;margin-bottom:12px;border-radius:12px;overflow:hidden;background:var(--purple-soft)}
   .gallery a:last-child{margin-bottom:0}
   .gallery img{display:block;width:100%;height:auto}
-  @media print{.gallery{display:none}.layout{display:block}.layout>.sheet{max-width:none}}
+  /* [23 ธ.ค. 69] ร้านขอให้ใบที่พิมพ์ออกเครื่องมีรูปด้วย "เล็ก ๆ หน่อย" — ใบซ้าย รูปเล็กขวา (ราว 28% ของหน้า)
+     พิมพ์แค่ 2 รูปแรก ไม่มีกรอบ/หัวข้อ รูปไม่ล้นหน้า */
+  @media print{
+    .layout{display:flex;flex-wrap:nowrap;gap:5mm;max-width:none;align-items:flex-start}
+    .layout>.sheet{flex:1 1 auto;min-width:0;max-width:none}
+    .gallery{flex:0 0 28%;max-width:none;padding:0;border-radius:0;box-shadow:none;background:none}
+    .gallery h2{display:none}
+    .gallery a{margin-bottom:4mm;border-radius:0;background:none;break-inside:avoid}
+    .gallery a:nth-of-type(n+3){display:none}
+    .gallery img{max-height:70mm;object-fit:contain;object-position:top}
+  }
   .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px}
   .mark{width:46px;height:46px;border-radius:50%;background:${paid ? 'var(--purple)' : '#e8833a'};color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
   h1{margin:0;font-size:19px;color:var(--purple-dark)}
@@ -838,7 +848,7 @@ ${
 ${images
   .map(
     (im, i) =>
-      `    <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="รูปงาน ${i + 1}" loading="lazy" /></a>`
+      `    <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="รูปงาน ${i + 1}"${i < 2 ? '' : ' loading="lazy"'} /></a>`
   )
   .join('\n')}
   </aside>

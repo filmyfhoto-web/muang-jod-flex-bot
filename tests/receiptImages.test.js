@@ -30,7 +30,13 @@ test('มีรูปแนบ → ใบอยู่ซ้าย (มาก่�
   assert.ok(html.includes('รวมทั้งสิ้น') && html.includes('MJ-B-20261223-0003'));
   // จอแคบรูปลงใต้ใบ (flex-wrap) · พิมพ์ซ่อนรูป
   assert.match(html, /\.layout\{display:flex;flex-wrap:wrap/);
-  assert.match(html, /@media print\{\.gallery\{display:none\}/);
+  // พิมพ์ลงกระดาษ: ใบซ้าย รูปเล็กขวา (ร้านขอ "เล็ก ๆ หน่อย ให้หน้าที่จะปริ้น") ไม่ซ่อนรูปแล้ว
+  assert.ok(!/@media print\{\.gallery\{display:none\}/.test(html));
+  assert.match(html, /@media print\{[^}]*\.layout\{display:flex;flex-wrap:nowrap/);
+  assert.match(html, /\.gallery\{flex:0 0 28%/);
+  assert.match(html, /\.gallery a:nth-of-type\(n\+3\)\{display:none\}/);
+  // รูปสองรูปแรกโหลดทันที (ไม่ lazy) กันหน้าพิมพ์ออกมาไม่มีรูป
+  assert.ok(!/<img src="[^"]*IMG1[^>]*loading="lazy"/.test(html.replace(IMG1, 'IMG1')));
 });
 
 test('ไม่มีรูปแนบ → ไม่มีกล่องรูปเลย หน้าเหมือนเดิม', () => {
