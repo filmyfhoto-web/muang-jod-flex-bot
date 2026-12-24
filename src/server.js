@@ -35,6 +35,7 @@ app.use('/brand', express.static('public/brand', { maxAge: '1d' }));
 // LIFF web app (dashboard + edit form) and the JSON API behind it.
 const { default: apiRouter } = await import('./routes/api.js');
 const { default: receiptRouter } = await import('./routes/receipt.js');
+const { default: offerRouter } = await import('./routes/offer.js');
 /* หน้าแอปห้ามให้เบราว์เซอร์จำแบบไม่ถาม (no-cache = เช็กกับเซิร์ฟเวอร์ทุกครั้ง
  * ไฟล์ไม่เปลี่ยนได้ 304 ถูก ๆ) — ของเดิม maxAge 5 นาทีทำให้คอมของร้านที่เปิด
  * หน้าเดิมค้างไว้เห็นหน้าตาเก่าหลังอัปเดต ("ทำไมดูในคอมไม่ขึ้น") กดรีเฟรช
@@ -153,6 +154,8 @@ app.use('/nesting-cut', nestingCutRouter);
 
 // Printable receipt, readable by anyone holding the bill's share token.
 app.use('/r', receiptRouter);
+// ใบเสนอราคาที่ลูกค้าเปิดด้วยลิงก์ (โทเคนคือสิทธิ์ · ไม่มีต้นทุนในหน้านี้)
+app.use('/o', offerRouter);
 
 // ใบขอราคาคู่ค้า — ใครถือลิงก์ /q/<share_token> เปิดกรอกราคาใบนั้นได้ (แบบเดียวกับ /r)
 const { default: quotePageRouter } = await import('./routes/quote.js');

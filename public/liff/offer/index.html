@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — ใบเสนอราคา</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* ใบเสนอราคาให้ลูกค้า (ร้านขอ 24 ธ.ค. 69: "ที่ฉันหาราคาจากที่อื่นแล้วมาก็อปวางเปลี่ยนตัวเลขได้")
+     วางข้อความราคา → ระบบแยกเป็นรายการ → แก้ชื่อ/จำนวน/ราคาได้ทุกช่อง → ใส่ % กำไร ราคาขายขึ้นให้เอง
+     ต้นทุนกับกำไรเห็นเฉพาะในหน้านี้ — ใบที่ลูกค้าเปิด (/o/...) ไม่มีต้นทุนติดไปเลย
+     ยอดที่ลงใบจริงเซิร์ฟเวอร์คิดใหม่ตอนบันทึก */
+  :root { color-scheme: light; --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --line: #E2E6EE;
+    --ink: #1F2B45; --sub: #5E6E8C; --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; padding-bottom: calc(150px + var(--safe-bottom));
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif; overflow-x: clip; }
+  .top { background: var(--accent); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .top a.homelink img { width: 34px; height: 34px; border-radius: 9px; display: block; }
+  .top b { font-size: 18px; }
+  .top small { display: block; opacity: .75; font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 13px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(31, 43, 69, .06); }
+  h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+  label.f { display: block; font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+  input, textarea, select { font: inherit; font-size: 15px; width: 100%; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); }
+  textarea { min-height: 110px; resize: vertical; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { border: 0; border-radius: 10px; padding: 11px 13px; font: inherit; font-weight: 700; font-size: 15px; background: var(--accent); color: #fff; }
+  .btn.alt { background: #E8ECF5; color: var(--accent); }
+  .btn.gold { background: var(--gold); }
+  .btn:disabled { opacity: .5; }
+  .hint { font-size: 12.5px; color: var(--sub); margin: 6px 0 0; line-height: 1.5; }
+  .row { border: 1.5px solid var(--line); border-radius: 12px; padding: 9px; margin-top: 9px; background: #FBFCFE; }
+  .row .rt { display: flex; gap: 6px; align-items: center; }
+  .row .rt input { flex: 1; font-weight: 600; }
+  .row .x { border: 0; background: #FDE3DF; color: var(--red); border-radius: 8px; width: 34px; height: 36px; font-size: 16px; }
+  .row .rg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+  .row .rg label { font-size: 11.5px; color: var(--sub); display: flex; flex-direction: column; gap: 2px; }
+  .row .rg input { padding: 7px 6px; font-size: 14px; }
+  .row .rsum { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; color: var(--sub); }
+  .row .rsum b { color: var(--ink); }
+  .row .rsum .pf { color: var(--green); }
+  .row .rsum .pf.neg { color: var(--red); }
+  .sum { font-size: 15px; }
+  .sum div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .sum .grand { font-size: 20px; font-weight: 700; border-top: 2px solid var(--line); margin-top: 5px; padding-top: 7px; }
+  .sum .own { color: var(--green); font-size: 13.5px; }
+  .own-tag { font-size: 11px; background: #E3F3EA; color: var(--green); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+  .stick { position: fixed; left: 0; right: 0; bottom: calc(58px + var(--safe-bottom)); z-index: 30; background: #fff; border-top: 1px solid var(--line); padding: 9px 12px; }
+  .stick .in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  .stick .in .tt { flex: 1; font-size: 13px; color: var(--sub); line-height: 1.3; }
+  .stick .in .tt b { display: block; font-size: 19px; color: var(--ink); }
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent); padding: 6px 10px calc(6px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px; padding: 4px 0; border-radius: 10px; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .link { background: #E3F3EA; border-radius: 12px; padding: 10px; margin-top: 8px; word-break: break-all; font-size: 13px; }
+  .link .lb { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .link .lb .btn { flex: 1; min-width: 120px; padding: 9px; font-size: 14px; }
+  .old { display: flex; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); padding: 7px 0; font-size: 14px; }
+  .old .t { flex: 1; min-width: 0; }
+  .old .t small { display: block; color: var(--sub); }
+  .old button { border: 0; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; background: #E8ECF5; color: var(--accent); }
+  .old button.d { background: #FDE3DF; color: var(--red); }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #1F2B45; color: #fff; padding: 10px 16px; border-radius: 12px;
+    font-size: 14px; z-index: 99; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 92vw; text-align: center; }
+  .toast.on { opacity: 1; }
+  .toast.err { background: var(--red); }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="homelink" href="/app/home/"><img src="/brand/ui/app-192.png" alt="กลับหน้ารวม" /></a>
+  <div><b>📄 ใบเสนอราคา</b><small>วางราคาที่หามา แก้ตัวเลข บวกกำไร แล้วส่งให้ลูกค้า</small></div>
+</div>
+
+<main>
+  <div class="card">
+    <h2>① ข้อมูลใบ</h2>
+    <label class="f">เรียน (ชื่อลูกค้า / หน่วยงาน)<input id="o-cust" placeholder="เช่น รร.บ้านดอน" /></label>
+    <label class="f">เรื่อง<input id="o-subj" placeholder="เช่น เสนอราคาป้ายไวนิลกีฬาสี" /></label>
+    <div class="g2">
+      <label class="f">วันที่<input id="o-date" type="date" /></label>
+      <label class="f">ราคาใช้ได้ (วัน)<input id="o-valid" type="number" inputmode="numeric" min="0" max="365" value="7" /></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② วางราคาที่หามา</h2>
+    <textarea id="o-paste" placeholder="ก็อปข้อความราคามาวางตรงนี้ได้เลย เช่น&#10;1. ป้ายไวนิล 1x2 ม. 3 ผืน 350&#10;2. สติ๊กเกอร์ PVC 10 แผ่น x 25 = 250&#10;นามบัตร 500 ใบ รวม 650 บาท"></textarea>
+    <div class="g2" style="margin-top:8px">
+      <button type="button" class="btn" id="o-split">➕ แยกเป็นรายการ</button>
+      <button type="button" class="btn alt" id="o-add">✏️ เพิ่มรายการเอง</button>
+    </div>
+    <p class="hint">ตัวเลขท้ายบรรทัดคือ <b>ราคาต่อหน่วย</b> (ถ้าเขียน "รวม …" หรือ "จำนวน x ราคา = รวม" ระบบหารให้) · แยกแล้วแก้ได้ทุกช่อง ไม่ถูกต้องตรงไหนแก้ในรายการเลยค่ะ</p>
+  </div>
+
+  <div class="card">
+    <h2>③ บวกกำไร <span class="own-tag">เห็นเฉพาะร้าน</span></h2>
+    <div class="g2">
+      <label class="f">กำไร % ที่บวกเพิ่มจากต้นทุน<input id="o-mk" type="number" inputmode="decimal" min="0" step="any" placeholder="เช่น 30" /></label>
+      <label class="f">ปัดราคาขาย<select id="o-round"><option value="none">ไม่ปัด</option><option value="5">ปัดขึ้นเป็นหลัก 5</option><option value="10">ปัดขึ้นเป็นหลัก 10</option></select></label>
+    </div>
+    <p class="hint">ใส่ % แล้วช่อง "ราคาขาย" ของทุกรายการที่มีต้นทุนขึ้นให้เอง · ราคาขายที่แก้ด้วยมือจะไม่ถูกเปลี่ยนตาม % (กดปุ่มข้างล่างเพื่อคำนวณใหม่ทั้งหมด)</p>
+    <button type="button" class="btn alt" id="o-recalc" style="margin-top:8px;width:100%">🔄 คำนวณราคาขายใหม่ทุกรายการตาม %</button>
+  </div>
+
+  <div class="card">
+    <h2>④ รายการ</h2>
+    <div id="o-rows"></div>
+    <p class="hint" id="o-empty">ยังไม่มีรายการ — วางข้อความด้านบนแล้วกด "แยกเป็นรายการ" หรือกด "เพิ่มรายการเอง"</p>
+    <label class="f">ส่วนลด (บาท)<input id="o-disc" type="number" inputmode="decimal" min="0" step="any" placeholder="0" /></label>
+    <label class="f">หมายเหตุ (ขึ้นท้ายใบ)<textarea id="o-note" style="min-height:64px" placeholder="เช่น มัดจำ 50% ก่อนเริ่มงาน · ระยะเวลาผลิต 3 วัน"></textarea></label>
+    <div class="sum" style="margin-top:10px">
+      <div><span>รวมต้นทุน</span><span id="s-cost">—</span></div>
+      <div><span>รวมเสนอราคา</span><span id="s-sub">฿0</span></div>
+      <div><span>ส่วนลด</span><span id="s-disc">—</span></div>
+      <div class="grand"><span>ยอดรวมสุทธิ</span><span id="s-total">฿0</span></div>
+      <div class="own"><span>กำไรโดยประมาณ (ร้านเห็นคนเดียว)</span><span id="s-profit">—</span></div>
+    </div>
+    <div id="o-link" class="link" hidden></div>
+  </div>
+
+  <div class="card">
+    <h2>📚 ใบที่ออกไว้แล้ว</h2>
+    <div id="o-old"><p class="hint">แตะเพื่อโหลดรายการค่ะ</p></div>
+  </div>
+</main>
+
+<div class="stick"><div class="in">
+  <div class="tt">ยอดรวมสุทธิ<b id="s-total2">฿0</b></div>
+  <button type="button" class="btn alt" id="o-new" title="เริ่มใบใหม่">🧹</button>
+  <button type="button" class="btn gold" id="o-save">💾 บันทึก + สร้างลิงก์</button>
+</div></div>
+
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/price/"><span>✏️</span>จด+คิดราคา</a>
+  <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
+  <a href="/app/quote/"><span>🧾</span>ขอราคา</a>
+  <a class="on" href="/app/offer/"><span>📄</span>เสนอราคา</a>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { parseOfferText, sellFromCost } from './parse.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const baht = (n) => '฿' + Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.className = 'toast'), 2800);
+}
+
+/* ── สถานะ ── */
+let rows = []; // { name, qty, unit, cost, price, manual }
+let editId = null; // ใบที่เปิดแก้อยู่ → ปุ่มบันทึกเป็นบันทึกทับ
+const DRAFT = 'mj-offer-draft';
+const markup = () => ($('#o-mk').value === '' ? null : Number($('#o-mk').value));
+const roundMode = () => $('#o-round').value;
+const autoPrice = (r) => sellFromCost(r.cost, markup() ?? 0, roundMode());
+
+function saveDraft() {
+  try {
+    localStorage.setItem(DRAFT, JSON.stringify({
+      rows, editId, cust: $('#o-cust').value, subj: $('#o-subj').value, date: $('#o-date').value, valid: $('#o-valid').value,
+      mk: $('#o-mk').value, round: $('#o-round').value, disc: $('#o-disc').value, note: $('#o-note').value,
+    }));
+  } catch { /* ไม่เป็นไร */ }
+}
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+    if (!d) return;
+    rows = Array.isArray(d.rows) ? d.rows : [];
+    editId = d.editId || null;
+    $('#o-cust').value = d.cust || ''; $('#o-subj').value = d.subj || ''; $('#o-date').value = d.date || '';
+    $('#o-valid').value = d.valid || '7'; $('#o-mk').value = d.mk ?? ''; $('#o-round').value = d.round || 'none';
+    $('#o-disc').value = d.disc || ''; $('#o-note').value = d.note || '';
+  } catch { /* ร่างเสียก็เริ่มใหม่ */ }
+}
+
+/* ── วาดรายการ ── */
+function rowHtml(r, i) {
+  const line = r2((Number(r.qty) || 0) * (Number(r.price) || 0));
+  const profit = r.cost != null && r.price != null ? r2(((Number(r.price) || 0) - Number(r.cost)) * (Number(r.qty) || 0)) : null;
+  const inp = (k, label, type = 'number', extra = '') =>
+    `<label>${label}<input data-k="${k}" data-i="${i}" type="${type}" ${type === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} ${extra} value="${esc(r[k] ?? '')}"></label>`;
+  return `<div class="row">
+    <div class="rt"><input data-k="name" data-i="${i}" value="${esc(r.name)}" placeholder="ชื่อรายการ" /><button type="button" class="x" data-x="${i}" aria-label="ลบรายการ">✕</button></div>
+    <div class="rg">
+      ${inp('qty', 'จำนวน')}
+      ${inp('unit', 'หน่วย', 'text')}
+      ${inp('cost', 'ต้นทุน/หน่วย')}
+      ${inp('price', 'ราคาขาย/หน่วย')}
+    </div>
+    <div class="rsum"><span>รวมบรรทัดนี้ <b data-line="${i}">${baht(line)}</b></span>
+      <span class="pf ${profit != null && profit < 0 ? 'neg' : ''}" data-pf="${i}">${profit == null ? '' : 'กำไร ' + baht(profit)}</span></div>
+  </div>`;
+}
+function paintRows() {
+  $('#o-rows').innerHTML = rows.map(rowHtml).join('');
+  $('#o-empty').hidden = rows.length > 0;
+  paintSum();
+}
+function paintSum() {
+  const sub = r2(rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0));
+  const hasCost = rows.some((r) => r.cost != null);
+  const cost = r2(rows.reduce((s, r) => s + (r.cost != null ? (Number(r.qty) || 0) * Number(r.cost) : 0), 0));
+  const disc = Math.min(Math.max(Number($('#o-disc').value) || 0, 0), sub);
+  const total = r2(sub - disc);
+  $('#s-cost').textContent = hasCost ? baht(cost) : '—';
+  $('#s-sub').textContent = baht(sub);
+  $('#s-disc').textContent = disc ? '-' + baht(disc) : '—';
+  $('#s-total').textContent = baht(total);
+  $('#s-total2').textContent = baht(total);
+  // กำไรนับเฉพาะรายการที่รู้ต้นทุน (ไม่เดาต้นทุนของรายการที่ไม่ได้ใส่)
+  const costed = rows.filter((r) => r.cost != null);
+  const soldCosted = r2(costed.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0));
+  $('#s-profit').textContent = hasCost ? baht(r2(soldCosted - cost - (sub ? disc * (soldCosted / sub) : 0))) : '—';
+  rows.forEach((r, i) => {
+    const l = document.querySelector(`[data-line="${i}"]`);
+    if (l) l.textContent = baht((Number(r.qty) || 0) * (Number(r.price) || 0));
+    const p = document.querySelector(`[data-pf="${i}"]`);
+    if (p) {
+      const pr = r.cost != null && r.price != null ? r2(((Number(r.price) || 0) - Number(r.cost)) * (Number(r.qty) || 0)) : null;
+      p.textContent = pr == null ? '' : 'กำไร ' + baht(pr);
+      p.classList.toggle('neg', pr != null && pr < 0);
+    }
+  });
+  saveDraft();
+}
+
+/* ── แก้ในช่อง ── */
+$('#o-rows').addEventListener('input', (e) => {
+  const el = e.target;
+  const i = Number(el.dataset.i);
+  const k = el.dataset.k;
+  if (!k || !rows[i]) return;
+  const r = rows[i];
+  if (k === 'name' || k === 'unit') r[k] = el.value;
+  else {
+    r[k] = el.value === '' ? null : Number(el.value);
+    if (k === 'price') r.manual = true;
+    if (k === 'cost') {
+      r.manual = false;
+      if (r.cost != null && markup() != null) {
+        r.price = autoPrice(r);
+        const p = document.querySelector(`[data-k="price"][data-i="${i}"]`);
+        if (p) p.value = r.price ?? '';
+      }
+    }
+  }
+  paintSum();
+});
+$('#o-rows').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-x]');
+  if (!x) return;
+  rows.splice(Number(x.dataset.x), 1);
+  paintRows();
+});
+for (const id of ['#o-disc', '#o-cust', '#o-subj', '#o-date', '#o-valid', '#o-note']) $(id).addEventListener('input', paintSum);
+function applyMarkup(all) {
+  for (const r of rows) {
+    if (r.cost == null) continue;
+    if (all || !r.manual) r.price = autoPrice(r);
+    if (all) r.manual = false;
+  }
+  paintRows();
+}
+$('#o-mk').addEventListener('input', () => { applyMarkup(false); });
+$('#o-round').addEventListener('change', () => { applyMarkup(false); });
+$('#o-recalc').addEventListener('click', () => { applyMarkup(true); toast('คำนวณราคาขายใหม่ทุกรายการแล้วค่ะ'); });
+
+$('#o-split').addEventListener('click', () => {
+  const got = parseOfferText($('#o-paste').value);
+  if (!got.length) return toast('ยังแยกรายการไม่ได้ค่ะ — ลองวางให้หนึ่งบรรทัดต่อหนึ่งรายการ', true);
+  for (const g of got) {
+    const r = { name: g.name, qty: g.qty, unit: g.unit || '', cost: g.cost, price: null, manual: false };
+    r.price = r.cost != null ? autoPrice(r) : null;
+    rows.push(r);
+  }
+  $('#o-paste').value = '';
+  paintRows();
+  toast(`แยกได้ ${got.length} รายการ — ตรวจตัวเลขแต่ละช่องก่อนนะคะ`);
+});
+$('#o-add').addEventListener('click', () => {
+  rows.push({ name: '', qty: 1, unit: '', cost: null, price: null, manual: true });
+  paintRows();
+  const last = document.querySelectorAll('[data-k="name"]');
+  last[last.length - 1]?.focus();
+});
+
+/* ── ล็อกอิน (เหมือนหน้าจด+คิดราคา: เครื่องที่จับคู่แล้ว / LINE) ── */
+async function getToken() {
+  try { const s = localStorage.getItem('mj-sess'); if (s) return s; } catch {}
+  if (!/\bLine\//i.test(navigator.userAgent)) return null;
+  if (!window.liff) {
+    await new Promise((ok, no) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+      sc.onload = ok; sc.onerror = no;
+      document.head.appendChild(sc);
+    });
+  }
+  const cfg = await (await fetch('/api/config')).json();
+  await liff.init({ liffId: cfg.liffId });
+  if (!liff.isLoggedIn()) { liff.login(); return new Promise(() => {}); }
+  return liff.getAccessToken();
+}
+function toPairing() {
+  saveDraft();
+  location.href = '/app/sheet/?back=' + encodeURIComponent('/app/offer/');
+}
+async function api(path, opts = {}) {
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) { toPairing(); return new Promise(() => {}); }
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { Authorization: 'Bearer ' + t, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  if (res.status === 401) { try { localStorage.removeItem('mj-sess'); } catch {} toPairing(); return new Promise(() => {}); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(body.message || (res.status === 403 ? 'ใบเสนอราคาเปิดเฉพาะเจ้าของร้านค่ะ 💜' : 'เกิดข้อผิดพลาดค่ะ'));
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+
+/* ── บันทึก ── */
+function payload() {
+  return {
+    customerName: $('#o-cust').value, subject: $('#o-subj').value, issueDate: $('#o-date').value || undefined,
+    validDays: $('#o-valid').value === '' ? 7 : Number($('#o-valid').value),
+    discount: $('#o-disc').value === '' ? 0 : Number($('#o-disc').value),
+    note: $('#o-note').value, markupPct: $('#o-mk').value === '' ? null : Number($('#o-mk').value), round: $('#o-round').value,
+    items: rows.map((r) => ({ name: r.name, qty: r.qty ?? 1, unit: r.unit, price: r.price ?? 0, cost: r.cost })),
+  };
+}
+function showLink(o) {
+  const url = location.origin + o.url;
+  const box = $('#o-link');
+  box.hidden = false;
+  box.innerHTML = `<b>✅ บันทึกแล้ว — ยอดสุทธิ ${esc(baht(o.total))}</b><br>${esc(url)}
+    <div class="lb"><button type="button" class="btn" id="l-copy">📋 คัดลอกลิงก์</button>
+    <button type="button" class="btn alt" id="l-open">👁 เปิดใบ (บันทึกรูป / ปริ้น A4-A5)</button></div>
+    <p class="hint">ส่งลิงก์ให้ลูกค้าได้เลย ลูกค้าไม่เห็นต้นทุนและกำไร · ในใบกด "บันทึกเป็นรูป" เพื่อส่งเป็นรูปในไลน์ หรือกดปริ้น A4 / A5</p>`;
+  $('#l-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); } catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
+  };
+  $('#l-open').onclick = () => window.open(url, '_blank');
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('#o-save').addEventListener('click', async () => {
+  if (!rows.length) return toast('ใส่รายการอย่างน้อย 1 รายการก่อนนะคะ', true);
+  if (rows.some((r) => !String(r.name || '').trim())) return toast('มีรายการที่ยังไม่มีชื่อค่ะ', true);
+  if (rows.some((r) => r.price == null)) return toast('มีรายการที่ยังไม่มีราคาขายค่ะ — ใส่ราคาขายหรือต้นทุน+% ก่อนนะคะ', true);
+  const btn = $('#o-save');
+  btn.disabled = true;
+  try {
+    const out = editId
+      ? await api('/offers/' + editId, { method: 'PATCH', body: JSON.stringify(payload()) })
+      : await api('/offers', { method: 'POST', body: JSON.stringify(payload()) });
+    editId = out.offer.id;
+    saveDraft();
+    showLink(out.offer);
+    toast('บันทึกใบเสนอราคาแล้วค่ะ 💜');
+    loadOld();
+  } catch (err) {
+    toast(err.message, true);
+  }
+  btn.disabled = false;
+});
+
+function reset() {
+  rows = []; editId = null;
+  for (const id of ['#o-cust', '#o-subj', '#o-disc', '#o-note', '#o-paste']) $(id).value = '';
+  $('#o-date').value = today();
+  $('#o-link').hidden = true;
+  paintRows();
+}
+$('#o-new').addEventListener('click', () => {
+  if (rows.length && !confirm('เริ่มใบใหม่ ล้างรายการทั้งหมดที่กำลังทำอยู่นะคะ?')) return;
+  reset();
+});
+
+/* ── ใบที่เคยออก ── */
+async function loadOld() {
+  try {
+    const got = await api('/offers');
+    const list = got.offers || [];
+    $('#o-old').innerHTML = list.length
+      ? list.map((o) => `<div class="old"><div class="t"><b>${esc(o.customerName || 'ไม่ระบุชื่อ')}</b>${o.subject ? ' · ' + esc(o.subject) : ''}
+          <small>${esc(baht(o.total))} · ${esc(o.issueDate || '')}</small></div>
+          <button data-open="${esc(o.id)}">เปิดแก้</button><button data-link="${esc(o.url)}">ลิงก์</button><button class="d" data-del="${esc(o.id)}">ลบ</button></div>`).join('')
+      : '<p class="hint">ยังไม่มีใบที่ออกไว้ค่ะ</p>';
+  } catch (err) {
+    $('#o-old').innerHTML = `<p class="hint">${esc(err.message)}</p>`;
+  }
+}
+$('#o-old').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.link) {
+    const url = location.origin + b.dataset.link;
+    try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); } catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
+  } else if (b.dataset.del) {
+    if (!confirm('ลบใบเสนอราคานี้เลยนะคะ? ลิงก์ที่ส่งให้ลูกค้าแล้วจะเปิดไม่ได้อีก')) return;
+    try { await api('/offers/' + b.dataset.del, { method: 'DELETE' }); if (editId === b.dataset.del) editId = null; loadOld(); } catch (err) { toast(err.message, true); }
+  } else if (b.dataset.open) {
+    try {
+      const { offer: o } = await api('/offers/' + b.dataset.open);
+      editId = o.id;
+      $('#o-cust').value = o.customerName || ''; $('#o-subj').value = o.subject || ''; $('#o-date').value = o.issueDate || today();
+      $('#o-valid').value = o.validDays ?? 7; $('#o-disc').value = o.discount || ''; $('#o-note').value = o.note || '';
+      $('#o-mk').value = o.cost?.markupPct ?? ''; $('#o-round').value = o.cost?.round || 'none';
+      rows = (o.items || []).map((it, i) => {
+        const cost = o.cost?.costs?.[i] ?? null;
+        const r = { name: it.name, qty: it.qty, unit: it.unit || '', cost, price: it.price, manual: true };
+        r.manual = cost == null || sellFromCost(cost, o.cost?.markupPct ?? 0, o.cost?.round || 'none') !== it.price;
+        return r;
+      });
+      paintRows();
+      showLink(o);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      toast('เปิดใบมาแก้แล้วค่ะ — แก้เสร็จกด "บันทึก" เพื่อบันทึกทับ (ลิงก์เดิมใช้ต่อได้)');
+    } catch (err) { toast(err.message, true); }
+  }
+});
+
+const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+loadDraft();
+if (!$('#o-date').value) $('#o-date').value = today();
+paintRows();
+// โหลดรายการใบเดิมเฉพาะเมื่อรู้ว่าล็อกอินแล้ว (เครื่องจับคู่/ใน LINE) — เปิดมาคิดเลขยังไม่ต้องเด้งไปจับคู่
+let known = /\bLine\//i.test(navigator.userAgent);
+try { known = known || Boolean(localStorage.getItem('mj-sess')); } catch {}
+if (known) loadOld();
+else $('#o-old').innerHTML = '<p class="hint">กด 💾 บันทึก ครั้งแรกแล้วจะพาไปจับคู่เครื่อง จากนั้นใบที่ออกไว้จะขึ้นที่นี่ค่ะ</p>';
+</script>
+</body>
+</html>

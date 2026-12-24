@@ -35,6 +35,7 @@ import { mintTicket } from '../utils/mockupTicket.js';
 import { createBill, getBillById, resyncBillFromJobs } from '../services/billService.js';
 import { derivePaymentFields, paidAtPatch } from '../utils/payment.js';
 import { pickupPatch, jobState, stagePatch, jobStage, JOB_STAGES, statusPatch, jobStatus } from '../utils/jobState.js';
+import { sanitizeOffer, offerRow, listOffers, getOffer, createOffer, updateOffer, deleteOffer } from '../services/offerService.js';
 import { readNotebookPage } from '../services/notebookScan.js';
 import { visionEnabled } from '../services/visionService.js';
 import { recordAiUsage } from '../services/aiUsageService.js';
@@ -580,6 +581,76 @@ export function createApiRouter(deps = {}) {
       const gone = await pqDrop(req.profile.id, req.params.id);
       if (!gone) return res.status(404).json({ error: 'not_found' });
       logger.info('api.pquote_deleted', { user: maskUserId(req.profile.line_user_id), id: req.params.id });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* ใบเสนอราคาที่ออกให้ลูกค้า (24 ธ.ค. 69) — เจ้าของร้านเท่านั้น (ไม่อยู่ใน MEMBER_API)
+   * เซิร์ฟเวอร์คิดยอดเอง · ต้นทุน/กำไรเก็บแยก ไม่ไปหน้าลูกค้า (ดู offerService) */
+  const offers = {
+    list: deps.listOffers || listOffers,
+    get: deps.getOffer || getOffer,
+    create: deps.createOffer || createOffer,
+    update: deps.updateOffer || updateOffer,
+    drop: deps.deleteOffer || deleteOffer,
+  };
+  const offerFull = (o) => ({
+    ...offerRow(o),
+    validDays: o.valid_days,
+    discount: Number(o.discount) || 0,
+    note: o.note || null,
+    items: o.items || [],
+    cost: o.cost || null,
+  });
+
+  router.get('/offers', async (req, res, next) => {
+    try {
+      res.json({ offers: (await offers.list(req.profile.id)).map(offerRow) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/offers/:id', async (req, res, next) => {
+    try {
+      const o = await offers.get(req.profile.id, req.params.id);
+      if (!o) return res.status(404).json({ error: 'not_found' });
+      res.json({ offer: offerFull(o) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/offers', async (req, res, next) => {
+    try {
+      const out = sanitizeOffer(req.body);
+      if (out.error) return res.status(400).json({ error: 'invalid', message: out.error });
+      const o = await offers.create(req.profile.id, out.fields);
+      logger.info('api.offer_created', { user: maskUserId(req.profile.line_user_id), id: o.id });
+      res.json({ offer: offerFull(o) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch('/offers/:id', async (req, res, next) => {
+    try {
+      const out = sanitizeOffer(req.body);
+      if (out.error) return res.status(400).json({ error: 'invalid', message: out.error });
+      const o = await offers.update(req.profile.id, req.params.id, out.fields);
+      if (!o) return res.status(404).json({ error: 'not_found' });
+      res.json({ offer: offerFull(o) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/offers/:id', async (req, res, next) => {
+    try {
+      if (!(await offers.drop(req.profile.id, req.params.id))) return res.status(404).json({ error: 'not_found' });
+      logger.info('api.offer_deleted', { user: maskUserId(req.profile.line_user_id), id: req.params.id });
       res.json({ ok: true });
     } catch (err) {
       next(err);
