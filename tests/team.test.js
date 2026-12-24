@@ -113,6 +113,8 @@ test('ทีม: /api ของสมาชิกเปิดเท่าที�
     ['PATCH', '/jobs/abc/attachments/att-1'],
     // สแกนสมุดเขียนมือ (24 ธ.ค. 69) — เรื่องเงินของร้าน เจ้าของเท่านั้น
     ['POST', '/notebook/scan'],
+    // ใบเสนอราคาให้ลูกค้า (24 ธ.ค. 69) มีต้นทุน/กำไรของร้าน — เจ้าของเท่านั้น
+    ['GET', '/offers'], ['POST', '/offers'], ['GET', '/offers/abc'], ['PATCH', '/offers/abc'], ['DELETE', '/offers/abc'],
     ['GET', '/jobs'], ['GET', '/dashboard'], ['GET', '/ledger'], ['GET', '/book'],
     ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'],
     ['POST', '/jobs/abc/state'], ['POST', '/jobs/abc/stage'], ['POST', '/jobs/abc/status'],
