@@ -598,6 +598,7 @@ export function createApiRouter(deps = {}) {
   };
   const offerFull = (o) => ({
     ...offerRow(o),
+    shopContact: o.shop_contact || null,
     validDays: o.valid_days,
     discount: Number(o.discount) || 0,
     note: o.note || null,

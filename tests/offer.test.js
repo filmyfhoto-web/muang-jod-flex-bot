@@ -70,7 +70,9 @@ const OFFER = {
 
 test('ใบเสนอราคาหน้าลูกค้า: มีรายการ/ยอด/ปุ่มรูป+A4+A5 · escape ชื่อ · ต้นทุนไม่โผล่ · วันหมดอายุคิดถูก', () => {
   const html = renderOfferHtml(OFFER, { shop_name: 'นัฐภรณ์คัลเลอร์แล็บ', phone: '081' });
-  assert.ok(html.includes('ใบเสนอราคา'));
+  assert.ok(html.includes('เสนอราคาเบื้องต้น'));
+  assert.ok(html.includes('ไม่ใช่ใบเสนอราคาฉบับจริง'), 'ต้องบอกลูกค้าว่าเป็นเอกสารเบื้องต้น');
+  assert.ok(!html.includes('ลูกค้าอนุมัติ'), 'ไม่มีช่องเซ็นอนุมัติ — ยังไม่ใช่ฉบับจริง');
   assert.ok(html.includes('นัฐภรณ์คัลเลอร์แล็บ'));
   assert.ok(html.includes('รร.บ้านดอน &lt;b&gt;'));
   assert.ok(!html.includes('<b>รร.บ้านดอน <b>'));
@@ -171,4 +173,18 @@ test('หน้าเสนอราคา: ล็อกด้วยโทเค
   assert.ok(page.includes('เห็นเฉพาะร้าน'));
   const home = readFileSync(new URL('../public/liff/home/index.html', import.meta.url), 'utf8');
   assert.ok(home.includes('href="/app/offer/"'));
+});
+
+test('เลือกชื่อร้านที่หัวใบเองได้: ตั้งชื่อเองแล้วไม่เอาที่อยู่/เบอร์/เลขภาษีของร้านหลักมาปน · เว้นว่าง = ใช้ของร้านหลัก', () => {
+  const shop = { shop_name: 'นัฐภรณ์คัลเลอร์แล็บ', phone: '081-111', address: 'เชียงกลาง', tax_id: '1234567890123', footer_note: 'ขอบคุณค่ะ' };
+  const own = renderOfferHtml({ ...OFFER, shop_name: 'ร้านเมืองจอด', shop_contact: 'โทร 099-999' }, shop);
+  assert.ok(own.includes('ร้านเมืองจอด'));
+  assert.ok(own.includes('โทร 099-999'));
+  for (const leak of ['นัฐภรณ์คัลเลอร์แล็บ', '081-111', 'เชียงกลาง', '1234567890123', 'ขอบคุณค่ะ']) assert.ok(!own.includes(leak), leak);
+  const main = renderOfferHtml(OFFER, shop);
+  assert.ok(main.includes('นัฐภรณ์คัลเลอร์แล็บ') && main.includes('081-111'));
+  const f = sanitizeOffer({ shopName: '  ร้านเมืองจอด ', shopContact: ' โทร 099 ', items: [{ name: 'a', qty: 1, price: 5 }] }).fields;
+  assert.equal(f.shop_name, 'ร้านเมืองจอด');
+  assert.equal(f.shop_contact, 'โทร 099');
+  assert.equal(sanitizeOffer({ items: [{ name: 'a', qty: 1, price: 5 }] }).fields.shop_name, null);
 });
