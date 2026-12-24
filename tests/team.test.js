@@ -111,6 +111,8 @@ test('ทีม: /api ของสมาชิกเปิดเท่าที�
     ['DELETE', '/jobs/abc/attachments/att-1'],
     // แสดง/ซ่อนรูปในใบลูกค้า (24 ธ.ค. 69) เป็นการตัดสินใจของเจ้าของร้าน
     ['PATCH', '/jobs/abc/attachments/att-1'],
+    // สแกนสมุดเขียนมือ (24 ธ.ค. 69) — เรื่องเงินของร้าน เจ้าของเท่านั้น
+    ['POST', '/notebook/scan'],
     ['GET', '/jobs'], ['GET', '/dashboard'], ['GET', '/ledger'], ['GET', '/book'],
     ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'],
     ['POST', '/jobs/abc/state'], ['POST', '/jobs/abc/stage'], ['POST', '/jobs/abc/status'],

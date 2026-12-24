@@ -150,6 +150,33 @@
     background: #E3F4EA; color: #1E7A4C; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
   .jobman .mimgs .mi.is-hidden img { opacity: .38; filter: grayscale(.6); }
   .jobman .mimgs .mi.is-hidden .mi-vis { background: #ECEEF3; color: #6B7488; }
+  .nbscan { position: fixed; inset: 0; z-index: 80; background: rgba(31, 43, 69, .55);
+    display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 14px 8px; }
+  .nbscan[hidden] { display: none; }
+  .nbscan .nbox { background: #fff; border-radius: 14px; width: min(96vw, 560px); padding: 14px 14px 18px; }
+  .nbscan .nhead { display: flex; align-items: center; gap: 10px; }
+  .nbscan .nhead b { font-size: 18px; }
+  .nbscan #nb-close { margin-left: auto; border: 0; background: #EFF1F5; border-radius: 8px; padding: 7px 11px; font: inherit; font-size: 14px; }
+  .nbscan .nhint { font-size: 13px; color: #5E6E8C; margin: 8px 0; line-height: 1.5; }
+  .nbscan .nbtn { display: block; width: 100%; border: 0; border-radius: 10px; padding: 12px; font: inherit;
+    font-size: 16px; font-weight: 700; background: #6B3FA0; color: #fff; margin-top: 10px; }
+  .nbscan .nbtn.alt { background: #EFF1F5; color: #1F2B45; }
+  .nbscan .nbtn:disabled { opacity: .5; }
+  .nbscan .nrow { border: 1.5px solid #E2E6EE; border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .nbscan .nrow.off { opacity: .45; }
+  .nbscan .nrow .nr-top { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .nbscan .nrow .nr-top label { display: flex; align-items: center; gap: 6px; }
+  .nbscan .nrow .tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: #FFF1D6; color: #8A5A00; }
+  .nbscan .nrow .tag.bad { background: #FDE3DF; color: #B3402F; }
+  .nbscan .ng { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+  .nbscan .ng label { font-size: 12px; color: #5E6E8C; display: flex; flex-direction: column; gap: 2px; }
+  .nbscan .ng .wide { grid-column: 1 / -1; }
+  .nbscan input[type=text], .nbscan input[type=number], .nbscan input[type=date], .nbscan select {
+    font: inherit; font-size: 15px; padding: 7px 9px; border: 1.5px solid #E2E6EE; border-radius: 8px; width: 100%; box-sizing: border-box; }
+  .nbscan .nchk { display: flex; gap: 14px; margin-top: 8px; font-size: 14px; }
+  .nbscan .nchk label { display: flex; align-items: center; gap: 5px; flex-direction: row; color: #1F2B45; font-size: 14px; }
+  .nbscan .nsum { font-size: 14px; margin-top: 12px; padding: 9px 11px; border-radius: 10px; background: #F4F6FA; line-height: 1.6; }
+  .nbscan .nsum.bad { background: #FDE3DF; }
   #tab-jobs th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
   .jobman .mimgs-note { font-size: 11.5px; color: #8A93A6; margin: -2px 0 8px; }
   .member .mimgs .mi-vis { pointer-events: none; }
@@ -336,6 +363,7 @@
       <div class="toolbar">
         <input type="search" id="q" placeholder="ค้นหา เลขงาน / ลูกค้า / ชื่องาน" />
         <button type="button" class="chip" id="clear-cust" hidden></button>
+        <button type="button" class="chip" id="scan-open" hidden>📷 สแกนสมุด</button>
       </div>
       <div class="wrap">
         <table id="grid">
@@ -365,6 +393,26 @@
 
 <!-- จัดการงานตามลำดับ: สถานะ → เงิน → เอกสาร (ร้านขอ 4 ธ.ค. 69: "ขอปุ่มการแก้ไข
      ... เลือกว่า จ่ายแล้ว ลงบัญชี ... ใบแจ้งยอดและใบเสร็จ ... ตามลำดับงาน") -->
+<div class="nbscan" id="nbscan" hidden>
+  <div class="nbox">
+    <div class="nhead"><b>📷 สแกนหน้าสมุดจดงาน</b><button type="button" id="nb-close">✕ ปิด</button></div>
+    <div id="nb-pick">
+      <div class="nhint">ถ่ายหน้าสมุดที่เขียนแล้วทีละหน้า (ให้เห็นทั้งหน้า แสงสว่าง ไม่เอียงมาก) · ระบบอ่านลายมือเป็น "ร่าง" ให้ตรวจแก้ก่อน
+        <b>ยังไม่บันทึกอะไรจนกว่าจะกดยืนยัน</b> · ลายมืออาจอ่านผิดได้ ดูตัวเลขเงินทุกช่องก่อนยืนยันนะคะ</div>
+      <input type="file" id="nb-file" accept="image/*" hidden />
+      <button type="button" class="nbtn" id="nb-choose">📷 ถ่ายรูป / เลือกรูปหน้าสมุด</button>
+    </div>
+    <div id="nb-busy" hidden><div class="nhint">⏳ กำลังอ่านลายมือ… (ประมาณ 10–30 วินาที)</div></div>
+    <div id="nb-review" hidden>
+      <label class="nhint" style="display:block">📅 วันที่ในหน้าสมุด (ใช้เป็นวันที่รับงานทุกแถว)
+        <input type="date" id="nb-date" /></label>
+      <div id="nb-rows"></div>
+      <div class="nsum" id="nb-sum"></div>
+      <button type="button" class="nbtn" id="nb-save">✅ ยืนยัน บันทึกเข้าระบบ</button>
+      <button type="button" class="nbtn alt" id="nb-again">📷 สแกนหน้าอื่น</button>
+    </div>
+  </div>
+</div>
 <div class="jobman" id="jobman" hidden>
   <div class="mbox">
     <div class="mhead">
@@ -635,6 +683,7 @@ async function loadPayStates() {
     const got = await api('/pay-states');
     payStates = got.states || {};
     for (const el of document.querySelectorAll('.tabs .money')) el.hidden = false;
+    $('#scan-open').hidden = false; // เจ้าของร้านเท่านั้น (สมาชิกทีมเจอ 403 ข้างล่าง)
     paintTabCounts();
     if (payTab) paintJobs(); // แท็บเงินเปิดอยู่ — กรองใหม่ตามกองล่าสุด
   } catch (err) {
@@ -726,6 +775,187 @@ document.getElementById('th-date').addEventListener('click', () => {
   dateSort = dateSort === 'asc' ? 'desc' : 'asc';
   try { localStorage.setItem(DATESORT_KEY, dateSort); } catch { /* ไม่เป็นไร */ }
   paintJobs();
+});
+
+/* ── 📷 สแกนหน้าสมุดจดงาน (ร้านขอ 24 ธ.ค. 69) ──
+ * ถ่ายรูป → /api/notebook/scan อ่านลายมือเป็นร่าง → ร้านตรวจแก้ในหน้านี้ → ยืนยันแล้วค่อยบันทึก
+ * ทีละแถวผ่านท่อ POST /api/jobs เดิม (เซิร์ฟเวอร์คิดยอดเอง) · ไม่มีอะไรลงระบบก่อนกดยืนยัน
+ * รหัสกันซ้ำต่อแถว (clientRef) → กดยืนยันซ้ำหลังเน็ตหลุดไม่ได้งานซ้อน */
+let nbRows = [];
+let nbScanId = '';
+const nbNum = (v) => (v === '' || v == null ? null : Number(v));
+const nbBaht = (n) => Number(n || 0).toLocaleString('th-TH');
+async function nbShrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+function nbMode(m) {
+  $('#nb-pick').hidden = m !== 'pick';
+  $('#nb-busy').hidden = m !== 'busy';
+  $('#nb-review').hidden = m !== 'review';
+}
+function nbIsDup(r) {
+  const who = (r.organization || r.customerName || '').trim();
+  const date = $('#nb-date').value;
+  return !!who && jobs.some((j) => j.customer === who && j.received === date
+    && (j.title || '').trim() === (r.jobDetail || r.project || 'งานจากสมุด').trim().slice(0, 200));
+}
+function nbPaintRows() {
+  $('#nb-rows').innerHTML = nbRows.map((r, i) => {
+    const tags = [];
+    if (r.unsure) tags.push('<span class="tag">⚠ ลายมืออ่านไม่ชัด ตรวจดี ๆ</span>');
+    if (r.mathMismatch) tags.push('<span class="tag bad">⚠ จำนวน×ราคาไม่ตรงยอดรวม</span>');
+    if ((r.payMethod) && !(r.paidAmount > 0) && !r.onAccount) tags.push('<span class="tag bad">⚠ ติ๊กสด/โอน แต่ไม่มียอดที่จ่าย</span>');
+    if (r.total == null) tags.push('<span class="tag bad">⚠ ไม่มียอดรวม</span>');
+    if (r.dup) tags.push('<span class="tag bad">⚠ คล้ายงานที่มีในระบบแล้ว (ปิดไว้ก่อน)</span>');
+    const f = (k, label, type = 'text', cls = '') => `<label class="${cls}">${label}<input type="${type}" ${type === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} data-nb="${i}:${k}" value="${esc(r[k] ?? '')}"></label>`;
+    return `<div class="nrow ${r.on ? '' : 'off'}">
+      <div class="nr-top"><label><input type="checkbox" data-nb="${i}:on" ${r.on ? 'checked' : ''}> แถว ${esc(r.no)}</label> ${tags.join(' ')}</div>
+      <div class="ng">
+        ${f('customerName', 'ชื่อลูกค้า')}${f('organization', 'โรงเรียน / หน่วยงาน')}
+        ${f('jobDetail', 'งาน / รายละเอียด', 'text', 'wide')}
+        ${f('size', 'ขนาด')}${f('quantity', 'จำนวน', 'number')}
+        ${f('unitPrice', 'ราคาต่อหน่วย', 'number')}${f('total', 'รวมทั้งหมด (บาท)', 'number')}
+        ${f('paidAmount', 'จ่ายแล้ว / มัดจำ (บาท)', 'number')}
+        <label>จ่ายด้วย<select data-nb="${i}:payMethod"><option value="">—</option>
+          <option value="cash" ${r.payMethod === 'cash' ? 'selected' : ''}>สด</option>
+          <option value="transfer" ${r.payMethod === 'transfer' ? 'selected' : ''}>โอน</option></select></label>
+        ${f('project', 'โครงการ', 'text', 'wide')}
+      </div>
+      <div class="nchk">
+        <label><input type="checkbox" data-nb="${i}:onAccount" ${r.onAccount ? 'checked' : ''}> ลงบัญชี</label>
+        <label><input type="checkbox" data-nb="${i}:pickedUp" ${r.pickedUp ? 'checked' : ''}> รับแล้ว</label>
+      </div></div>`;
+  }).join('') || '<div class="nhint">ไม่พบรายการเขียนในหน้านี้ค่ะ — ลองถ่ายใหม่ให้เห็นทั้งหน้าและสว่างขึ้น</div>';
+  nbPaintSum();
+}
+let nbFooter = null;
+function nbPaintSum() {
+  const on = nbRows.filter((r) => r.on);
+  const sum = on.reduce((t, r) => t + (Number(r.total) || 0), 0);
+  const lines = [`จะบันทึก <b>${on.length}</b> งาน · รวม <b>฿${nbBaht(sum)}</b>`];
+  let bad = false;
+  if (nbFooter && nbFooter.total != null) {
+    const all = nbRows.reduce((t, r) => t + (Number(r.total) || 0), 0);
+    const ok = Math.abs(all - nbFooter.total) <= 0.5;
+    if (!ok) bad = true;
+    lines.push(ok ? `✓ ตรงกับ "รวมวันนี้" ที่เขียนท้ายหน้า (฿${nbBaht(nbFooter.total)})`
+      : `⚠ ยอดรวมท้ายหน้าที่เขียนไว้ ฿${nbBaht(nbFooter.total)} แต่รวมแถวที่อ่านได้ ฿${nbBaht(all)} — มีแถวอ่านผิดหรือตกหล่น ดูอีกรอบนะคะ`);
+  }
+  $('#nb-sum').className = 'nsum' + (bad ? ' bad' : '');
+  $('#nb-sum').innerHTML = lines.join('<br>');
+  $('#nb-save').disabled = on.length === 0;
+}
+function nbOpen() { nbRows = []; nbMode('pick'); $('#nbscan').hidden = false; }
+$('#scan-open').addEventListener('click', nbOpen);
+$('#nb-close').addEventListener('click', () => { $('#nbscan').hidden = true; });
+$('#nb-again').addEventListener('click', nbOpen);
+$('#nb-choose').addEventListener('click', () => $('#nb-file').click());
+$('#nb-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  nbMode('busy');
+  try {
+    const image = await nbShrink(file);
+    const got = await api('/notebook/scan', { method: 'POST', body: JSON.stringify({ image }) });
+    const page = got.page || {};
+    nbScanId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).slice(0, 12);
+    $('#nb-date').value = page.pageDate || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    nbFooter = page.footer || null;
+    nbRows = (page.rows || []).map((r) => ({ ...r, on: true }));
+    for (const r of nbRows) { r.dup = nbIsDup(r); if (r.dup) r.on = false; }
+    nbPaintRows();
+    nbMode('review');
+  } catch (err) {
+    nbMode('pick');
+    toast(err.message || 'อ่านรูปไม่สำเร็จค่ะ', true);
+  }
+});
+$('#nb-rows').addEventListener('input', (e) => nbEdit(e.target));
+$('#nb-rows').addEventListener('change', (e) => nbEdit(e.target, true));
+function nbEdit(el, repaint) {
+  const spec = el.dataset?.nb;
+  if (!spec) return;
+  const [i, k] = spec.split(':');
+  const r = nbRows[Number(i)];
+  if (!r) return;
+  if (el.type === 'checkbox') r[k] = el.checked;
+  else if (el.type === 'number') r[k] = nbNum(el.value);
+  else r[k] = el.value || null;
+  if (['quantity', 'unitPrice', 'total'].includes(k)) {
+    r.mathMismatch = r.quantity != null && r.unitPrice != null && r.total != null
+      && Math.abs(Math.round(r.quantity * r.unitPrice * 100) / 100 - r.total) > 0.5;
+  }
+  if (repaint && (el.type === 'checkbox' || k === 'payMethod')) nbPaintRows(); else nbPaintSum();
+}
+/* แถวสมุด → ตัวส่งเข้า POST /api/jobs (ช่องเงินส่งตามที่ร้านเขียน/แก้ — ไม่เดาให้) */
+function nbPayload(r, i) {
+  const total = r.total != null ? Number(r.total) : null;
+  const qty = r.quantity != null && r.quantity > 0 ? Number(r.quantity) : null;
+  const unit = r.unitPrice != null ? Number(r.unitPrice) : null;
+  const name = [r.jobDetail, r.size ? `(${r.size})` : ''].filter(Boolean).join(' ').slice(0, 200) || 'งานจากสมุด';
+  const consistent = qty != null && unit != null && total != null && Math.abs(qty * unit - total) <= 0.5;
+  const item = consistent
+    ? { item_name: name, quantity: qty, unit_price: unit }
+    : { item_name: name, quantity: 1, unit_price: total != null ? total : (qty != null && unit != null ? qty * unit : 0) };
+  const who = (r.organization || r.customerName || '').trim();
+  const contact = r.organization && r.customerName ? `ผู้ติดต่อ: ${r.customerName}` : '';
+  const note = [contact, r.project ? `โครงการ: ${r.project}` : '', 'บันทึกจากสมุดจด']
+    .filter(Boolean).join('\n').slice(0, 500);
+  const chargeAmt = total != null ? total : item.quantity * item.unit_price;
+  return {
+    jobName: (r.jobDetail || r.project || 'งานจากสมุด').slice(0, 200),
+    customerName: who || null,
+    jobDate: $('#nb-date').value,
+    dueDate: null,
+    items: [item],
+    customerTotal: total,
+    paidAmount: Math.min(Math.max(Number(r.paidAmount) || 0, 0), chargeAmt),
+    payMethod: r.onAccount ? 'account' : (r.payMethod || null),
+    note,
+    clientRef: `nbook-${nbScanId}-${i}`,
+  };
+}
+$('#nb-save').addEventListener('click', async () => {
+  const todo = nbRows.map((r, i) => ({ r, i })).filter((x) => x.r.on);
+  if (!todo.length) return;
+  if (!$('#nb-date').value) return toast('ใส่วันที่ของหน้านี้ก่อนนะคะ', true);
+  const btn = $('#nb-save');
+  btn.disabled = true;
+  let done = 0;
+  const failed = [];
+  for (const { r, i } of todo) {
+    btn.textContent = `⏳ กำลังบันทึก ${done + 1}/${todo.length}…`;
+    try {
+      const out = await api('/jobs', { method: 'POST', body: JSON.stringify(nbPayload(r, i)) });
+      const job = out.job || {};
+      if (r.pickedUp && job.id && !out.duplicate) {
+        const paidFull = Number(job.paid_amount) >= Number(job.total) - 0.009;
+        await api(`/jobs/${job.id}/state`, { method: 'POST', body: JSON.stringify({ state: paidFull ? 'done' : 'owed' }) });
+      }
+      r.on = false;
+      done += 1;
+    } catch (err) {
+      failed.push(`แถว ${r.no}: ${err.message}`);
+    }
+  }
+  btn.textContent = '✅ ยืนยัน บันทึกเข้าระบบ';
+  await loadJobs();
+  loadPayStates();
+  loadLedger();
+  if (failed.length) {
+    nbPaintRows();
+    toast(`บันทึกแล้ว ${done} งาน · ไม่สำเร็จ ${failed.length} (${failed[0]}) — แถวที่ค้างยังอยู่ กดยืนยันซ้ำได้`, true);
+  } else {
+    $('#nbscan').hidden = true;
+    toast(`บันทึกจากสมุดแล้ว ${done} งาน 💜`);
+  }
 });
 
 /* ── โหลด ── */
