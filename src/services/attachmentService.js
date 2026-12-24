@@ -72,7 +72,7 @@ export async function countAttachments(jobId) {
 export async function listJobImages(jobId, client = supabase) {
   const { data, error } = await client
     .from('attachments')
-    .select('id, file_url, file_type, created_at')
+    .select('id, file_url, file_type, created_at, hide_from_customer')
     .eq('job_id', jobId)
     .in('file_type', ['image/jpeg', 'image/png'])
     .order('created_at', { ascending: true })
@@ -94,6 +94,8 @@ export async function listImagesForJobs(jobIds, limit = 12, client = supabase) {
     .select('id, job_id, file_url, file_type, created_at')
     .in('job_id', ids)
     .in('file_type', ['image/jpeg', 'image/png'])
+    // ร้านกดซ่อนรูปไหนไว้ รูปนั้นไม่ขึ้นในใบที่ลูกค้าเปิด (24 ธ.ค. 69) · ค่าตั้งต้นแสดงทุกรูป
+    .eq('hide_from_customer', false)
     .order('created_at', { ascending: true })
     .limit(limit);
   if (error) {
@@ -123,6 +125,23 @@ export async function readJobImage(jobId, attachmentId, client = supabase) {
   const { data: blob, error: dlErr } = await client.storage.from(STORAGE_BUCKET).download(path);
   if (dlErr || !blob) return null;
   return { buffer: Buffer.from(await blob.arrayBuffer()), fileType: row.file_type };
+}
+
+/* ปุ่ม แสดง/ซ่อน รูปในใบของลูกค้า — เฉพาะแถวของงานนั้น (เรียกหลังเช็กแล้วว่างานเป็นของคนที่ล็อกอิน)
+ * ซ่อน = รูปไม่ขึ้นในใบแจ้งยอด/ใบเสร็จ/รูปที่บันทึกให้ลูกค้า ร้านยังเห็นและเก็บไว้ในงานตามเดิม */
+export async function setImageHidden(jobId, attachmentId, hidden, client = supabase) {
+  const { data, error } = await client
+    .from('attachments')
+    .update({ hide_from_customer: Boolean(hidden) })
+    .eq('job_id', jobId)
+    .eq('id', attachmentId)
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    console.error('[attachmentService] set hidden failed:', error.message);
+    return false;
+  }
+  return Boolean(data);
 }
 
 /* ลบรูปที่แนบผิด (ร้านขอแนบไฟล์จากหน้าเว็บ 8 ธ.ค. 69 — แนบได้ก็ต้องลบที่แนบพลาดได้)

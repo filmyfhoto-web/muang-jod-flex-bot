@@ -25,7 +25,7 @@ import { parseNaturalJob } from '../utils/nlParser.js';
 import { splitDump, looksLikeDump } from '../utils/dumpSplit.js';
 import { makeDraft } from '../utils/jobDraft.js';
 import { extractDueDate } from '../utils/thaiDate.js';
-import { saveAttachment, deleteAttachment, listJobImages, signedImageUrl } from '../services/attachmentService.js';
+import { saveAttachment, deleteAttachment, setImageHidden, listJobImages, signedImageUrl } from '../services/attachmentService.js';
 import { push } from '../services/lineService.js';
 import { sendJobToChat } from '../services/chatBridge.js';
 import { receiptFlex } from '../flex/receiptFlex.js';
@@ -803,7 +803,7 @@ export function createApiRouter(deps = {}) {
       const images = [];
       for (const a of rows) {
         const url = await signImage(a.file_url);
-        if (url) images.push({ id: a.id, url, at: a.created_at || null });
+        if (url) images.push({ id: a.id, url, at: a.created_at || null, hidden: Boolean(a.hide_from_customer) });
       }
       res.json({ images });
     } catch (err) {
@@ -824,7 +824,23 @@ export function createApiRouter(deps = {}) {
       const row = await attach(req.profile.id, job, { messageId: null, buffer: file.buffer, fileType: file.fileType });
       const url = await signImage(row.file_url);
       logger.info('api.attachment_added', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
-      res.status(201).json({ image: { id: row.id, url, at: row.created_at || null } });
+      res.status(201).json({ image: { id: row.id, url, at: row.created_at || null, hidden: false } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* แสดง/ซ่อนรูปในใบของลูกค้า (24 ธ.ค. 69: "มีปุ่มแสดงและไม่แสดง บางคนเราไม่ได้อยากให้เห็น")
+   * body {hidden: true|false} — เจ้าของร้านเท่านั้น (PATCH เส้นนี้ไม่อยู่ใน MEMBER_API โดยตั้งใจ) */
+  router.patch('/jobs/:id/attachments/:attId', async (req, res, next) => {
+    try {
+      if (typeof req.body?.hidden !== 'boolean') return res.status(400).json({ error: 'invalid' });
+      const job = await findJob(req.profile.id, req.params.id);
+      if (!job) return res.status(404).json({ error: 'not_found' });
+      const done = await (deps.setImageHidden || setImageHidden)(job.id, req.params.attId, req.body.hidden);
+      if (!done) return res.status(404).json({ error: 'not_found' });
+      logger.info('api.attachment_visibility', { user: maskUserId(req.profile.line_user_id), jobId: job.id, hidden: req.body.hidden });
+      res.json({ ok: true, hidden: req.body.hidden });
     } catch (err) {
       next(err);
     }

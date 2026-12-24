@@ -109,6 +109,8 @@ test('ทีม: /api ของสมาชิกเปิดเท่าที�
   const no = [
     // ลบรูปที่แนบแล้วเป็นของเจ้าของร้าน (ทำลายของ) — สมาชิกถูกปัด
     ['DELETE', '/jobs/abc/attachments/att-1'],
+    // แสดง/ซ่อนรูปในใบลูกค้า (24 ธ.ค. 69) เป็นการตัดสินใจของเจ้าของร้าน
+    ['PATCH', '/jobs/abc/attachments/att-1'],
     ['GET', '/jobs'], ['GET', '/dashboard'], ['GET', '/ledger'], ['GET', '/book'],
     ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'],
     ['POST', '/jobs/abc/state'], ['POST', '/jobs/abc/stage'], ['POST', '/jobs/abc/status'],
