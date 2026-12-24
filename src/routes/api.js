@@ -35,6 +35,9 @@ import { mintTicket } from '../utils/mockupTicket.js';
 import { createBill, getBillById, resyncBillFromJobs } from '../services/billService.js';
 import { derivePaymentFields, paidAtPatch } from '../utils/payment.js';
 import { pickupPatch, jobState, stagePatch, jobStage, JOB_STAGES, statusPatch, jobStatus } from '../utils/jobState.js';
+import { readNotebookPage } from '../services/notebookScan.js';
+import { visionEnabled } from '../services/visionService.js';
+import { recordAiUsage } from '../services/aiUsageService.js';
 import { gameJob, gameStatusOf, workPatch } from '../utils/gameBridge.js';
 import { findTeamFor } from '../services/teamService.js';
 import { memberApiAllowed, stripMemberPatch } from '../utils/teamGate.js';
@@ -291,7 +294,7 @@ export function createApiRouter(deps = {}) {
   // Everything is small JSON except the routes that carry a photo.
   router.use((req, res, next) =>
     (req.method === 'POST'
-      && (req.path === '/jobs' || req.path === '/chat/messages' || /^\/jobs\/[^/]+\/attachments$/.test(req.path))
+      && (req.path === '/jobs' || req.path === '/chat/messages' || req.path === '/notebook/scan' || /^\/jobs\/[^/]+\/attachments$/.test(req.path))
       ? express.json({ limit: '8mb' })
       : req.method === 'PUT' && req.path === '/categories'
         ? express.json({ limit: '256kb' })
@@ -825,6 +828,36 @@ export function createApiRouter(deps = {}) {
       const url = await signImage(row.file_url);
       logger.info('api.attachment_added', { user: maskUserId(req.profile.line_user_id), jobId: job.id });
       res.status(201).json({ image: { id: row.id, url, at: row.created_at || null, hidden: false } });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* สแกนหน้าสมุดจดงานที่เขียนมือ → ร่างรายการ (ร้านขอ 24 ธ.ค. 69) — เจ้าของร้านเท่านั้น
+   * (ไม่อยู่ใน MEMBER_API) · อ่านแล้ว "ไม่บันทึกอะไรเลย" คืนแค่ร่างให้หน้าเว็บโชว์ให้ตรวจ
+   * ค่า AI ลงบัญชีค่าใช้จ่ายเดิม (recordAiUsage kind vision) */
+  router.post('/notebook/scan', async (req, res, next) => {
+    try {
+      const reader = deps.readNotebookPage || readNotebookPage;
+      if (!deps.readNotebookPage && !visionEnabled()) {
+        return res.status(503).json({ error: 'vision_off', message: 'ยังไม่ได้เปิดตัวอ่านรูป (ต้องใส่กุญแจ AI ใน Render ก่อนค่ะ)' });
+      }
+      const file = decodeDataUrl(req.body?.image);
+      if (file.error) return res.status(400).json({ error: 'invalid', message: file.error });
+      const out = await reader(file.buffer, file.fileType, {
+        onUsage: (u) => (deps.recordAiUsage || recordAiUsage)(req.profile.id, { kind: 'vision', ...u }),
+      });
+      if (out.error) {
+        const msg = {
+          unsupported: 'อ่านได้เฉพาะรูป JPG หรือ PNG ค่ะ',
+          too_big: 'รูปใหญ่เกินไป ลองถ่ายใหม่ให้เล็กลงนิดนึงนะคะ',
+          unavailable: 'ตัวอ่านรูปยังไม่ตอบ ลองใหม่อีกครั้งนะคะ',
+          unreadable: 'อ่านรูปนี้ไม่สำเร็จ ลองถ่ายใหม่ให้ตรงและสว่างขึ้นนะคะ',
+        }[out.error] || 'อ่านรูปไม่สำเร็จค่ะ';
+        return res.status(422).json({ error: out.error, message: msg });
+      }
+      logger.info('api.notebook_scanned', { user: maskUserId(req.profile.line_user_id), rows: out.page.rows.length });
+      res.json({ page: out.page });
     } catch (err) {
       next(err);
     }
