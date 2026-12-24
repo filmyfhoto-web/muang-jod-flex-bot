@@ -309,3 +309,18 @@ test('ตาราง: เลขที่คิดไว้ตอนจดโช
   assert.ok(page.includes('&from=${encodeURIComponent(j.id)}'));
   assert.ok(page.includes('paintJmCalc(d, j);'));
 });
+
+test('ตารางงานเรียงตามวันที่รับ (ร้านถาม 24 ธ.ค. 69 "ทำไมไม่เรียงวันที่") · แตะหัวคอลัมน์สลับ · ไม่มีวันที่ไปท้าย', () => {
+  const page = readFileSync(new URL('../public/liff/sheet/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('id="th-date"'));
+  assert.ok(page.includes('}).sort(byReceived);'));
+  // เอาฟังก์ชันเรียงมารันจริง: เก่า→ใหม่ เลขงานตามในวันเดียวกัน ไม่มีวันที่ไปท้าย
+  const src = page.slice(page.indexOf('function byReceived'), page.indexOf('function paintDateArrow'));
+  const make = (dir) => new Function('dateSort', `${src}; return byReceived;`)(dir);
+  const rows = [
+    { no: 'B', received: '2026-12-15' }, { no: 'X', received: '' }, { no: 'A', received: '2026-12-15' },
+    { no: 'C', received: '2026-11-29' }, { no: 'D', received: '2026-12-20' },
+  ];
+  assert.deepEqual([...rows].sort(make('asc')).map((r) => r.no), ['C', 'A', 'B', 'D', 'X']);
+  assert.deepEqual([...rows].sort(make('desc')).map((r) => r.no), ['D', 'B', 'A', 'C', 'X']);
+});
