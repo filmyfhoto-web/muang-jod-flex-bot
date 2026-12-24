@@ -283,6 +283,11 @@ test('ตาราง: 📎 รูปงานในโมดัลจัดก�
   assert.ok(page.includes("api('/jobs/' + encodeURIComponent(id) + '/images')"));
   assert.ok(page.includes("'/attachments', {\n        method: 'POST'") || page.includes("+ '/attachments', {"), 'แนบผ่าน POST /jobs/:id/attachments');
   assert.ok(page.includes("'/attachments/' + encodeURIComponent(del.dataset.ximg), { method: 'DELETE' }"));
+  // ปุ่มแสดง/ซ่อนรูปในใบลูกค้า (24 ธ.ค. 69): ใต้ภาพย่อแต่ละรูป สลับด้วย PATCH {hidden}
+  assert.ok(page.includes('data-vimg='));
+  assert.ok(page.includes("method: 'PATCH', body: JSON.stringify({ hidden: next })"));
+  assert.ok(page.includes("im.hidden ? '🙈 ซ่อน' : '👁 แสดง'"));
+  assert.ok(page.includes('.mi.is-hidden img'), 'รูปที่ซ่อนจางลงให้เห็นว่าซ่อนอยู่');
   // ย่อในเครื่องก่อนส่ง + ลบเป็นของเจ้าของร้าน (ฝั่งสมาชิกซ่อนปุ่ม)
   assert.ok(page.includes("canvas.toDataURL('image/jpeg', 0.82)"));
   assert.ok(page.includes('.member .mimgs .mi-del { display: none; }'));

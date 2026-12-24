@@ -320,3 +320,31 @@ test('ลบรูปที่แนบพลาด: ลบได้เฉพา
   const miss = await del('att-ghost');
   assert.equal(miss.status, 404);
 });
+
+test('แสดง/ซ่อนรูปในใบลูกค้า: PATCH {hidden} เฉพาะรูปของงานนั้น · ค่าไม่ใช่ boolean = 400 · ไม่มีรูป = 404', async (t) => {
+  const calls = [];
+  const s = await serve({
+    getJobById: async () => ({ id: 'job-9', job_number: 'MJ-0009' }),
+    setImageHidden: async (jobId, attId, hidden) => {
+      calls.push({ jobId, attId, hidden });
+      return attId === 'att-1';
+    },
+  });
+  t.after(() => s.close());
+  const patch = async (attId, body) => {
+    const res = await fetch(`${s.base}/api/jobs/job-9/attachments/${attId}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+  const hide = await patch('att-1', { hidden: true });
+  assert.equal(hide.status, 200);
+  assert.equal(hide.body.hidden, true);
+  assert.deepEqual(calls[0], { jobId: 'job-9', attId: 'att-1', hidden: true });
+  const show = await patch('att-1', { hidden: false });
+  assert.equal(show.body.hidden, false);
+  assert.equal((await patch('att-1', { hidden: 'yes' })).status, 400);
+  assert.equal((await patch('att-ghost', { hidden: true })).status, 404);
+});

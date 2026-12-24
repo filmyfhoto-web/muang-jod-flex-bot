@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderReceiptHtml, MAX_BILL_IMAGES } from '../src/routes/receipt.js';
-import { listImagesForJobs } from '../src/services/attachmentService.js';
+import { listImagesForJobs, setImageHidden } from '../src/services/attachmentService.js';
 
 /* ร้านขอ (23 ธ.ค. 69): "ต้องการให้แสดงรูปที่แนบไปด้วย ใบแจ้งอยู่ฝั่งซ้าย รูปอยู่ฝั่งขวา"
  * หน้าใบแจ้งยอด/ใบเสร็จที่ลูกค้าเปิด โชว์รูปที่แนบกับงานในใบนั้นไว้ข้างใบ */
@@ -82,6 +82,9 @@ function fakeClient(rows, { failQuery = false } = {}) {
   const chain = {
     select: () => chain,
     in: (col, vals) => { (calls.in = calls.in || []).push([col, vals]); return chain; },
+    eq: (col, val) => { (calls.eq = calls.eq || []).push([col, val]); return chain; },
+    update: (v) => { calls.update = v; return chain; },
+    maybeSingle: async () => ({ data: calls.noRow ? null : { id: 'a1' }, error: null }),
     order: () => chain,
     limit: (n) => { calls.limit = n; return chain; },
     then: (res) => res(failQuery ? { data: null, error: { message: 'boom' } } : { data: rows, error: null }),
@@ -101,6 +104,8 @@ test('listImagesForJobs: ถามเฉพาะรูป jpg/png ของง�
   assert.deepEqual(f.calls.in[0], ['job_id', ['j1', 'j2']]);
   assert.deepEqual(f.calls.in[1], ['file_type', ['image/jpeg', 'image/png']]);
   assert.equal(f.calls.limit, 12);
+  // รูปที่ร้านกดซ่อนไว้ไม่ขึ้นในใบลูกค้า (24 ธ.ค. 69) — กรองที่ฐานข้อมูลเลย ไม่ใช่ซ่อนด้วย CSS
+  assert.deepEqual(f.calls.eq, [['hide_from_customer', false]]);
   assert.deepEqual(got.map((g) => g.id), ['a1', 'a2']);
   assert.equal(got[0].url, IMG1);
   assert.equal(got[1].url, 'https://signed/u1/j1/c.png');
@@ -126,4 +131,15 @@ test('รูปที่บันทึกเป็นรูป (สลิป/A5
   assert.match(html, /Math\.round\(W \* 1\.4142\)/);
   // ไม่มีรูป → photos ว่าง ไม่ทำให้ใบเปลี่ยน
   assert.ok(renderReceiptHtml({ ...bill, share_token: 'tok123' }, {}, { images: [] }).includes('"photos":[]'));
+});
+
+test('setImageHidden: สลับ hide_from_customer เฉพาะแถวของงานนั้น · ไม่เจอแถว → false', async () => {
+  const f = fakeClient([]);
+  assert.equal(await setImageHidden('j1', 'a1', true, f.client), true);
+  assert.deepEqual(f.calls.update, { hide_from_customer: true });
+  assert.deepEqual(f.calls.eq, [['job_id', 'j1'], ['id', 'a1']]);
+  const g = fakeClient([]);
+  g.calls.noRow = true;
+  assert.equal(await setImageHidden('j1', 'zz', false, g.client), false);
+  assert.deepEqual(g.calls.update, { hide_from_customer: false });
 });

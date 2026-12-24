@@ -219,7 +219,7 @@ test('รูปในงาน (หน้าแก้ไขงานในม่
   try {
     const r = await fetch(base + 'job-1/images', { headers: { Authorization: 'Bearer t' } });
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), { images: [{ id: 'a', url: signedUrl, at: '2026-11-23' }] });
+    assert.deepEqual(await r.json(), { images: [{ id: 'a', url: signedUrl, at: '2026-11-23', hidden: false }] });
     assert.equal((await fetch(base + 'job-2/images', { headers: { Authorization: 'Bearer t' } })).status, 404);
   } finally {
     await new Promise((r) => server.close(r));

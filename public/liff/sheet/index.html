@@ -145,6 +145,13 @@
   .jobman .mimgs .mi-del { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px;
     border-radius: 50%; border: 0; background: #B3402F; color: #fff; font-size: 11px; line-height: 20px;
     padding: 0; cursor: pointer; }
+  /* ปุ่มแสดง/ซ่อนรูปในใบลูกค้า (24 ธ.ค. 69) — ใต้ภาพย่อแต่ละรูป: เขียว "ลูกค้าเห็น" / เทา "ซ่อน" */
+  .jobman .mimgs .mi-vis { display: block; width: 100%; margin-top: 4px; padding: 3px 0; border: 0; border-radius: 999px;
+    background: #E3F4EA; color: #1E7A4C; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .jobman .mimgs .mi.is-hidden img { opacity: .38; filter: grayscale(.6); }
+  .jobman .mimgs .mi.is-hidden .mi-vis { background: #ECEEF3; color: #6B7488; }
+  .jobman .mimgs-note { font-size: 11.5px; color: #8A93A6; margin: -2px 0 8px; }
+  .member .mimgs .mi-vis { pointer-events: none; }
   .member .mimgs .mi-del { display: none; } /* ลบรูปเป็นของเจ้าของร้าน — ฝั่งเซิร์ฟเวอร์กันซ้ำอีกชั้น */
   .jobman .mimgs .mi-none { font-size: 12.5px; color: #8A93A6; }
   .jobman .mattach button { border: 1.5px dashed #35486E; border-radius: 10px; background: #fff;
@@ -370,6 +377,7 @@
     <div id="jm-attwrap">
       <div class="mstep">📎 รูปงาน (แตะรูปดูเต็มจอ)</div>
       <div class="mimgs" id="jm-imgs"></div>
+      <div class="mimgs-note">👁 แสดง = ลูกค้าเห็นรูปนี้ในใบ · 🙈 ซ่อน = ไม่ขึ้นในใบ (แตะปุ่มใต้รูปเพื่อสลับ)</div>
       <div class="mattach">
         <input id="jm-file" type="file" accept="image/*" multiple hidden />
         <button type="button" id="jm-attach">📎 แนบรูปงาน</button>
@@ -1164,8 +1172,9 @@ function paintJmImages() {
   $('#jm-imgs').innerHTML = !list
     ? '<span class="mi-none">กำลังโหลดรูป…</span>'
     : list.length
-      ? list.map((im) => `<span class="mi"><img src="${esc(im.url)}" alt="รูปงาน" data-view="${esc(im.url)}" loading="lazy" />`
-          + `<button type="button" class="mi-del" data-ximg="${esc(im.id)}" title="ลบรูปนี้ออกจากงาน">✕</button></span>`).join('')
+      ? list.map((im) => `<span class="mi${im.hidden ? ' is-hidden' : ''}"><img src="${esc(im.url)}" alt="รูปงาน" data-view="${esc(im.url)}" loading="lazy" />`
+          + `<button type="button" class="mi-del" data-ximg="${esc(im.id)}" title="ลบรูปนี้ออกจากงาน">✕</button>`
+          + `<button type="button" class="mi-vis" data-vimg="${esc(im.id)}" title="แตะเพื่อสลับ: แสดง / ซ่อน ในใบของลูกค้า">${im.hidden ? '🙈 ซ่อน' : '👁 แสดง'}</button></span>`).join('')
       : '<span class="mi-none">ยังไม่มีรูปแนบ — แนบรูปแบบ/ตัวอย่างงานเก็บไว้กับใบได้เลยค่ะ</span>';
 }
 // ย่อรูปในเครื่องก่อนส่ง (ก้อนเดียวกับหน้าจด): รูปกล้อง 4–8 MB เหลือ ~200–400 KB
@@ -1215,6 +1224,24 @@ $('#jm-file').addEventListener('change', async () => {
   if (ok) toast(`แนบรูปเข้างานแล้ว ${ok} รูปค่ะ`);
 });
 $('#jm-imgs').addEventListener('click', async (e) => {
+  const vis = e.target.closest('[data-vimg]');
+  if (vis) {
+    const list = jmImgs.get(jmJob) || [];
+    const im = list.find((x) => x.id === vis.dataset.vimg);
+    if (!im) return;
+    const next = !im.hidden;
+    try {
+      await api('/jobs/' + encodeURIComponent(jmJob) + '/attachments/' + encodeURIComponent(im.id), {
+        method: 'PATCH', body: JSON.stringify({ hidden: next }),
+      });
+      im.hidden = next;
+      paintJmImages();
+      toast(next ? 'ซ่อนรูปนี้จากใบลูกค้าแล้วค่ะ' : 'รูปนี้จะแสดงในใบลูกค้าค่ะ');
+    } catch (err) {
+      toast(err.message || 'สลับไม่สำเร็จค่ะ ลองใหม่อีกครั้งนะคะ', true);
+    }
+    return;
+  }
   const del = e.target.closest('[data-ximg]');
   if (del) {
     if (!confirm('ลบรูปนี้ออกจากงานเลยนะคะ?')) return;
