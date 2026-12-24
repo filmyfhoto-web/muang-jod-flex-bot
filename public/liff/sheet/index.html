@@ -150,6 +150,7 @@
     background: #E3F4EA; color: #1E7A4C; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
   .jobman .mimgs .mi.is-hidden img { opacity: .38; filter: grayscale(.6); }
   .jobman .mimgs .mi.is-hidden .mi-vis { background: #ECEEF3; color: #6B7488; }
+  #tab-jobs th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
   .jobman .mimgs-note { font-size: 11.5px; color: #8A93A6; margin: -2px 0 8px; }
   .member .mimgs .mi-vis { pointer-events: none; }
   .member .mimgs .mi-del { display: none; } /* ลบรูปเป็นของเจ้าของร้าน — ฝั่งเซิร์ฟเวอร์กันซ้ำอีกชั้น */
@@ -340,7 +341,7 @@
         <table id="grid">
           <thead>
             <tr>
-              <th>เลขงาน</th><th>วันที่รับ</th><th>ลูกค้า · เบอร์</th><th>ชื่องาน</th>
+              <th>เลขงาน</th><th id="th-date" class="sortable" title="แตะเพื่อสลับเรียงเก่า→ใหม่ / ใหม่→เก่า">วันที่รับ <span id="th-date-arrow"></span></th><th>ลูกค้า · เบอร์</th><th>ชื่องาน</th>
               <th>นัดส่ง · รับแบบ</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไข</th>
             </tr>
           </thead>
@@ -648,6 +649,25 @@ function paintTabCounts() {
   $('#tabb-cash').textContent = `💵 งานจ่ายสด${paid ? ` (${paid})` : ''}`;
 }
 
+/* เรียงตามวันที่รับ (ร้านถาม 24 ธ.ค. 69 "ทำไมไม่เรียงวันที่") — เดิมตารางเรียงตามวันนัดส่งแบบคิวงาน
+ * ทำให้คอลัมน์วันที่รับดูสลับไปมา · ตอนนี้ค่าตั้งต้นเก่า→ใหม่ (เหมือนสมุด) เลขงานเรียงต่อกันในวันเดียวกัน
+ * แตะหัวคอลัมน์ "วันที่รับ" เพื่อสลับ · จำค่าที่เลือกไว้ในเครื่อง */
+const DATESORT_KEY = 'mj-sheet-datesort';
+let dateSort = 'asc';
+try { if (localStorage.getItem(DATESORT_KEY) === 'desc') dateSort = 'desc'; } catch { /* ใช้ค่าตั้งต้น */ }
+function byReceived(a, b) {
+  const da = a.received || '', db = b.received || '';
+  if (da !== db) {
+    if (!da) return 1; // ไม่มีวันที่ไปท้ายเสมอ
+    if (!db) return -1;
+    return (da < db ? -1 : 1) * (dateSort === 'desc' ? -1 : 1);
+  }
+  return String(a.no || '').localeCompare(String(b.no || '')) * (dateSort === 'desc' ? -1 : 1);
+}
+function paintDateArrow() {
+  const el = document.getElementById('th-date-arrow');
+  if (el) el.textContent = dateSort === 'desc' ? '▼' : '▲';
+}
 function visibleJobs() {
   const q = $('#q').value.trim().toLowerCase();
   return jobs.filter((j) => {
@@ -656,7 +676,7 @@ function visibleJobs() {
     if (custFilter && j.customer !== custFilter) return false;
     if (!q) return true;
     return `${j.no} ${j.customer} ${j.title}`.toLowerCase().includes(q);
-  });
+  }).sort(byReceived);
 }
 
 function paintStats() {
@@ -684,6 +704,7 @@ async function loadLedger() {
 }
 
 function paintJobs() {
+  paintDateArrow();
   const list = visibleJobs();
   $('#rows').innerHTML = NEW_ROW + list.map(rowHtml).join('');
   paintTabCounts();
@@ -700,6 +721,12 @@ function paintCustomers() {
       <td><button type="button" class="see" data-name="${esc(c.name)}">ดูงาน →</button></td></tr>`).join('');
   $('#cust-empty').hidden = customers.length > 0;
 }
+
+document.getElementById('th-date').addEventListener('click', () => {
+  dateSort = dateSort === 'asc' ? 'desc' : 'asc';
+  try { localStorage.setItem(DATESORT_KEY, dateSort); } catch { /* ไม่เป็นไร */ }
+  paintJobs();
+});
 
 /* ── โหลด ── */
 async function loadJobs() {
