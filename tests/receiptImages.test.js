@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderReceiptHtml } from '../src/routes/receipt.js';
+import { renderReceiptHtml, MAX_BILL_IMAGES } from '../src/routes/receipt.js';
 import { listImagesForJobs } from '../src/services/attachmentService.js';
 
 /* ร้านขอ (23 ธ.ค. 69): "ต้องการให้แสดงรูปที่แนบไปด้วย ใบแจ้งอยู่ฝั่งซ้าย รูปอยู่ฝั่งขวา"
@@ -30,13 +30,30 @@ test('มีรูปแนบ → ใบอยู่ซ้าย (มาก่�
   assert.ok(html.includes('รวมทั้งสิ้น') && html.includes('MJ-B-20261223-0003'));
   // จอแคบรูปลงใต้ใบ (flex-wrap) · พิมพ์ซ่อนรูป
   assert.match(html, /\.layout\{display:flex;flex-wrap:wrap/);
-  // พิมพ์ลงกระดาษ: ใบซ้าย รูปเล็กขวา (ร้านขอ "เล็ก ๆ หน่อย ให้หน้าที่จะปริ้น") ไม่ซ่อนรูปแล้ว
+  // พิมพ์ลงกระดาษ: ใบซ้าย รูปย่อขวา (ร้านขอ "เล็ก ๆ") ไม่ซ่อนรูป
   assert.ok(!/@media print\{\.gallery\{display:none\}/.test(html));
   assert.match(html, /@media print\{[^}]*\.layout\{display:flex;flex-wrap:nowrap/);
-  assert.match(html, /\.gallery\{flex:0 0 28%/);
-  assert.match(html, /\.gallery a:nth-of-type\(n\+3\)\{display:none\}/);
-  // รูปสองรูปแรกโหลดทันที (ไม่ lazy) กันหน้าพิมพ์ออกมาไม่มีรูป
-  assert.ok(!/<img src="[^"]*IMG1[^>]*loading="lazy"/.test(html.replace(IMG1, 'IMG1')));
+  assert.match(html, /\.gallery\{flex:0 0 30%/);
+  assert.ok(html.includes('<div class="gal" data-n="2">'), 'จัดช่องอัตโนมัติตามจำนวนรูป');
+});
+
+test('ไม่เกิน 5 รูป และจัดช่องอัตโนมัติตามจำนวน (ร้านสั่ง 24 ธ.ค. 69: รูปเล็กพอให้เห็นว่างานไหน)', () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://ok.example/${i + 1}.jpg` }));
+  for (const n of [1, 2, 3, 4, 5]) {
+    const html = renderReceiptHtml(bill, {}, { images: mk(n) });
+    assert.ok(html.includes(`<div class="gal" data-n="${n}">`), `n=${n}`);
+    assert.equal((html.match(/<img src="https:\/\/ok\.example\//g) || []).length, n);
+  }
+  // 8 รูป → โชว์แค่ 5 รูปแรก (ตามลำดับที่แนบ) ไม่มีรูปที่ 6+
+  const html8 = renderReceiptHtml(bill, {}, { images: mk(8) });
+  assert.ok(html8.includes('<div class="gal" data-n="5">'));
+  assert.ok(html8.includes('ok.example/5.jpg') && !html8.includes('ok.example/6.jpg'));
+  assert.equal(MAX_BILL_IMAGES, 5);
+  // CSS จัดช่อง: 1 รูปช่องเดียวเล็ก · 2/4 สองคอลัมน์ · 3/5 สามคอลัมน์ (แถวล่างของ 5 อยู่กึ่งกลาง) · ภาพย่อ 3:4
+  assert.match(html8, /\.gal\[data-n="1"\]\{grid-template-columns:minmax\(0,150px\)\}/);
+  assert.match(html8, /\.gal\[data-n="3"\],\.gal\[data-n="5"\]\{grid-template-columns:repeat\(6,1fr\)\}/);
+  assert.match(html8, /aspect-ratio:3\/4/);
+  assert.ok(!/@media print\{[^}]*nth-of-type\(n\+3\)/.test(html8), 'พิมพ์ครบทุกรูป (ไม่เกิน 5) ไม่ตัดเหลือ 2 แล้ว');
 });
 
 test('ไม่มีรูปแนบ → ไม่มีกล่องรูปเลย หน้าเหมือนเดิม', () => {

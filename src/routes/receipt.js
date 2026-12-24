@@ -588,10 +588,14 @@ export function receiptData(bill, shop = {}, shopView = false, qrUrl = null) {
   };
 }
 
+// รูปงานที่โชว์ข้างใบได้สูงสุดกี่รูป (ร้านสั่ง 24 ธ.ค. 69)
+export const MAX_BILL_IMAGES = 5;
+
 export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   const jobs = bill.jobs || [];
   // รูปที่แนบกับงานในใบนี้ (ลิงก์เซ็นแล้ว) — แสดงฝั่งขวาของใบ · https เท่านั้น กันลิงก์แปลกปลอม
-  const images = (opts.images || []).filter((im) => im && /^https:\/\//.test(String(im.url || '')));
+  // ไม่เกิน 5 รูป (MAX_BILL_IMAGES) — ร้านสั่ง 24 ธ.ค. 69
+  const images = (opts.images || []).filter((im) => im && /^https:\/\//.test(String(im.url || ''))).slice(0, MAX_BILL_IMAGES);
   const paid = bill.payment_status === 'paid';
   const shopView = Boolean(opts.shopView);
   /* QR รับเงิน ขึ้นเฉพาะใบที่ยังค้างจ่าย
@@ -636,21 +640,27 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
      จอแคบ (มือถือ) รูปลงไปอยู่ใต้ใบ · ไม่มีรูปแนบ = หน้าเดิมเป๊ะ (ใบอยู่กลาง) · ตอนพิมพ์ซ่อนรูป */
   .layout{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-start;max-width:1100px;margin:0 auto}
   .layout>.sheet{flex:1 1 440px;max-width:520px;margin:0}
-  .gallery{flex:1 1 300px;max-width:520px;background:#fff;border-radius:18px;padding:18px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
-  .gallery h2{margin:0 0 12px;font-size:15px;color:var(--purple-dark)}
-  .gallery a{display:block;margin-bottom:12px;border-radius:12px;overflow:hidden;background:var(--purple-soft)}
-  .gallery a:last-child{margin-bottom:0}
-  .gallery img{display:block;width:100%;height:auto}
-  /* [23 ธ.ค. 69] ร้านขอให้ใบที่พิมพ์ออกเครื่องมีรูปด้วย "เล็ก ๆ หน่อย" — ใบซ้าย รูปเล็กขวา (ราว 28% ของหน้า)
-     พิมพ์แค่ 2 รูปแรก ไม่มีกรอบ/หัวข้อ รูปไม่ล้นหน้า */
+  /* [24 ธ.ค. 69] ร้านสั่ง: "รูปไม่ต้องใหญ่ พอให้เห็นเฉย ๆ ว่าเป็นงานไหน · ไม่เกิน 5 รูป · จัดอัตโนมัติ
+     ถ้ามีรูปเดียวหรือไม่ถึง 5" — ภาพย่อ 3:4 เรียงเป็นช่อง: 1 รูป=ช่องเดียว · 2=สองช่อง ·
+     3=สามช่อง · 4=สองแถวสองช่อง · 5=สามช่องบน สองช่องล่าง (กว้างตามจำนวนรูป ไม่ยืดเต็ม) */
+  .gallery{flex:0 1 250px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
+  .gallery h2{margin:0 0 10px;font-size:13.5px;color:var(--purple-dark)}
+  .gal{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
+  .gal[data-n="1"]{grid-template-columns:minmax(0,150px)}
+  .gal[data-n="3"],.gal[data-n="5"]{grid-template-columns:repeat(6,1fr)}
+  .gal[data-n="3"] a{grid-column:span 2}
+  .gal[data-n="5"] a{grid-column:span 2}
+  .gal[data-n="5"] a:nth-child(4){grid-column:2/span 2}
+  .gal[data-n="5"] a:nth-child(5){grid-column:4/span 2}
+  .gallery a{display:block;border-radius:8px;overflow:hidden;background:var(--purple-soft);aspect-ratio:3/4}
+  .gallery img{display:block;width:100%;height:100%;object-fit:contain}
+  /* พิมพ์ลงกระดาษ (A4/A5): ใบซ้าย รูปย่อขวา ไม่มีกรอบ/หัวข้อ — ขนาดย่อเดียวกับบนจอ */
   @media print{
     .layout{display:flex;flex-wrap:nowrap;gap:5mm;max-width:none;align-items:flex-start}
     .layout>.sheet{flex:1 1 auto;min-width:0;max-width:none}
-    .gallery{flex:0 0 28%;max-width:none;padding:0;border-radius:0;box-shadow:none;background:none}
+    .gallery{flex:0 0 30%;padding:0;border-radius:0;box-shadow:none;background:none}
     .gallery h2{display:none}
-    .gallery a{margin-bottom:4mm;border-radius:0;background:none;break-inside:avoid}
-    .gallery a:nth-of-type(n+3){display:none}
-    .gallery img{max-height:70mm;object-fit:contain;object-position:top}
+    .gallery a{break-inside:avoid}
   }
   .head{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px}
   .mark{width:46px;height:46px;border-radius:50%;background:${paid ? 'var(--purple)' : '#e8833a'};color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
@@ -845,12 +855,14 @@ ${
   images.length
     ? `  <aside class="gallery" id="gallery" aria-label="รูปงานที่แนบ">
     <h2>🖼️ รูปงาน</h2>
+    <div class="gal" data-n="${images.length}">
 ${images
   .map(
     (im, i) =>
-      `    <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="รูปงาน ${i + 1}"${i < 2 ? '' : ' loading="lazy"'} /></a>`
+      `    <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener"><img src="${escapeHtml(im.url)}" alt="รูปงาน ${i + 1}" /></a>`
   )
   .join('\n')}
+    </div>
   </aside>
 `
     : ''
@@ -913,7 +925,7 @@ router.get('/:token', async (req, res) => {
     // รูปแนบของงานในบิล แสดงข้างใบ — ดึงไม่สำเร็จก็ไม่ทำให้ใบพัง (ไม่มีรูป = หน้าเดิม)
     let images = [];
     try {
-      images = await listImagesForJobs((bill.jobs || []).map((j) => j.id));
+      images = await listImagesForJobs((bill.jobs || []).map((j) => j.id), MAX_BILL_IMAGES);
     } catch (err) {
       logger.warn('receipt.images_failed', { message: err?.message });
     }
