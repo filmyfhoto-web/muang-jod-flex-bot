@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#f5f6f8" />
-<title>ม่วงจดให้ — ใบเสนอราคา</title>
+<title>ม่วงจดให้ — เสนอราคาเบื้องต้น</title>
 <link rel="manifest" href="/app/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
 <style>
@@ -58,6 +58,8 @@
   .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px; padding: 4px 0; border-radius: 10px; }
   .appbar a span { display: block; font-size: 18px; }
   .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 13px; color: var(--accent); }
   .link { background: #E3F3EA; border-radius: 12px; padding: 10px; margin-top: 8px; word-break: break-all; font-size: 13px; }
   .link .lb { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .link .lb .btn { flex: 1; min-width: 120px; padding: 9px; font-size: 14px; }
@@ -75,12 +77,18 @@
 <body>
 <div class="top">
   <a class="homelink" href="/app/home/"><img src="/brand/ui/app-192.png" alt="กลับหน้ารวม" /></a>
-  <div><b>📄 ใบเสนอราคา</b><small>วางราคาที่หามา แก้ตัวเลข บวกกำไร แล้วส่งให้ลูกค้า</small></div>
+  <div><b>📄 เสนอราคาเบื้องต้น</b><small>วางราคาที่หามา แก้ตัวเลข บวกกำไร ส่งให้ลูกค้าดูก่อน (ใบเสนอราคาฉบับจริงทำทีหลัง)</small></div>
 </div>
 
 <main>
   <div class="card">
     <h2>① ข้อมูลใบ</h2>
+    <label class="f">ชื่อร้านที่หัวใบ <span class="own-tag">เลือกเองได้</span>
+      <input id="o-shop" list="o-shops" placeholder="เว้นว่าง = ใช้ชื่อร้านที่ตั้งไว้ในระบบ" /></label>
+    <datalist id="o-shops"></datalist>
+    <div id="o-shopchips" class="chips"></div>
+    <label class="f" id="o-contact-wrap" hidden>เบอร์ / ที่อยู่ ใต้ชื่อร้าน (ถ้ามี)
+      <input id="o-contact" placeholder="เช่น โทร 081-234-5678 · เชียงกลาง น่าน" /></label>
     <label class="f">เรียน (ชื่อลูกค้า / หน่วยงาน)<input id="o-cust" placeholder="เช่น รร.บ้านดอน" /></label>
     <label class="f">เรื่อง<input id="o-subj" placeholder="เช่น เสนอราคาป้ายไวนิลกีฬาสี" /></label>
     <div class="g2">
@@ -141,7 +149,7 @@
   <a href="/app/price/"><span>✏️</span>จด+คิดราคา</a>
   <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
   <a href="/app/quote/"><span>🧾</span>ขอราคา</a>
-  <a class="on" href="/app/offer/"><span>📄</span>เสนอราคา</a>
+  <a class="on" href="/app/offer/"><span>📄</span>เสนอเบื้องต้น</a>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -171,7 +179,7 @@ const autoPrice = (r) => sellFromCost(r.cost, markup() ?? 0, roundMode());
 function saveDraft() {
   try {
     localStorage.setItem(DRAFT, JSON.stringify({
-      rows, editId, cust: $('#o-cust').value, subj: $('#o-subj').value, date: $('#o-date').value, valid: $('#o-valid').value,
+      rows, editId, shop: $('#o-shop').value, contact: $('#o-contact').value, cust: $('#o-cust').value, subj: $('#o-subj').value, date: $('#o-date').value, valid: $('#o-valid').value,
       mk: $('#o-mk').value, round: $('#o-round').value, disc: $('#o-disc').value, note: $('#o-note').value,
     }));
   } catch { /* ไม่เป็นไร */ }
@@ -182,6 +190,7 @@ function loadDraft() {
     if (!d) return;
     rows = Array.isArray(d.rows) ? d.rows : [];
     editId = d.editId || null;
+    $('#o-shop').value = d.shop || ''; $('#o-contact').value = d.contact || '';
     $('#o-cust').value = d.cust || ''; $('#o-subj').value = d.subj || ''; $('#o-date').value = d.date || '';
     $('#o-valid').value = d.valid || '7'; $('#o-mk').value = d.mk ?? ''; $('#o-round').value = d.round || 'none';
     $('#o-disc').value = d.disc || ''; $('#o-note').value = d.note || '';
@@ -267,7 +276,7 @@ $('#o-rows').addEventListener('click', (e) => {
   rows.splice(Number(x.dataset.x), 1);
   paintRows();
 });
-for (const id of ['#o-disc', '#o-cust', '#o-subj', '#o-date', '#o-valid', '#o-note']) $(id).addEventListener('input', paintSum);
+for (const id of ['#o-shop', '#o-contact', '#o-disc', '#o-cust', '#o-subj', '#o-date', '#o-valid', '#o-note']) $(id).addEventListener('input', paintSum);
 function applyMarkup(all) {
   for (const r of rows) {
     if (r.cost == null) continue;
@@ -341,6 +350,7 @@ async function api(path, opts = {}) {
 /* ── บันทึก ── */
 function payload() {
   return {
+    shopName: $('#o-shop').value, shopContact: $('#o-contact').value,
     customerName: $('#o-cust').value, subject: $('#o-subj').value, issueDate: $('#o-date').value || undefined,
     validDays: $('#o-valid').value === '' ? 7 : Number($('#o-valid').value),
     discount: $('#o-disc').value === '' ? 0 : Number($('#o-disc').value),
@@ -355,7 +365,7 @@ function showLink(o) {
   box.innerHTML = `<b>✅ บันทึกแล้ว — ยอดสุทธิ ${esc(baht(o.total))}</b><br>${esc(url)}
     <div class="lb"><button type="button" class="btn" id="l-copy">📋 คัดลอกลิงก์</button>
     <button type="button" class="btn alt" id="l-open">👁 เปิดใบ (บันทึกรูป / ปริ้น A4-A5)</button></div>
-    <p class="hint">ส่งลิงก์ให้ลูกค้าได้เลย ลูกค้าไม่เห็นต้นทุนและกำไร · ในใบกด "บันทึกเป็นรูป" เพื่อส่งเป็นรูปในไลน์ หรือกดปริ้น A4 / A5</p>`;
+    <p class="hint">ส่งลิงก์ให้ลูกค้าได้เลย ลูกค้าไม่เห็นต้นทุนและกำไร · ในใบมีข้อความบอกว่าเป็นการเสนอราคาเบื้องต้น ไม่ใช่ฉบับจริง · ในใบกด "บันทึกเป็นรูป" เพื่อส่งเป็นรูปในไลน์ หรือกดปริ้น A4 / A5</p>`;
   $('#l-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้วค่ะ'); } catch { prompt('คัดลอกลิงก์นี้ได้เลยค่ะ', url); }
   };
@@ -373,6 +383,7 @@ $('#o-save').addEventListener('click', async () => {
       ? await api('/offers/' + editId, { method: 'PATCH', body: JSON.stringify(payload()) })
       : await api('/offers', { method: 'POST', body: JSON.stringify(payload()) });
     editId = out.offer.id;
+    rememberShop($('#o-shop').value);
     saveDraft();
     showLink(out.offer);
     toast('บันทึกใบเสนอราคาแล้วค่ะ 💜');
@@ -385,7 +396,8 @@ $('#o-save').addEventListener('click', async () => {
 
 function reset() {
   rows = []; editId = null;
-  for (const id of ['#o-cust', '#o-subj', '#o-disc', '#o-note', '#o-paste']) $(id).value = '';
+  for (const id of ['#o-shop', '#o-contact', '#o-cust', '#o-subj', '#o-disc', '#o-note', '#o-paste']) $(id).value = '';
+  paintShop();
   $('#o-date').value = today();
   $('#o-link').hidden = true;
   paintRows();
@@ -422,6 +434,7 @@ $('#o-old').addEventListener('click', async (e) => {
     try {
       const { offer: o } = await api('/offers/' + b.dataset.open);
       editId = o.id;
+      $('#o-shop').value = o.shopName || ''; $('#o-contact').value = o.shopContact || ''; paintShop();
       $('#o-cust').value = o.customerName || ''; $('#o-subj').value = o.subject || ''; $('#o-date').value = o.issueDate || today();
       $('#o-valid').value = o.validDays ?? 7; $('#o-disc').value = o.discount || ''; $('#o-note').value = o.note || '';
       $('#o-mk').value = o.cost?.markupPct ?? ''; $('#o-round').value = o.cost?.round || 'none';
@@ -439,9 +452,34 @@ $('#o-old').addEventListener('click', async (e) => {
   }
 });
 
+/* ชื่อร้านที่เคยใช้ — จำไว้ในเครื่อง แตะเลือกได้ทันที (ไม่เกิน 8 ชื่อ) */
+const SHOPS = 'mj-offer-shops';
+const shopList = () => { try { return JSON.parse(localStorage.getItem(SHOPS) || '[]').filter(Boolean).slice(0, 8); } catch { return []; } };
+function rememberShop(name) {
+  const n = String(name || '').trim();
+  if (!n) return;
+  try { localStorage.setItem(SHOPS, JSON.stringify([n, ...shopList().filter((x) => x !== n)].slice(0, 8))); } catch {}
+  paintShop();
+}
+function paintShop() {
+  const list = shopList();
+  $('#o-shops').innerHTML = list.map((n) => `<option value="${esc(n)}">`).join('');
+  $('#o-shopchips').innerHTML = list.map((n) => `<button type="button" data-shop="${esc(n)}">${esc(n)}</button>`).join('');
+  $('#o-contact-wrap').hidden = !$('#o-shop').value.trim();
+}
+$('#o-shopchips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-shop]');
+  if (!b) return;
+  $('#o-shop').value = b.dataset.shop;
+  paintShop();
+  paintSum();
+});
+$('#o-shop').addEventListener('input', paintShop);
+
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 loadDraft();
 if (!$('#o-date').value) $('#o-date').value = today();
+paintShop();
 paintRows();
 // โหลดรายการใบเดิมเฉพาะเมื่อรู้ว่าล็อกอินแล้ว (เครื่องจับคู่/ใน LINE) — เปิดมาคิดเลขยังไม่ต้องเด้งไปจับคู่
 let known = /\bLine\//i.test(navigator.userAgent);

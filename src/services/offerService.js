@@ -11,7 +11,7 @@ import { logger } from './logger.js';
  *    ฝั่งลูกค้า (CUSTOMER_COLUMNS) จึงเป็นไปไม่ได้ที่ต้นทุนจะรั่วออกไปกับลิงก์ */
 
 export const MAX_OFFER_ITEMS = 60;
-const CUSTOMER_COLUMNS = 'id, token, user_id, customer_name, subject, issue_date, valid_days, items, discount, total, note, updated_at';
+const CUSTOMER_COLUMNS = 'id, token, user_id, shop_name, shop_contact, customer_name, subject, issue_date, valid_days, items, discount, total, note, updated_at';
 
 const text = (v, max) => {
   const s = String(v ?? '').replace(/[ \t]+/g, ' ').trim();
@@ -62,6 +62,8 @@ export function sanitizeOffer(body = {}) {
 
   return {
     fields: {
+      shop_name: text(body.shopName, 100),
+      shop_contact: text(body.shopContact, 300),
       customer_name: text(body.customerName, 200),
       subject: text(body.subject, 200),
       issue_date: issue,
@@ -80,6 +82,7 @@ export const newOfferToken = () => randomBytes(18).toString('base64url');
 export function offerRow(o = {}) {
   return {
     id: o.id,
+    shopName: o.shop_name || null,
     url: `/o/${o.token}`,
     customerName: o.customer_name || null,
     subject: o.subject || null,

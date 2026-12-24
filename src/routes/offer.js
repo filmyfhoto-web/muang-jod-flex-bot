@@ -7,7 +7,7 @@ import { formatThaiDate } from '../utils/dates.js';
 import { SHEET_CANVAS_JS, SHEET_SHOT_JS, SHEET_SHOT_CSS } from './sheetCanvas.js';
 import { logger } from '../services/logger.js';
 
-/* ใบเสนอราคาที่ลูกค้าเปิดได้ด้วยลิงก์ /o/<token> (ร้านขอ 24 ธ.ค. 69)
+/* เอกสารเสนอราคาเบื้องต้นที่ลูกค้าเปิดได้ด้วยลิงก์ /o/<token> (ร้านขอ 24 ธ.ค. 69)
  * โทเคนคือสิทธิ์ — ถือลิงก์ = อ่านใบนั้นใบเดียว · หน้านี้อ่านเฉพาะคอลัมน์ฝั่งลูกค้า
  * (ไม่มีต้นทุน/กำไรในข้อมูลที่หน้านี้ได้รับเลย — ไม่ใช่มีแล้วซ่อน)
  * ปริ้น A4/A5 จากหน้าจริง · บันทึกเป็นรูปวาดบน canvas เองแบบเดียวกับใบเสร็จ */
@@ -25,14 +25,19 @@ export function validUntil(offer = {}) {
 
 export function offerData(offer, shop = {}) {
   const until = validUntil(offer);
+  // ร้านเลือกชื่อหัวใบเองได้ (24 ธ.ค. 69): ตั้งชื่อเองแล้ว ใช้เฉพาะชื่อ+บรรทัดติดต่อที่พิมพ์ใบนี้
+  // ไม่เอาที่อยู่/เบอร์/เลขภาษีของร้านหลักมาปน (คนละชื่อร้านอาจคนละข้อมูล)
+  const own = Boolean(offer.shop_name);
   return {
-    shop: {
-      name: shop.shop_name || null,
-      phone: shop.phone || null,
-      address: shop.address || null,
-      taxId: shop.tax_id || null,
-      footer: shop.footer_note || null,
-    },
+    shop: own
+      ? { name: offer.shop_name, phone: null, address: offer.shop_contact || null, taxId: null, footer: null }
+      : {
+          name: shop.shop_name || null,
+          phone: shop.phone || null,
+          address: shop.address || null,
+          taxId: shop.tax_id || null,
+          footer: shop.footer_note || null,
+        },
     customer: offer.customer_name || null,
     subject: offer.subject || null,
     date: formatThaiDate(offer.issue_date),
@@ -75,7 +80,7 @@ const OFFER_IMAGE_JS = String.raw`
     if (info) { t(info, M, 13, '400', '#555', W - 2 * M); y += 20; }
     if (go) { ctx.fillStyle = '#ececf0'; ctx.fillRect(M, y - 4, W - 2 * M, 2); }
     y += 30;
-    t('ใบเสนอราคา', M, 30, '700', '#7c3aed');
+    t('เสนอราคาเบื้องต้น', M, 30, '700', '#7c3aed');
     if (go) { font(ctx, '400', 14); ctx.fillStyle = '#555'; textRight(ctx, 'วันที่ ' + d.date, W - M, y); }
     y += 26;
     if (d.customer) { t('เรียน ' + d.customer, M, 16, '700', '#1f2937', W - 2 * M); y += 24; }
@@ -115,6 +120,7 @@ const OFFER_IMAGE_JS = String.raw`
     if (go) { roundRect(ctx, X_QTY - 34, y - 22, W - M - X_QTY + 34, 40, 10, '#7c3aed'); font(ctx, '700', 18); ctx.fillStyle = '#fff'; ctx.fillText('ยอดรวมสุทธิ', X_QTY - 20, y + 4); textRight(ctx, '฿' + baht(d.total), X_AMT - 12, y + 4); }
     y += 46;
     if (d.note) { t('หมายเหตุ: ' + d.note, M, 13, '400', '#555', W - 2 * M); y += 26; }
+    t('เอกสารนี้เป็นการเสนอราคาเบื้องต้นเท่านั้น ไม่ใช่ใบเสนอราคาฉบับจริง — ทางร้านจะจัดทำใบเสนอราคาฉบับจริงให้อีกครั้งก่อนเริ่มงาน', M, 13, '700', '#B3402F', W - 2 * M); y += 30;
     if (d.shop.footer) { t(d.shop.footer, M, 13, '400', '#8e8e93', W - 2 * M); y += 24; }
     return y + 10;
   }
@@ -130,7 +136,7 @@ const OFFER_IMAGE_JS = String.raw`
     paint(ctx, true);
     return c.toDataURL('image/png');
   }
-  MJShot.mount({ draw: draw, button: 'make', title: 'ใบเสนอราคา' });
+  MJShot.mount({ draw: draw, button: 'make', title: 'เสนอราคาเบื้องต้น' });
 
   function printAs(size) {
     document.getElementById('pg').textContent = '@page{size:' + size + ';margin:12mm}';
@@ -160,7 +166,7 @@ export function renderOfferHtml(offer, shop = {}) {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
-<title>ใบเสนอราคา${d.customer ? ' ' + escapeHtml(d.customer) : ''}</title>
+<title>เสนอราคาเบื้องต้น${d.customer ? ' ' + escapeHtml(d.customer) : ''}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -184,12 +190,11 @@ export function renderOfferHtml(offer, shop = {}) {
   .tot div{display:flex;justify-content:space-between;padding:3px 0;color:#555}
   .tot .grand{background:#7c3aed;color:#fff;border-radius:10px;padding:9px 12px;font-weight:700;font-size:18px;margin-top:6px}
   .note{margin-top:14px;color:#555;font-size:14px;white-space:pre-wrap}
-  .sign{display:none;margin-top:46px;justify-content:space-between;gap:30px;font-size:13px;color:#555}
-  .sign div{flex:1;border-top:1px solid #999;text-align:center;padding-top:6px}
+  .prelim{margin-top:16px;padding:10px 12px;border:1.5px dashed #B3402F;border-radius:10px;color:#B3402F;font-weight:700;font-size:13.5px}
   .print{max-width:720px;margin:16px auto 0;display:flex;gap:8px;flex-wrap:wrap}
   .print button{flex:1;min-width:130px;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:700;font-size:15px;background:#fff;color:#1f2937;box-shadow:0 1px 6px rgba(0,0,0,.08)}
   .print #make{background:#7c3aed;color:#fff}
-  @media print{body{background:#fff;padding:0}.doc{box-shadow:none;border-radius:0;max-width:none;padding:0}.print,.shot{display:none}.sign{display:flex}}
+  @media print{body{background:#fff;padding:0}.doc{box-shadow:none;border-radius:0;max-width:none;padding:0}.print,.shot{display:none}}
   body.a5 .doc{font-size:12px}
   ${SHEET_SHOT_CSS}
 </style>
@@ -197,7 +202,7 @@ export function renderOfferHtml(offer, shop = {}) {
 <body>
   <div class="doc">
     ${d.shop.name || letter ? `<div class="shop">${d.shop.name ? `<b>${escapeHtml(d.shop.name)}</b>` : ''}${letter ? `<small>${escapeHtml(letter)}</small>` : ''}</div>` : ''}
-    <div class="head"><h1>ใบเสนอราคา</h1><span class="meta">วันที่ ${escapeHtml(d.date)}</span></div>
+    <div class="head"><h1>เสนอราคาเบื้องต้น</h1><span class="meta">วันที่ ${escapeHtml(d.date)}</span></div>
     ${d.customer ? `<div class="to"><b>เรียน</b> ${escapeHtml(d.customer)}</div>` : ''}
     ${d.subject ? `<div><b>เรื่อง</b> ${escapeHtml(d.subject)}</div>` : ''}
     ${d.until ? `<div class="meta">ราคานี้ใช้ได้ถึง ${escapeHtml(d.until)}</div>` : ''}
@@ -211,7 +216,7 @@ export function renderOfferHtml(offer, shop = {}) {
     </div>
     ${d.note ? `<div class="note">หมายเหตุ: ${escapeHtml(d.note)}</div>` : ''}
     ${d.shop.footer ? `<div class="note">${escapeHtml(d.shop.footer)}</div>` : ''}
-    <div class="sign"><div>ผู้เสนอราคา</div><div>ลูกค้าอนุมัติ / วันที่</div></div>
+    <div class="prelim">เอกสารนี้เป็นการเสนอราคาเบื้องต้นเท่านั้น ไม่ใช่ใบเสนอราคาฉบับจริง — ทางร้านจะจัดทำใบเสนอราคาฉบับจริงให้อีกครั้งก่อนเริ่มงาน</div>
   </div>
   <div class="print">
     <button type="button" id="make">💾 บันทึกเป็นรูป</button>
@@ -220,12 +225,12 @@ export function renderOfferHtml(offer, shop = {}) {
   </div>
   <div class="shot" id="shot" hidden>
     <div class="wrap">
-      <div class="frame" id="shot-frame"><img id="shot-img" alt="ใบเสนอราคา" /></div>
+      <div class="frame" id="shot-frame"><img id="shot-img" alt="เสนอราคาเบื้องต้น" /></div>
       <div class="bar">
         <p id="shot-hint">แตะรูปเพื่อขยาย · แตะค้างไว้เพื่อ “บันทึกรูปภาพ” แล้วส่งให้ลูกค้าในไลน์ได้เลยค่ะ 💜</p>
         <div class="row">
           <button type="button" id="shot-share">📤 ส่ง / บันทึกรูป</button>
-          <a id="shot-dl" hidden download="ใบเสนอราคา.png">⬇️ บันทึกลงเครื่อง</a>
+          <a id="shot-dl" hidden download="เสนอราคาเบื้องต้น.png">⬇️ บันทึกลงเครื่อง</a>
           <button type="button" id="shot-close">ปิด</button>
         </div>
       </div>
