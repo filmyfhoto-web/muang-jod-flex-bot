@@ -110,3 +110,20 @@ test('listImagesForJobs: ฐานข้อมูลล้ม → คืนว�
   const f = fakeClient([], { failQuery: true });
   assert.deepEqual(await listImagesForJobs(['j1'], 12, f.client), []);
 });
+
+test('รูปที่บันทึกเป็นรูป (สลิป/A5/A4) ติดรูปงานไปด้วย ไฟล์เล็ก (ร้านสั่ง 24 ธ.ค. 69)', () => {
+  const imgs = [1, 2, 3].map((i) => ({ id: `a${i}`, url: `https://ok.example/${i}.jpg` }));
+  const html = renderReceiptHtml({ ...bill, share_token: 'tok123' }, {}, { images: imgs });
+  // ข้อมูลที่ canvas ใช้ชี้ไปที่เซิร์ฟเวอร์เราเอง (same-origin) ไม่ใช่ storage ตรง ๆ กัน CORS/taint
+  assert.ok(html.includes('"photos":["/r/tok123/photo/a1","/r/tok123/photo/a2","/r/tok123/photo/a3"]'));
+  assert.ok(!/"photos":\[[^\]]*ok\.example/.test(html), 'ไม่ส่งลิงก์ storage ให้ canvas');
+  // วาดภาพย่อลง canvas · มีรูป → JPEG (ไฟล์เล็ก) · ไม่มี → PNG เหมือนเดิม
+  assert.match(html, /L\.photos/);
+  assert.match(html, /toDataURL\('image\/jpeg', 0\.86\)/);
+  assert.match(html, /toDataURL\('image\/png'\)/);
+  // A5/A4: ปุ่มบันทึกเป็นรูปสัดส่วนกระดาษ (ซ่อนตอนเป็นสลิป)
+  assert.ok(html.includes('id="make-paper" hidden'));
+  assert.match(html, /Math\.round\(W \* 1\.4142\)/);
+  // ไม่มีรูป → photos ว่าง ไม่ทำให้ใบเปลี่ยน
+  assert.ok(renderReceiptHtml({ ...bill, share_token: 'tok123' }, {}, { images: [] }).includes('"photos":[]'));
+});

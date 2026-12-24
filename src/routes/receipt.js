@@ -1,7 +1,7 @@
 import express from 'express';
 import { escapeHtml } from '../utils/html.js';
 import { getBillByToken, isCancelledToken } from '../services/billService.js';
-import { listImagesForJobs } from '../services/attachmentService.js';
+import { listImagesForJobs, readJobImage } from '../services/attachmentService.js';
 import { getShopProfile, hasShopDetails, defaultQrUrl } from '../services/shopService.js';
 import { isShopKey } from '../utils/receiptLink.js';
 import { formatBaht, numText, round2 } from '../utils/currency.js';
@@ -78,6 +78,27 @@ export const RECEIPT_IMAGE_JS = String.raw`
     });
   }
 
+  /* รูปงานบนรูปใบเสร็จ/ใบแจ้งยอด/สลิป (ร้านสั่ง 24 ธ.ค. 69: "ทั้งสลิป ใบเสร็จ ใบแจ้งยอด แนบรูปด้วย
+   * ไม่ว่าขนาดไหน ไฟล์ไม่ต้องใหญ่มา") — ภาพย่อ ไม่เกิน 5 รูป เรียงแถวเดียวกึ่งกลางใต้ยอดชำระ
+   *
+   * โหลดผ่านเซิร์ฟเวอร์เราเอง (/r/<token>/photo/<id>) ไม่ใช่ลิงก์ storage ตรง ๆ — รูปคนละโดเมน
+   * ที่ไม่ได้รับ CORS จะ taint canvas แล้วล้ม toDataURL ทั้งใบ · โหลดไม่ทัน/พัง → ข้ามเงียบ
+   * (ห้ามให้รูปทำใบพัง) */
+  var PH_W = 100, PH_H = 133, PH_GAP = 10, PH_BLOCK = 30 + PH_H + 22;
+  var photoImgs = [];
+  var photoWait = null;
+  if (data.photos && data.photos.length && typeof Image !== 'undefined') {
+    photoWait = Promise.all(data.photos.slice(0, 5).map(function (src) {
+      return new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.onerror = function () { res(null); };
+        setTimeout(function () { res(null); }, 6000);
+        im.src = src;
+      });
+    })).then(function (list) { photoImgs = list.filter(Boolean); });
+  }
+
   // Measure first: the sheet is as tall as its rows, and a canvas has to be
   // sized before anything is drawn on it.
   function layout(ctx, withShopOnly) {
@@ -98,10 +119,11 @@ export const RECEIPT_IMAGE_JS = String.raw`
     var footExtra = data.shop.footer ? 26 : 0;
     var shopExtra = withShopOnly ? SHOP_H + 16 : 0;
     var qrExtra = qrImg && data.qr ? QR_BLOCK : 0;
+    var photoExtra = photoImgs.length ? PH_BLOCK : 0;
     // 80 หัวใบ + 28 เส้นคั่น + (92+26) แถบข้อมูล + รายการ + 22 + (92+20) ยอดรวม
     // + (38+20) ชำระ/คงเหลือ + QR (ถ้ามี) + 10 ใต้บรรทัดท้าย
-    var h = P + 80 + headExtra + 28 + 92 + 26 + rowsH + 22 + 92 + 20 + shopExtra + 38 + 20 + qrExtra + 10 + footExtra + P;
-    return { rows: rows, rowsH: rowsH, sheetH: h, shopOnly: withShopOnly };
+    var h = P + 80 + headExtra + 28 + 92 + 26 + rowsH + 22 + 92 + 20 + shopExtra + 38 + 20 + photoExtra + qrExtra + 10 + footExtra + P;
+    return { rows: rows, rowsH: rowsH, sheetH: h, shopOnly: withShopOnly, photos: photoImgs.length };
   }
 
   // ร้านเลือกเองว่าใบที่ส่งลูกค้าจะมีราคาต่อรายการไหม — ใบของร้านมีเสมอ
@@ -112,11 +134,13 @@ export const RECEIPT_IMAGE_JS = String.raw`
     return el ? el.checked : true;
   }
 
-  function draw(withShopOnly) {
+  function draw(withShopOnly, paper) {
     var probe = document.createElement('canvas').getContext('2d');
     var showAmounts = Boolean(withShopOnly) || itemPricesOn();
     var L = layout(probe, Boolean(withShopOnly && data.shopOnly));
     var H = L.sheetH + 2 * M;
+    // A5/A4: หน้ากระดาษสัดส่วน 1 : √2 (ทั้งสองขนาดสัดส่วนเดียวกัน) — เนื้อหาไม่ยืด แค่หน้ายาวพอดีกระดาษ
+    if (paper) H = Math.max(H, Math.round(W * 1.4142));
 
     var cv = document.createElement('canvas');
     cv.width = W * S;
@@ -125,7 +149,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
     ctx.scale(S, S);
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = '#f7f4ff';
+    ctx.fillStyle = paper ? '#ffffff' : '#f7f4ff';
     ctx.fillRect(0, 0, W, H);
     roundRect(ctx, M, M, W - 2 * M, L.sheetH, 18, C.white);
 
@@ -264,6 +288,23 @@ export const RECEIPT_IMAGE_JS = String.raw`
     textRight(ctx, 'คงเหลือ ' + data.balance, INNER + CW, y + 21);
     y += 38 + 20;
 
+    // รูปงาน: ภาพย่อ 3:4 เรียงแถวเดียวกึ่งกลาง (1–5 รูป จัดเองตามจำนวน) · รูปใหญ่แค่พอให้เห็นว่างานไหน
+    if (L.photos) {
+      var pw = L.photos * PH_W + (L.photos - 1) * PH_GAP;
+      var px = (W - pw) / 2;
+      font(ctx, '600', 15);
+      ctx.fillStyle = C.grey;
+      textCenter(ctx, 'รูปงาน', W / 2, y + 14);
+      photoImgs.forEach(function (im, i) {
+        var bx = px + i * (PH_W + PH_GAP), by = y + 28;
+        roundRect(ctx, bx, by, PH_W, PH_H, 8, C.soft);
+        var k = Math.min(PH_W / im.naturalWidth, PH_H / im.naturalHeight);
+        var dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+        try { ctx.drawImage(im, bx + (PH_W - dw) / 2, by + (PH_H - dh) / 2, dw, dh); } catch (e) { /* วาดไม่ได้ก็เว้นช่อง */ }
+      });
+      y += PH_BLOCK;
+    }
+
     // QR รับเงินบนรูป — เฉพาะใบที่ยังค้างจ่ายและโหลดรูปสำเร็จ (กติกาเดียวกับหน้า)
     if (qrImg && data.qr) {
       roundRect(ctx, INNER, y, CW, QR_BLOCK - 16, 12, C.soft);
@@ -285,7 +326,8 @@ export const RECEIPT_IMAGE_JS = String.raw`
       clip(ctx, data.shop.footer, CW, 1).forEach(function (l) { textCenter(ctx, l, W / 2, y); });
     }
 
-    return cv.toDataURL('image/png');
+    // มีรูปถ่ายติดมา → JPEG (ไฟล์เล็กกว่า PNG หลายเท่า ร้านบอก "ไฟล์ไม่ต้องใหญ่") · ไม่มี → PNG คมเหมือนเดิม
+    return L.photos ? cv.toDataURL('image/jpeg', 0.86) : cv.toDataURL('image/png');
   }
 
   var btn = document.getElementById('make');
@@ -351,7 +393,8 @@ export const RECEIPT_IMAGE_JS = String.raw`
     var bin = atob(dataUrl.split(',')[1]);
     var bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new File([bytes], (dl.getAttribute('download') || 'receipt.png'), { type: 'image/png' });
+    var mime = (dataUrl.slice(5, dataUrl.indexOf(';')) || 'image/png');
+    return new File([bytes], (dl.getAttribute('download') || 'receipt.png'), { type: mime });
   }
 
   function canShareFiles(file) {
@@ -389,7 +432,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
       'หรือเปิดหน้านี้ในเบราว์เซอร์ปกติ (ปุ่ม ⋯ มุมขวาบน) แล้วกดอีกครั้งนะคะ 💜';
   };
 
-  async function make(source, withShopOnly) {
+  async function make(source, withShopOnly, paper) {
     source.disabled = true;
     var label = source.textContent;
     source.textContent = 'กำลังทำรูป…';
@@ -398,10 +441,14 @@ export const RECEIPT_IMAGE_JS = String.raw`
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       // และหลังรูป QR มาแล้ว (หรือยอมแพ้ใน 1.5 วิ) — ความสูงใบขึ้นกับว่ามี QR ไหม
       if (qrWait) { try { await qrWait; } catch (e) { /* ไม่มี QR ก็วาดต่อ */ } }
-      var url = draw(withShopOnly);
+      // และหลังรูปงานมาแล้ว (หรือยอมแพ้ใน 6 วิ)
+      if (photoWait) { try { await photoWait; } catch (e) { /* ไม่มีรูปก็วาดต่อ */ } }
+      var url = draw(withShopOnly, paper);
+      var ext = url.indexOf('data:image/jpeg') === 0 ? 'jpg' : 'png';
       img.src = url;
       dl.href = url;
-      dl.setAttribute('download', withShopOnly ? baseName.replace(/\.png$/, '-ร้าน.png') : baseName);
+      var nm = baseName.replace(/\.png$/, '') + (paper ? '-' + paper.toUpperCase() : '') + (withShopOnly ? '-ร้าน' : '');
+      dl.setAttribute('download', nm + '.' + ext);
       frame.classList.remove('zoom');
       if (badge) badge.hidden = !withShopOnly;
       shot.hidden = false;
@@ -423,6 +470,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
    * (เช่นตัวเทสต์) แถบนี้แค่ไม่ทำงาน ปุ่มทำรูปยังทำงานเหมือนเดิมทุกประการ
    */
   var sizeNow = 'slip';
+  var btnPaper = document.getElementById('make-paper');
   var makeLabel = btn.textContent;
 
   function printPaper(size) {
@@ -449,6 +497,10 @@ export const RECEIPT_IMAGE_JS = String.raw`
       sizeNow = size;
       Object.keys(sizeBtns).forEach(function (k) { sizeBtns[k].classList.toggle('on', k === size); });
       btn.textContent = size === 'slip' ? makeLabel : '🖨 พิมพ์ใบเสร็จขนาด ' + size.toUpperCase();
+      if (btnPaper) {
+        btnPaper.hidden = size === 'slip';
+        btnPaper.textContent = '💾 บันทึกเป็นรูป · สัดส่วน ' + size.toUpperCase();
+      }
       try { localStorage.setItem(SIZE_KEY, size); } catch (e) { /* ไม่เป็นไร */ }
     };
 
@@ -463,7 +515,8 @@ export const RECEIPT_IMAGE_JS = String.raw`
   } catch (e) { /* แถบขนาดพังก็เหลือสลิปตามเดิม */ }
 
   btn.onclick = function () { return sizeNow === 'slip' ? make(btn, false) : printPaper(sizeNow); };
-  if (btnShop) btnShop.onclick = function () { return make(btnShop, true); };
+  if (btnShop) btnShop.onclick = function () { return make(btnShop, true, sizeNow === 'slip' ? null : sizeNow); };
+  if (btnPaper) btnPaper.onclick = function () { return make(btnPaper, false, sizeNow === 'slip' ? null : sizeNow); };
 
   document.getElementById('shot-close').onclick = function () { shot.hidden = true; };
 })();
@@ -558,10 +611,12 @@ export function shopOnlyPrice(bill = {}) {
 
 // What the canvas needs to draw the receipt, so the picture and the page are
 // built from one set of numbers rather than two.
-export function receiptData(bill, shop = {}, shopView = false, qrUrl = null) {
+export function receiptData(bill, shop = {}, shopView = false, qrUrl = null, photos = []) {
   const paid = bill.payment_status === 'paid';
   return {
     paid,
+    // รูปงานที่จะวาดลงรูปใบ (ทางเซิร์ฟเวอร์เราเอง ไม่ใช่ลิงก์ storage) ไม่เกิน 5
+    photos: (photos || []).slice(0, MAX_BILL_IMAGES),
     // QR รับเงิน ติดไปกับรูปใบเสร็จด้วย — กติกาเดียวกับบนหน้า: ค้างจ่ายเท่านั้น
     qr: Number(bill.balance_due) > 0 ? qrUrl : null,
     // มีเฉพาะตอนเปิดด้วยกุญแจร้าน ลิงก์ที่ลูกค้าถือไม่มีฟิลด์นี้ติดไปเลย —
@@ -694,6 +749,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   .qr img{display:block;margin:8px auto 6px;width:210px;max-width:100%;height:auto;
         border-radius:10px;background:#fff;image-rendering:crisp-edges}
   .qr-due{font-size:14px;font-weight:700;color:var(--ink)}
+  .print[hidden]{display:none}
   .print{display:block;width:100%;margin-top:18px;padding:12px;border:0;border-radius:12px;background:var(--purple);color:#fff;font:inherit;font-weight:700}
   .print:disabled{opacity:.6}
   /* เลือกขนาดใบ — สลิป (รูป) หรือกระดาษ A5/A4 (พิมพ์) จำขนาดที่เลือกไว้ให้ */
@@ -846,6 +902,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
     <p class="size-hint">สลิป = รูปส่งในแชต · A5 / A4 = พิมพ์ลงกระดาษจากหน้านี้</p>
 
     <button class="print" id="make">📸 ใบของลูกค้า · บันทึกเป็นรูป</button>
+    <button class="print ghost" id="make-paper" hidden>💾 บันทึกเป็นรูป</button>
     ${shopOnly ? '<button class="print ghost" id="make-shop">🔒 ใบของร้าน · มีราคายังไม่ปัด</button>' : ''}
     <footer>ขอบคุณที่ใช้บริการค่ะ 💜${
       shop.footer_note ? `<div class="shopfoot">${escapeHtml(shop.footer_note)}</div>` : ''
@@ -885,7 +942,7 @@ ${images
     </div>
   </div>
 
-<script id="bill-data" type="application/json">${jsonScript(receiptData(bill, shop, shopView, qrUrl))}</script>
+<script id="bill-data" type="application/json">${jsonScript(receiptData(bill, shop, shopView, qrUrl, images.filter((im) => im.id && bill.share_token).map((im) => `/r/${encodeURIComponent(bill.share_token)}/photo/${encodeURIComponent(im.id)}`)))}</script>
 <script>${SHEET_CANVAS_JS}</script>
 <script>${RECEIPT_IMAGE_JS}</script>
 </body>
@@ -933,6 +990,27 @@ router.get('/:token', async (req, res) => {
   } catch (err) {
     logger.error('receipt.render_failed', { message: err?.message });
     res.status(500).type('html').send('<!doctype html><meta charset="utf-8"><p>เปิดใบเสร็จไม่สำเร็จค่ะ</p>');
+  }
+});
+
+/* รูปงานแบบ same-origin ให้ canvas วาดลงรูปใบได้ไม่ติด CORS/taint
+ * ต้องมี token ของบิล และรูปต้องเป็นของงานในบิลนั้น (ใน 5 รูปแรกเท่านั้น) — ลิงก์ที่ลูกค้าถือเปิดได้เฉพาะรูปของใบตัวเอง */
+router.get('/:token/photo/:id', async (req, res) => {
+  try {
+    const bill = await getBillByToken(req.params.token);
+    if (!bill) return res.status(404).end();
+    const jobIds = (bill.jobs || []).map((j) => j.id);
+    const list = await listImagesForJobs(jobIds, MAX_BILL_IMAGES);
+    const hit = list.find((im) => String(im.id) === String(req.params.id));
+    if (!hit) return res.status(404).end();
+    const file = await readJobImage(hit.jobId, hit.id);
+    if (!file) return res.status(404).end();
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.set('Cache-Control', 'private, max-age=600');
+    res.type(file.fileType).send(file.buffer);
+  } catch (err) {
+    logger.warn('receipt.photo_failed', { message: err?.message });
+    res.status(500).end();
   }
 });
 
