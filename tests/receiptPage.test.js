@@ -15,6 +15,7 @@ test('หน้าออกใบเสร็จ: บันทึกเป็น
   assert.ok(html.includes("state: 'done'"));
   assert.ok(html.includes('/receipt'), 'ใช้ปลายทางใบเสร็จเดิมของงาน');
   assert.ok(html.includes('mj-receipt-seed'), 'รับรายการต่อจากหน้าเสนอราคา');
+  assert.ok(html.includes('job.job_number'), 'โชว์เลขงานที่รันให้หลังบันทึก');
 });
 
 test('หน้ารวมมีแผ่นใบเสร็จ · หน้าเสนอราคามีปุ่มส่งต่อ', () => {

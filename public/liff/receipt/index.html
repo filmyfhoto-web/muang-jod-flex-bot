@@ -323,7 +323,7 @@ $('#r-save').addEventListener('click', async () => {
 function showLink(rc, job) {
   const box = $('#r-link');
   box.hidden = false;
-  box.innerHTML = `<b>✅ ออกใบเสร็จแล้ว${rc.billNumber ? ' เลขที่ ' + esc(rc.billNumber) : ''}${job.total != null ? ' — ' + esc(baht(job.total)) : ''}</b>${job.fresh ? '<br>บันทึกเป็นงานที่จ่ายครบแล้วในตารางใบงานด้วย' : ''}
+  box.innerHTML = `<b>✅ ออกใบเสร็จแล้ว${rc.billNumber ? ' เลขที่ ' + esc(rc.billNumber) : ''}${job.total != null ? ' — ' + esc(baht(job.total)) : ''}</b>${job.fresh ? `<br>เลขงาน <b>${esc(job.job_number || '—')}</b> · บันทึกเป็นงานที่จ่ายครบแล้วในตารางใบงานด้วย` : ''}
     <div class="lb"><button type="button" class="btn" id="l-open">🧾 เปิดใบเสร็จ (บันทึกรูป / ปริ้น A4-A5)</button>
     <button type="button" class="btn alt" id="l-copy">📋 คัดลอกลิงก์ให้ลูกค้า</button>
     <button type="button" class="btn alt" id="l-new">➕ ใบใหม่</button></div>`;
