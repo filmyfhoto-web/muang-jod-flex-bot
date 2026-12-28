@@ -81,3 +81,47 @@ test('ใบเสร็จ/ใบแจ้งยอดโชว์เลขง�
   assert.ok(rows[0].date.startsWith('เลขงาน MJ-STP-0007 · '));
   assert.ok(!rows[1].date.includes('เลขงาน'));
 });
+
+test('ยอดเงินเป็นตัวอักษรไทย', async () => {
+  const { bahtText } = await import('../src/utils/currency.js');
+  assert.equal(bahtText(537), 'ห้าร้อยสามสิบเจ็ดบาทถ้วน');
+  assert.equal(bahtText(21), 'ยี่สิบเอ็ดบาทถ้วน');
+  assert.equal(bahtText(11), 'สิบเอ็ดบาทถ้วน');
+  assert.equal(bahtText(1250.5), 'หนึ่งพันสองร้อยห้าสิบบาทห้าสิบสตางค์');
+  assert.equal(bahtText(2500000), 'สองล้านห้าแสนบาทถ้วน');
+});
+
+test('ใบเสร็จสีกรม + โลโก้ร้าน · ไม่มีน้องหมาม่วง/ชื่อผู้ช่วยบนใบลูกค้า · สองแบบสลับได้', async () => {
+  const { renderReceiptHtml, receiptData } = await import('../src/routes/receipt.js');
+  const bill = { bill_number: 'MJ-B-1', payment_status: 'paid', total: 537, paid_amount: 537, balance_due: 0, created_at: '2026-12-28T06:00:00Z', share_token: 'a'.repeat(32), jobs: [{ job_name: 'ตรายาง', job_date: '2026-12-25', total: 537, items: [] }] };
+  const named = renderReceiptHtml(bill, { shop_name: 'ร้านทดสอบ', receipt_style: 'formal' }, {});
+  assert.ok(named.includes('data-eff="formal"') && named.includes('data-style="formal"'));
+  assert.ok(named.includes(`/r/${'a'.repeat(32)}/logo`), 'มีโลโก้ (ตั้งต้นหรือที่ร้านอัป) ผ่านเซิร์ฟเวอร์เรา');
+  assert.ok(named.includes('(ห้าร้อยสามสิบเจ็ดบาทถ้วน)') && named.includes('class="stamp"') && named.includes('class="sig"'));
+  assert.ok(!/7c3aed|5b21b6|💜|🐾/i.test(named), 'ไม่มีสีม่วง/อีโมจิม่วงบนใบ');
+  const blank = renderReceiptHtml(bill, {}, {});
+  assert.ok(!blank.includes('ม่วงจดให้') && !blank.includes('class="who"'), 'ไม่มีชื่อร้านก็ไม่ขึ้นชื่อผู้ช่วยในระบบจด');
+  assert.ok(blank.includes('data-style="auto"') && blank.includes('data-eff="card"'));
+  assert.ok(renderReceiptHtml(bill, { receipt_style: 'card' }, { style: 'formal' }).includes('data-eff="formal"'), '?s= ทับค่าที่ตั้งไว้');
+  assert.equal(receiptData(bill, {}).logo, `/r/${'a'.repeat(32)}/logo`);
+  assert.ok(renderReceiptHtml(bill, {}, { shopView: true }).includes('id="stbar"'), 'ร้านสลับแบบได้เอง');
+  assert.ok(!renderReceiptHtml(bill, {}, {}).includes('id="stbar"'), 'ลูกค้าไม่เห็นปุ่มสลับ');
+});
+
+test('หน้าข้อมูลร้าน /app/shop + โลโก้ตั้งต้น + แผ่นหน้ารวม', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const html = readFileSync(new URL('../public/liff/shop/index.html', import.meta.url), 'utf8');
+  for (const k of ['/shop/logo', 'receipt_style', 'f-name', 'f-address', 'f-tax', 'logo-file']) assert.ok(html.includes(k), k);
+  assert.ok(existsSync(new URL('../public/brand/shop-logo.png', import.meta.url)));
+  assert.ok(readFileSync(new URL('../public/liff/home/index.html', import.meta.url), 'utf8').includes('/app/shop/'));
+});
+
+test('saveShopProfile: receipt_style รับเฉพาะ auto/formal/card', async () => {
+  const { saveShopProfile } = await import('../src/services/shopService.js');
+  const seen = [];
+  const client = { from: () => ({ upsert: (row) => { seen.push(row); return { select: () => ({ single: async () => ({ data: row, error: null }) }) }; } }) };
+  await saveShopProfile('u1', { receipt_style: 'formal' }, client);
+  await saveShopProfile('u1', { receipt_style: 'rainbow' }, client);
+  assert.equal(seen[0].receipt_style, 'formal');
+  assert.equal(seen[1].receipt_style, 'auto');
+});

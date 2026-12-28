@@ -118,7 +118,7 @@ test('ทีม: /api ของสมาชิกเปิดเท่าที�
     ['GET', '/report/month'],
     ['GET', '/offers'], ['POST', '/offers'], ['GET', '/offers/abc'], ['PATCH', '/offers/abc'], ['DELETE', '/offers/abc'],
     ['GET', '/jobs'], ['GET', '/dashboard'], ['GET', '/ledger'], ['GET', '/book'],
-    ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'],
+    ['GET', '/expenses'], ['GET', '/report'], ['GET', '/shop'], ['POST', '/shop/logo'], ['DELETE', '/shop/logo'], ['PATCH', '/shop'],
     ['POST', '/jobs/abc/state'], ['POST', '/jobs/abc/stage'], ['POST', '/jobs/abc/status'],
     ['POST', '/jobs/abc/payments'], ['POST', '/jobs/abc/cancel'], ['POST', '/jobs/abc/receipt'],
     ['PUT', '/categories'], ['DELETE', '/jobs/abc'],

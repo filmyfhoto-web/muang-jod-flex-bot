@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { supabase, STORAGE_BUCKET } from '../config/supabase.js';
 import { logger } from './logger.js';
 
@@ -6,10 +7,13 @@ import { logger } from './logger.js';
 // customer. Every field is optional: a shop that never opens ตั้งค่า must keep
 // working exactly as before, with a receipt that simply has no letterhead.
 
-const FIELDS = ['shop_name', 'phone', 'address', 'tax_id', 'footer_note'];
-const TEXT_FIELDS = FIELDS;
+const TEXT_FIELDS = ['shop_name', 'phone', 'address', 'tax_id', 'footer_note'];
+// receipt_style: แบบใบเสร็จ (auto = การ์ดบนจอ/ทางการตอนพิมพ์) · logo_path ตั้งผ่านทางอัปโหลดโลโก้เท่านั้น
+export const RECEIPT_STYLES = ['auto', 'formal', 'card'];
+const FIELDS = [...TEXT_FIELDS, 'receipt_style'];
+const READ = [...FIELDS, 'logo_path'];
 
-const EMPTY = Object.freeze(Object.fromEntries(FIELDS.map((f) => [f, null])));
+const EMPTY = Object.freeze({ ...Object.fromEntries(READ.map((f) => [f, null])), receipt_style: 'auto' });
 
 // Blank strings mean "cleared", not the string "" — a receipt would otherwise
 // render an empty line where the phone number used to be.
@@ -21,6 +25,9 @@ function clean(patch = {}) {
     const s = v === null || v === undefined ? '' : String(v).trim();
     out[f] = s === '' ? null : s.slice(0, f === 'address' || f === 'footer_note' ? 500 : 200);
   }
+  if ('receipt_style' in patch) {
+    out.receipt_style = RECEIPT_STYLES.includes(patch.receipt_style) ? patch.receipt_style : 'auto';
+  }
   return out;
 }
 
@@ -31,7 +38,7 @@ export async function getShopProfile(userId, client = supabase) {
   try {
     const { data, error } = await client
       .from('shop_profiles')
-      .select(FIELDS.join(','))
+      .select(READ.join(','))
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw error;
@@ -52,7 +59,7 @@ export async function saveShopProfile(userId, patch, client = supabase) {
   const { data, error } = await client
     .from('shop_profiles')
     .upsert({ user_id: userId, ...fields }, { onConflict: 'user_id' })
-    .select(FIELDS.join(','))
+    .select(READ.join(','))
     .single();
 
   if (error) throw error;
@@ -209,6 +216,70 @@ export async function defaultQrUrl(userId, client = supabase) {
   const list = await listShopQrs(userId, client);
   if (!list.length) return null;
   return shopQrUrl(list.find((q) => q.is_default) || list[0], client);
+}
+
+/* โลโก้ร้าน — ไฟล์เดียวต่อร้าน เก็บที่เดียวกับ QR · อัปใหม่ = ทับของเดิม (ลบไฟล์เก่าให้) */
+export async function setShopLogo(userId, { buffer, fileType } = {}, client = supabase) {
+  if (!userId) throw new Error('missing user');
+  if (!buffer?.length) throw new Error('missing file');
+  const before = await getShopProfile(userId, client);
+  const ext = fileType === 'image/png' ? 'png' : 'jpg';
+  const path = `${userId}/shop/logo-${randomUUID()}.${ext}`;
+  const { error: uploadErr } = await client.storage
+    .from(STORAGE_BUCKET)
+    .upload(path, buffer, { contentType: fileType || 'image/jpeg', upsert: true });
+  if (uploadErr) throw uploadErr;
+  const { error } = await client
+    .from('shop_profiles')
+    .upsert({ user_id: userId, logo_path: path }, { onConflict: 'user_id' });
+  if (error) throw error;
+  if (before.logo_path) {
+    try { await client.storage.from(STORAGE_BUCKET).remove([before.logo_path]); } catch { /* ไฟล์เก่าค้างไม่เป็นไร */ }
+  }
+  return path;
+}
+
+export async function removeShopLogo(userId, client = supabase) {
+  const before = await getShopProfile(userId, client);
+  if (!before.logo_path) return false;
+  const { error } = await client.from('shop_profiles').update({ logo_path: null }).eq('user_id', userId);
+  if (error) throw error;
+  try { await client.storage.from(STORAGE_BUCKET).remove([before.logo_path]); } catch { /* ค้างไม่เป็นไร */ }
+  return true;
+}
+
+// ลิงก์เซ็นสดสำหรับหน้าตั้งค่า (หน้าใบเสร็จใช้ /r/<token>/logo ที่เซิร์ฟเวอร์ส่งไฟล์เอง)
+export async function shopLogoUrl(shop, client = supabase) {
+  return shop?.logo_path ? shopQrUrl(shop.logo_path, client) : null;
+}
+
+/* โลโก้ตั้งต้นของร้าน (ร้านส่งมาให้ 28 ธ.ค. 69: "ใส่โลโก้นี้แทนรูปม่วง") — ใช้เมื่อยังไม่ได้อัปโหลดโลโก้เอง
+ * ใบเสร็จที่ลูกค้าถือจึงไม่มีรูปน้องหมาม่วง (ซึ่งเป็นของระบบจดในร้านเท่านั้น) */
+const DEFAULT_LOGO = new URL('../../public/brand/shop-logo.png', import.meta.url);
+async function readDefaultLogo() {
+  try {
+    return { buffer: await readFile(DEFAULT_LOGO), fileType: 'image/png' };
+  } catch (err) {
+    logger.warn('shop.default_logo_missing', { message: err?.message });
+    return null;
+  }
+}
+
+// ไฟล์โลโก้ — ให้ /r/<token>/logo ส่งตรงจากเซิร์ฟเวอร์ ไม่ติด CORS ตอนวาดลงรูปใบ
+export async function readShopLogo(userId, client = supabase) {
+  const shop = await getShopProfile(userId, client);
+  if (!shop.logo_path) return readDefaultLogo();
+  try {
+    const { data, error } = await client.storage.from(STORAGE_BUCKET).download(shop.logo_path);
+    if (error || !data) throw error || new Error('empty');
+    return {
+      buffer: Buffer.from(await data.arrayBuffer()),
+      fileType: shop.logo_path.endsWith('.png') ? 'image/png' : 'image/jpeg',
+    };
+  } catch (err) {
+    logger.warn('shop.logo_read_failed', { message: err?.message });
+    return null;
+  }
 }
 
 export { FIELDS as SHOP_FIELDS };

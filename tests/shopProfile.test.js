@@ -47,7 +47,8 @@ function fakeClient({ row = null, onUpsert } = {}) {
 
 test('a shop that never opened ตั้งค่า still gets a receipt', () => {
   const html = renderReceiptHtml(bill, {});
-  assert.ok(html.includes('ม่วงจดให้ · ผู้ช่วยบันทึกงานใน LINE'), 'falls back to the assistant name');
+  // [28 ธ.ค. 69] ร้านสั่ง: ชื่อ/สีม่วงของผู้ช่วยในระบบจดไม่ขึ้นบนใบที่ลูกค้าถือ — ไม่มีชื่อร้านก็ไม่ขึ้นชื่ออะไร
+  assert.ok(!html.includes('ม่วงจดให้'), 'no assistant name on a customer receipt');
   // The class names live in the stylesheet either way — it is the div that
   // must not be there.
   assert.ok(!html.includes('<div class="shopinfo">'), 'no empty letterhead block');
@@ -98,7 +99,7 @@ test('a read that fails gives an empty profile rather than throwing', async () =
     },
   };
   const profile = await getShopProfile('user-1', broken);
-  for (const f of SHOP_FIELDS) assert.equal(profile[f], null, f);
+  for (const f of SHOP_FIELDS) assert.equal(profile[f], f === 'receipt_style' ? 'auto' : null, f);
   assert.equal(hasShopDetails(profile), false);
 
   // And a receipt built from it still renders.

@@ -2,9 +2,9 @@ import express from 'express';
 import { escapeHtml } from '../utils/html.js';
 import { getBillByToken, isCancelledToken } from '../services/billService.js';
 import { listImagesForJobs, readJobImage } from '../services/attachmentService.js';
-import { getShopProfile, hasShopDetails, defaultQrUrl } from '../services/shopService.js';
+import { getShopProfile, hasShopDetails, defaultQrUrl, readShopLogo } from '../services/shopService.js';
 import { isShopKey } from '../utils/receiptLink.js';
-import { formatBaht, numText, round2 } from '../utils/currency.js';
+import { formatBaht, numText, round2, bahtText } from '../utils/currency.js';
 import { formatThaiDate, formatThaiDateTime } from '../utils/dates.js';
 import { SHEET_CANVAS_JS } from './sheetCanvas.js';
 import { logger } from '../services/logger.js';
@@ -28,7 +28,7 @@ export { escapeHtml };
 export const RECEIPT_IMAGE_JS = String.raw`
 (function () {
   var C = {
-    purple: '#7c3aed', dark: '#5b21b6', soft: '#ede9fe', ink: '#1f2937',
+    purple: '#0b2c66', dark: '#071f4a', soft: '#e6ecf7', ink: '#1f2937',
     grey: '#8e8e93', line: '#ececf0', green: '#22a06b', red: '#e5484d', white: '#fff',
     sub: '#555555',
   };
@@ -84,6 +84,20 @@ export const RECEIPT_IMAGE_JS = String.raw`
    * โหลดผ่านเซิร์ฟเวอร์เราเอง (/r/<token>/photo/<id>) ไม่ใช่ลิงก์ storage ตรง ๆ — รูปคนละโดเมน
    * ที่ไม่ได้รับ CORS จะ taint canvas แล้วล้ม toDataURL ทั้งใบ · โหลดไม่ทัน/พัง → ข้ามเงียบ
    * (ห้ามให้รูปทำใบพัง) */
+  /* โลโก้ร้าน (ร้านใส่เอง) — อยู่ที่วงกลมหัวใบแทนเครื่องหมาย ✓ · same-origin (/r/<token>/logo)
+   * โหลดไม่ได้ก็ใช้วงกลมเดิม ใบต้องออกเสมอ */
+  var logoImg = null;
+  var logoWait = null;
+  if (data.logo && typeof Image !== 'undefined') {
+    logoWait = new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () { logoImg = im; res(); };
+      im.onerror = function () { res(); };
+      setTimeout(res, 3000);
+      im.src = data.logo;
+    });
+  }
+
   var PH_W = 100, PH_H = 133, PH_GAP = 10, PH_BLOCK = 30 + PH_H + 22;
   var photoImgs = [];
   var photoWait = null;
@@ -149,20 +163,31 @@ export const RECEIPT_IMAGE_JS = String.raw`
     ctx.scale(S, S);
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = paper ? '#ffffff' : '#f7f4ff';
+    ctx.fillStyle = paper ? '#ffffff' : '#f3f5fa';
     ctx.fillRect(0, 0, W, H);
     roundRect(ctx, M, M, W - 2 * M, L.sheetH, 18, C.white);
 
     var y = M + P;
 
-    // หัวใบเสร็จ: วงกลม ✓ หรือ ฿ แล้วตามด้วยชื่อเอกสาร
-    ctx.beginPath();
-    ctx.arc(INNER + 26, y + 26, 26, 0, Math.PI * 2);
-    ctx.fillStyle = data.paid ? C.purple : '#e8833a';
-    ctx.fill();
-    font(ctx, '700', 26);
-    ctx.fillStyle = C.white;
-    textCenter(ctx, data.paid ? '✓' : '฿', INNER + 26, y + 35);
+    // หัวใบเสร็จ: วงกลม ✓ หรือ ฿ (มีโลโก้ร้านก็ใช้โลโก้แทน) แล้วตามด้วยชื่อเอกสาร
+    var drewLogo = false;
+    if (logoImg) {
+      try {
+        // โลโก้ใส่ในกรอบ 60x60 ทั้งภาพ (ไม่ตัดมุม ไม่ครอบวงกลม — โลโก้มีตัวหนังสือ)
+        var lw = logoImg.naturalWidth || 60, lh = logoImg.naturalHeight || 60, ls = Math.min(60 / lw, 60 / lh);
+        ctx.drawImage(logoImg, INNER + 30 - (lw * ls) / 2, y + 26 - (lh * ls) / 2, lw * ls, lh * ls);
+        drewLogo = true;
+      } catch (e) { /* วาดไม่ได้ก็ใช้วงกลมเดิม */ }
+    }
+    if (!drewLogo) {
+      ctx.beginPath();
+      ctx.arc(INNER + 26, y + 26, 26, 0, Math.PI * 2);
+      ctx.fillStyle = data.paid ? C.purple : '#e8833a';
+      ctx.fill();
+      font(ctx, '700', 26);
+      ctx.fillStyle = C.white;
+      textCenter(ctx, data.paid ? '✓' : '฿', INNER + 26, y + 35);
+    }
 
     font(ctx, '700', 27);
     ctx.fillStyle = C.dark;
@@ -175,7 +200,8 @@ export const RECEIPT_IMAGE_JS = String.raw`
       font(ctx, '400', 17);
       ctx.fillStyle = C.grey;
     }
-    ctx.fillText(data.shop.name || 'ม่วงจดให้ · ผู้ช่วยบันทึกงานใน LINE', INNER + 68, y + 52);
+    // ไม่มีชื่อร้านก็ไม่เขียนอะไร — ชื่อผู้ช่วยในระบบจดไม่ขึ้นบนใบที่ยื่นให้ลูกค้า (ร้านสั่ง 28 ธ.ค. 69)
+    if (data.shop.name) ctx.fillText(data.shop.name, INNER + 68, y + 52);
 
     y += 80;
     if (data.shop.lines.length) {
@@ -318,7 +344,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
 
     font(ctx, '400', 17);
     ctx.fillStyle = C.grey;
-    textCenter(ctx, 'ขอบคุณที่ใช้บริการค่ะ 💜', W / 2, y);
+    textCenter(ctx, 'ขอบคุณที่ใช้บริการค่ะ 🙏', W / 2, y);
     if (data.shop.footer) {
       y += 26;
       font(ctx, '400', 15);
@@ -429,7 +455,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
     dl.click();
     hint.innerHTML =
       'ถ้ายังบันทึกไม่ได้ ให้ <b>แตะรูปค้างไว้</b> แล้วเลือก “บันทึกรูปภาพ” ค่ะ<br />' +
-      'หรือเปิดหน้านี้ในเบราว์เซอร์ปกติ (ปุ่ม ⋯ มุมขวาบน) แล้วกดอีกครั้งนะคะ 💜';
+      'หรือเปิดหน้านี้ในเบราว์เซอร์ปกติ (ปุ่ม ⋯ มุมขวาบน) แล้วกดอีกครั้งนะคะ';
   };
 
   async function make(source, withShopOnly, paper) {
@@ -443,6 +469,7 @@ export const RECEIPT_IMAGE_JS = String.raw`
       if (qrWait) { try { await qrWait; } catch (e) { /* ไม่มี QR ก็วาดต่อ */ } }
       // และหลังรูปงานมาแล้ว (หรือยอมแพ้ใน 6 วิ)
       if (photoWait) { try { await photoWait; } catch (e) { /* ไม่มีรูปก็วาดต่อ */ } }
+      if (logoWait) { try { await logoWait; } catch (e) { /* ไม่มีโลโก้ก็วาดต่อ */ } }
       var url = draw(withShopOnly, paper);
       var ext = url.indexOf('data:image/jpeg') === 0 ? 'jpg' : 'png';
       img.src = url;
@@ -638,6 +665,8 @@ export function receiptData(bill, shop = {}, shopView = false, qrUrl = null, pho
       lines: [shop.address, shop.phone ? `โทร. ${shop.phone}` : null, shop.tax_id ? `เลขประจำตัวผู้เสียภาษี ${shop.tax_id}` : null].filter(Boolean),
       footer: shop.footer_note || null,
     },
+    // โลโก้ร้าน: ส่งทางเซิร์ฟเวอร์เราเอง (/r/<token>/logo) วาดลงรูปใบได้ไม่ติด CORS
+    logo: bill.share_token ? `/r/${encodeURIComponent(bill.share_token)}/logo` : null,
     title: paid ? 'ใบเสร็จรับเงิน' : 'ใบแจ้งยอด',
     number: bill.bill_number || '-',
     date: formatThaiDateTime(bill.issued_at || bill.created_at),
@@ -664,6 +693,9 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   const images = (opts.images || []).filter((im) => im && /^https:\/\//.test(String(im.url || ''))).slice(0, MAX_BILL_IMAGES);
   const paid = bill.payment_status === 'paid';
   const shopView = Boolean(opts.shopView);
+  // แบบใบเสร็จ: ?s=card|formal ทับค่าที่ร้านตั้งไว้ (auto = การ์ดบนจอ · ทางการตอนพิมพ์)
+  const style = ['auto', 'formal', 'card'].includes(opts.style) ? opts.style : ['formal', 'card'].includes(shop.receipt_style) ? shop.receipt_style : 'auto';
+  const logoSrc = bill.share_token ? `/r/${encodeURIComponent(bill.share_token)}/logo` : null;
   /* QR รับเงิน ขึ้นเฉพาะใบที่ยังค้างจ่าย
    *
    * ใบที่จ่ายครบแล้วไม่มีอะไรให้สแกน การโชว์ QR บนใบที่จ่ายแล้วมีแต่จะทำให้
@@ -698,10 +730,10 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
-  :root { --purple:#7c3aed; --purple-dark:#5b21b6; --purple-soft:#ede9fe; --ink:#1f2937; --sub:#555; --grey:#8e8e93; --line:#ececf0; --green:#22a06b; --red:#e5484d; }
+  :root { --purple:#0b2c66; --purple-dark:#071f4a; --purple-soft:#e6ecf7; --ink:#1f2937; --sub:#555; --grey:#8e8e93; --line:#ececf0; --green:#22a06b; --red:#e5484d; }
   *{box-sizing:border-box}
-  body{margin:0;background:#f7f4ff;color:var(--ink);font-family:'Noto Sans Thai',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;padding:18px}
-  .sheet{max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:24px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
+  body{margin:0;background:#f3f5fa;color:var(--ink);font-family:'Noto Sans Thai',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;padding:18px}
+  .sheet{max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:24px;box-shadow:0 3px 18px rgba(7,31,74,.10)}
   /* [23 ธ.ค. 69] ร้านขอ "แสดงรูปที่แนบไปด้วย ใบแจ้งอยู่ฝั่งซ้าย รูปอยู่ฝั่งขวา" — จอกว้างวางเคียงกัน
      จอแคบ (มือถือ) รูปลงไปอยู่ใต้ใบ · ไม่มีรูปแนบ = หน้าเดิมเป๊ะ (ใบอยู่กลาง) · ตอนพิมพ์ซ่อนรูป */
   .layout{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-start;max-width:1100px;margin:0 auto}
@@ -709,7 +741,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   /* [24 ธ.ค. 69] ร้านสั่ง: "รูปไม่ต้องใหญ่ พอให้เห็นเฉย ๆ ว่าเป็นงานไหน · ไม่เกิน 5 รูป · จัดอัตโนมัติ
      ถ้ามีรูปเดียวหรือไม่ถึง 5" — ภาพย่อ 3:4 เรียงเป็นช่อง: 1 รูป=ช่องเดียว · 2=สองช่อง ·
      3=สามช่อง · 4=สองแถวสองช่อง · 5=สามช่องบน สองช่องล่าง (กว้างตามจำนวนรูป ไม่ยืดเต็ม) */
-  .gallery{flex:0 1 250px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 3px 18px rgba(91,33,182,.09)}
+  .gallery{flex:0 1 250px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 3px 18px rgba(7,31,74,.10)}
   .gallery h2{margin:0 0 10px;font-size:13.5px;color:var(--purple-dark)}
   .gal{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
   .gal[data-n="1"]{grid-template-columns:minmax(0,150px)}
@@ -830,16 +862,56 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
   .warn{margin:6px 0 0;color:#b45309;font-size:12.5px;line-height:1.5}
   body.no-li .li>span:last-child{display:none}
   [hidden]{display:none!important}
+  /* ── แบบใบเสร็จ [28 ธ.ค. 69 ร้านสั่ง "ใบเสร็จทางการแต่ยังน่ารัก เอาทั้งสองแบบ · ชื่อร้าน/โลโก้/ข้อมูลร้านใส่เอง"] ──
+     data-eff="card" = การ์ดน่ารัก (ค่าตั้งต้นบนจอ) · "formal" = ทางการ (ค่าตั้งต้นตอนพิมพ์ A4/A5)
+     ส่วนของแบบทางการ (ยอดตัวอักษร/ตราชำระแล้ว/ช่องเซ็น/หัวตาราง/ลายน้ำ) ซ่อนไว้ในแบบการ์ด */
+  .logo{height:62px;width:auto;max-width:96px;border-radius:8px;object-fit:contain;background:#fff;padding:2px;flex:none}
+  .th,.words,.stamp,.sig,.wm{display:none}
+  .stbar{margin-top:14px;gap:8px}
+  .stbar button{flex:1;padding:9px 0;border:0;border-radius:10px;font:inherit;font-weight:700;background:var(--purple-soft);color:var(--purple-dark)}
+  .stbar button.on{background:var(--purple);color:#fff}
+  .sheet{position:relative;overflow:hidden}
+  body[data-eff="card"] .sheet{padding-top:0}
+  body[data-eff="card"] .head{margin:0 -24px;padding:20px 24px 26px;border-bottom:0;color:#fff;background:linear-gradient(160deg,#0b2c66,#2a5aa8)}
+  body[data-eff="card"] .head h1,body[data-eff="card"] .head p,body[data-eff="card"] .head .who{color:#fff}
+  body[data-eff="card"] .head .mark{background:rgba(255,255,255,.22)}
+  body[data-eff="formal"] .head .logo{height:74px;max-width:110px;padding:0}
+  body[data-eff="card"] .shopinfo{margin-top:12px}
+  body[data-eff="formal"] .sheet{border-radius:6px;padding:30px 28px 26px}
+  body[data-eff="formal"] .sheet:before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:linear-gradient(90deg,#0b2c66,#2a5aa8 60%,#e53a2f)}
+  body[data-eff="formal"] .head{border-bottom:0;padding-bottom:4px;align-items:center}
+  body[data-eff="formal"] .head .mark{display:none}
+  body[data-eff="formal"] .head>div:last-child{display:flex;flex-direction:column}
+  body[data-eff="formal"] .head .who{order:-1;font-size:21px;line-height:1.25;color:var(--purple-dark)}
+  body[data-eff="formal"] .head h1{font-size:13px;letter-spacing:.14em;color:var(--purple);font-weight:600}
+  body[data-eff="formal"] .head h1:after{content:" · " attr(data-en)}
+  body[data-eff="formal"] .shopinfo{margin:2px 0 0;font-size:11.5px;color:#5b6784;line-height:1.55}
+  body[data-eff="formal"] .meta{background:#f6f8fc;border:1px solid #dbe3f1;border-top:2px solid var(--purple-dark);border-radius:6px 6px 12px 12px;margin:14px 0 10px}
+  body[data-eff="formal"] .th{display:table-row}
+  body[data-eff="formal"] .th th{background:var(--purple-dark);color:#fff;font-size:12px;font-weight:600;padding:7px 8px;text-align:left}
+  body[data-eff="formal"] .th th:first-child{border-radius:8px 0 0 0;width:30px}
+  body[data-eff="formal"] .th th:last-child{border-radius:0 8px 0 0;text-align:right}
+  body[data-eff="formal"] td{border-bottom:1px dashed #c9d4e8;padding:9px 8px}
+  body[data-eff="formal"] .total{background:linear-gradient(135deg,#0b2c66,#1e4c9a);color:#fff;border-radius:12px}
+  body[data-eff="formal"] .total b{color:#fff}
+  body[data-eff="formal"] .words{display:block;margin-top:10px;font-size:12px;color:#5b6784}
+  body[data-eff="formal"] .words b{display:block;margin-top:3px;background:#eef2f9;border-radius:8px;padding:7px 10px;color:var(--ink);font-size:13px}
+  body[data-eff="formal"] .stamp{display:block;width:max-content;margin:14px 0 0 6px;transform:rotate(-8deg);border:3px solid var(--green);color:var(--green);border-radius:14px;padding:2px 16px;font-weight:700;font-size:19px;opacity:.85}
+  body[data-eff="formal"] .stamp small{display:block;font-size:9px;letter-spacing:.25em;text-align:center}
+  body[data-eff="formal"] .sig{display:flex;gap:30px;margin-top:42px;font-size:12px;color:#5b6784;text-align:center}
+  body[data-eff="formal"] .sig div{flex:1;border-top:1px solid #a9b8d4;padding-top:5px}
+  body[data-eff="formal"] .wm{display:block;position:absolute;right:-30px;bottom:70px;width:260px;opacity:.035;transform:rotate(-12deg);pointer-events:none}
+  body[data-eff="formal"] footer{color:var(--purple)}
 </style>
 </head>
-<body>
+<body data-style="${style}" data-eff="${style === 'formal' ? 'formal' : 'card'}">
   <div class="layout">
   <div class="sheet">
     <div class="head">
-      <div class="mark">${paid ? '✓' : '฿'}</div>
+      ${logoSrc ? `<img class="logo" src="${escapeHtml(logoSrc)}" alt="" />` : ''}<div class="mark"${logoSrc ? ' hidden' : ''}>${paid ? '✓' : '฿'}</div>
       <div>
-        <h1>${paid ? 'ใบเสร็จรับเงิน' : 'ใบแจ้งยอด'}</h1>
-        <p class="who">${escapeHtml(shop.shop_name || 'ม่วงจดให้ · ผู้ช่วยบันทึกงานใน LINE')}</p>
+        <h1 data-en="${paid ? 'RECEIPT' : 'INVOICE'}">${paid ? 'ใบเสร็จรับเงิน' : 'ใบแจ้งยอด'}</h1>
+        ${shop.shop_name ? `<p class="who">${escapeHtml(shop.shop_name)}</p>` : ''}
       </div>
     </div>
 
@@ -862,13 +934,17 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
       <div><b>ลูกค้า</b>${escapeHtml(bill.customer_name || 'ไม่ระบุ')}</div>
     </div>
 
-    <table>${rows || '<tr><td colspan="3">ไม่มีรายการ</td></tr>'}</table>
+    <table><tr class="th"><th>ที่</th><th>รายการ</th><th>จำนวนเงิน</th></tr>${rows || '<tr><td colspan="3">ไม่มีรายการ</td></tr>'}</table>
 
     <div class="total"><span>รวมทั้งสิ้น</span><b>${escapeHtml(formatBaht(Number(bill.total) || 0))}</b></div>
     <div class="pay">
       <span class="paid">รับชำระแล้ว ${escapeHtml(formatBaht(Number(bill.paid_amount) || 0))}</span>
       <span class="due">คงเหลือ ${escapeHtml(formatBaht(Number(bill.balance_due) || 0))}</span>
     </div>
+    <div class="words">จำนวนเงินตัวอักษร<b>(${escapeHtml(bahtText(Number(bill.total) || 0))})</b></div>
+    ${paid ? '<div class="stamp">ชำระแล้ว<small>PAID</small></div>' : ''}
+    <div class="sig"><div>ผู้รับเงิน</div><div>ผู้ชำระเงิน</div></div>
+    ${logoSrc ? `<img class="wm" src="${escapeHtml(logoSrc)}" alt="" />` : ''}
 
     ${
       shopOnly
@@ -905,6 +981,10 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
 
     <!-- ขนาดใบ: สลิป = รูปส่งในแชต (เส้นเดิม) · A5/A4 = สั่งพิมพ์จากหน้านี้
          ร้านขอไว้ตรง ๆ ว่า "ใบเสร็จขอมีให้เลือก A5 A4 และสลิปเหมือนเดิม" -->
+    ${shopView ? `<div class="size stbar" id="stbar" style="display:flex">
+      <button type="button" data-st="card">🧾 แบบการ์ด</button>
+      <button type="button" data-st="formal">📄 แบบทางการ</button>
+    </div>` : ''}
     <div class="size" id="size">
       <button type="button" id="size-slip" class="on">🧾 สลิป</button>
       <button type="button" id="size-a5">📄 A5</button>
@@ -915,7 +995,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
     <button class="print" id="make">📸 ใบของลูกค้า · บันทึกเป็นรูป</button>
     <button class="print ghost" id="make-paper" hidden>💾 บันทึกเป็นรูป</button>
     ${shopOnly ? '<button class="print ghost" id="make-shop">🔒 ใบของร้าน · มีราคายังไม่ปัด</button>' : ''}
-    <footer>ขอบคุณที่ใช้บริการค่ะ 💜${
+    <footer>ขอบคุณที่ใช้บริการค่ะ 🙏${
       shop.footer_note ? `<div class="shopfoot">${escapeHtml(shop.footer_note)}</div>` : ''
     }</footer>
   </div>
@@ -943,7 +1023,7 @@ ${images
       <img id="shot-img" alt="ใบเสร็จ ${escapeHtml(bill.bill_number || '')}" />
     </div>
     <div class="bar">
-      <p id="shot-hint">แตะรูปเพื่อขยายให้เห็นตัวเลขชัด ๆ · แตะค้างไว้เพื่อ “บันทึกรูปภาพ”<br />แล้วส่งให้ลูกค้าในไลน์ได้เลยค่ะ 💜</p>
+      <p id="shot-hint">แตะรูปเพื่อขยายให้เห็นตัวเลขชัด ๆ · แตะค้างไว้เพื่อ “บันทึกรูปภาพ”<br />แล้วส่งให้ลูกค้าในไลน์ได้เลยค่ะ</p>
       <div class="row">
         <button type="button" id="shot-share">📤 ส่ง / บันทึกรูป</button>
         <a id="shot-dl" hidden download="ใบเสร็จ-${escapeHtml(bill.bill_number || 'muangjod')}.png">⬇️ บันทึกลงเครื่อง</a>
@@ -956,6 +1036,28 @@ ${images
 <script id="bill-data" type="application/json">${jsonScript(receiptData(bill, shop, shopView, qrUrl, images.filter((im) => im.id && bill.share_token).map((im) => `/r/${encodeURIComponent(bill.share_token)}/photo/${encodeURIComponent(im.id)}`)))}</script>
 <script>${SHEET_CANVAS_JS}</script>
 <script>${RECEIPT_IMAGE_JS}</script>
+<script>
+/* สลับแบบใบ (การ์ด/ทางการ) · แบบ auto = การ์ดบนจอ ทางการตอนพิมพ์ */
+(function () {
+  var b = document.body;
+  var bar = document.getElementById('stbar');
+  function eff(v) { b.setAttribute('data-eff', v); }
+  function mark() {
+    if (!bar) return;
+    [].forEach.call(bar.querySelectorAll('button'), function (x) {
+      x.classList.toggle('on', x.getAttribute('data-st') === b.getAttribute('data-eff'));
+    });
+  }
+  if (bar) {
+    [].forEach.call(bar.querySelectorAll('button'), function (x) {
+      x.onclick = function () { var v = x.getAttribute('data-st'); b.setAttribute('data-style', v); eff(v); mark(); };
+    });
+  }
+  window.addEventListener('beforeprint', function () { if (b.getAttribute('data-style') === 'auto') eff('formal'); });
+  window.addEventListener('afterprint', function () { if (b.getAttribute('data-style') === 'auto') eff('card'); mark(); });
+  mark();
+})();
+</script>
 </body>
 </html>`;
 }
@@ -997,7 +1099,7 @@ router.get('/:token', async (req, res) => {
     } catch (err) {
       logger.warn('receipt.images_failed', { message: err?.message });
     }
-    res.type('html').send(renderReceiptHtml(bill, shop, { shopView, qrUrl, images }));
+    res.type('html').send(renderReceiptHtml(bill, shop, { shopView, qrUrl, images, style: String(req.query.s || '') }));
   } catch (err) {
     logger.error('receipt.render_failed', { message: err?.message });
     res.status(500).type('html').send('<!doctype html><meta charset="utf-8"><p>เปิดใบเสร็จไม่สำเร็จค่ะ</p>');
@@ -1006,6 +1108,22 @@ router.get('/:token', async (req, res) => {
 
 /* รูปงานแบบ same-origin ให้ canvas วาดลงรูปใบได้ไม่ติด CORS/taint
  * ต้องมี token ของบิล และรูปต้องเป็นของงานในบิลนั้น (ใน 5 รูปแรกเท่านั้น) — ลิงก์ที่ลูกค้าถือเปิดได้เฉพาะรูปของใบตัวเอง */
+/* โลโก้ร้าน same-origin ให้ canvas วาดลงรูปใบได้ · ต้องมี token ของบิล (โลโก้ของร้านที่ออกบิลนี้เท่านั้น) */
+router.get('/:token/logo', async (req, res) => {
+  try {
+    const bill = await getBillByToken(req.params.token);
+    if (!bill) return res.status(404).end();
+    const file = await readShopLogo(bill.user_id);
+    if (!file) return res.status(404).end();
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.set('Cache-Control', 'private, max-age=300');
+    res.type(file.fileType).send(file.buffer);
+  } catch (err) {
+    logger.warn('receipt.logo_failed', { message: err?.message });
+    res.status(500).end();
+  }
+});
+
 router.get('/:token/photo/:id', async (req, res) => {
   try {
     const bill = await getBillByToken(req.params.token);
