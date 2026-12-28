@@ -26,8 +26,9 @@ test('เว็บแอป: manifest เปิดมาที่ตาราง
   // ไอคอนแอปเปิดมาที่หน้าหลัก — เส้นทางย้ายตามคำสั่งร้านแต่ละยุค:
   // /app/jot/ → /app/sheet/ (ย้ายระบบ) → /app/home/ (30 พ.ย. 69 "ทุกหน้าใน
   // แอพเดียว") → /app/price/ (4 ธ.ค. 69 "ใช้เป็นตัวแรกเลยค่ะ จด คิดราคา
-  // เป็นหน้าหลักเลย")
-  assert.equal(m.start_url, '/app/price/');
+  // เป็นหน้าหลักเลย") → /app/home/ (28 ธ.ค. 69 "ครั้งแรกที่เปิด ขอให้เป็นหน้ารวมแอพ
+  // แสดงครั้งแรกเสมอ" — คำสั่งล่าสุดทับของ 4 ธ.ค.)
+  assert.equal(m.start_url, '/app/home/');
   assert.equal(m.scope, '/app/');
   assert.equal(m.display, 'standalone');
   assert.equal(m.name, 'ม่วงจดให้');
@@ -40,7 +41,7 @@ test('เว็บแอป: manifest เปิดมาที่ตาราง
 test('เว็บแอป: หน้าเก่าปิดทางเข้าที่เซิร์ฟเวอร์ — ลิงก์เก่าเด้งเข้าระบบใหม่ ไม่ใช่ 404', () => {
   const block = server.slice(server.indexOf('const RETIRED'), server.indexOf('express.static(\'public/liff\''));
   assert.ok(block.length > 50, 'ด่านหน้าเก่าต้องมาก่อน static ของ /app');
-  for (const key of ["'': 'sheet/'", "book: 'sheet/?tab=cust'", "ledger: 'sheet/'", "pos: 'sheet/'", "note: 'sheet/'", "orders: 'sheet/'"]) {
+  for (const key of ["'': 'home/'", "book: 'sheet/?tab=cust'", "ledger: 'sheet/'", "pos: 'sheet/'", "note: 'sheet/'", "orders: 'sheet/'"]) {
     assert.ok(block.includes(key), key);
   }
   assert.ok(block.includes('res.redirect(302'), 'เด้งแบบ 302 — เผื่อร้านขอหน้าไหนคืนภายหลัง');

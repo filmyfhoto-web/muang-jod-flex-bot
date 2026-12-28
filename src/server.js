@@ -59,8 +59,11 @@ app.use(
  * [4 ธ.ค. 69] หน้าจด /app/jot เกษียณตามร้านสั่ง "เอาจดเดิมออกค่ะ" — จด+คิดราคา
  * (/app/price) เป็นหน้าหลักแทน: jot เด้งแบบแปลพารามิเตอร์ (customer→cust,
  * name→job, draft คงไว้ให้หน้าใหม่ดึงร่างจากแชตเอง) จึงอยู่นอกตาราง RETIRED */
+/* [28 ธ.ค. 69] ร้านสั่ง "ครั้งแรกที่เปิด ขอให้เป็นหน้ารวมแอพแสดงครั้งแรกเสมอ" — ทางเข้าเปล่า
+ * (/app, /app/) พาไปหน้ารวมแอป (ทับของ 4 ธ.ค. ที่เคยพาเข้าตาราง/จด+คิดราคา) ·
+ * ปุ่ม/ลิงก์ที่ระบุหน้าตรง ๆ (rich menu, liff.state) ยังไปหน้านั้นเหมือนเดิม */
 const RETIRED = {
-  '': 'sheet/', book: 'sheet/?tab=cust', ledger: 'sheet/',
+  '': 'home/', book: 'sheet/?tab=cust', ledger: 'sheet/',
   pos: 'sheet/', note: 'sheet/', orders: 'sheet/',
 };
 app.use('/app', (req, res, next) => {

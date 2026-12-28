@@ -38,7 +38,8 @@ test('หน้าใบเสร็จมีแถบเลือกขนา�
 
   assert.match(RECEIPT_IMAGE_JS, /muangjod\.receipt\.size/, 'ไม่จำขนาดที่เลือก');
   // @page เลือกตาม selector ไม่ได้ — ฉีดตอนกดพิมพ์ และต้องกันสภาพแวดล้อมไม่มี window
-  assert.match(RECEIPT_IMAGE_JS, /@page\{size:' \+ \(size === 'a5' \? 'A5' : 'A4'\) \+ ';margin:12mm\}/);
+  assert.match(RECEIPT_IMAGE_JS, /@page\{size:' \+ \(size === 'a5' \? 'A5' : 'A4'\) \+ ';margin:10mm\}/);
+  assert.match(RECEIPT_IMAGE_JS, /\.layout\{zoom:/, 'ปริ้น A4/A5 ต้องขยายใบให้ตัวใหญ่');
   assert.match(RECEIPT_IMAGE_JS, /typeof window === 'undefined' \|\| !window\.print/);
   // ปุ่มเดิมสลับหน้าที่ตามขนาด: สลิป = ทำรูปเส้นเดิม อื่น ๆ = สั่งพิมพ์
   assert.match(RECEIPT_IMAGE_JS, /sizeNow === 'slip' \? make\(btn, false\) : printPaper\(sizeNow\)/);

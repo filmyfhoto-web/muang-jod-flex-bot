@@ -482,7 +482,11 @@ export const RECEIPT_IMAGE_JS = String.raw`
         st.id = 'page-size-style';
         (document.head || document.body).appendChild(st);
       }
-      st.textContent = '@page{size:' + (size === 'a5' ? 'A5' : 'A4') + ';margin:12mm}';
+      // [28 ธ.ค. 69] ร้านบอก "ปริ้น A4/A5 ขอให้กระชับแล้วใหญ่หน่อย กว้างและอ่านยากไป" — เนื้อหาใบกว้าง
+      // 520px ยืดเต็มหน้ากระดาษแต่ตัวหนังสือยังขนาดจอ ได้ใบโล่งตัวจิ๋ว → ขยายทั้งใบ (zoom) ให้ตัวโตขึ้น
+      // เนื้อหาแคบลงพอดีหน้า: A4 ×1.45 · A5 ×1.25 (ความกว้างหน้าที่พิมพ์ได้ 186mm / 124mm)
+      st.textContent = '@page{size:' + (size === 'a5' ? 'A5' : 'A4') + ';margin:10mm}' +
+        '@media print{.layout{zoom:' + (size === 'a5' ? '1.25' : '1.45') + '}}';
     } catch (e) { /* ตั้งขนาดหน้าไม่ได้ ก็พิมพ์ตามค่าเครื่อง */ }
     window.print();
   }
