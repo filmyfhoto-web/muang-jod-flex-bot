@@ -130,6 +130,7 @@
       <div class="grand"><span>ยอดรวมสุทธิ</span><span id="s-total">฿0</span></div>
       <div class="own"><span>กำไรโดยประมาณ (ร้านเห็นคนเดียว)</span><span id="s-profit">—</span></div>
     </div>
+    <button type="button" class="btn alt" id="o-torcpt" style="margin-top:10px;width:100%">💵 ลูกค้าจ่ายแล้ว → ออกใบเสร็จจากรายการนี้</button>
     <div id="o-link" class="link" hidden></div>
   </div>
 
@@ -150,6 +151,7 @@
   <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
   <a href="/app/quote/"><span>🧾</span>ขอราคา</a>
   <a class="on" href="/app/offer/"><span>📄</span>เสนอเบื้องต้น</a>
+  <a href="/app/receipt/"><span>💵</span>ใบเสร็จ</a>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -300,6 +302,20 @@ $('#o-split').addEventListener('click', () => {
   $('#o-paste').value = '';
   paintRows();
   toast(`แยกได้ ${got.length} รายการ — ตรวจตัวเลขแต่ละช่องก่อนนะคะ`);
+});
+/* ลูกค้าตกลงและจ่ายแล้ว → ส่งรายการ (ชื่อ/จำนวน/ราคาขาย — ไม่มีต้นทุน) ไปหน้าออกใบเสร็จ */
+$('#o-torcpt').addEventListener('click', () => {
+  const use = rows.filter((r) => String(r.name || '').trim() && r.price != null);
+  if (!use.length) return toast('ยังไม่มีรายการที่มีราคาขายค่ะ', true);
+  const disc = Number($('#o-disc').value) || 0;
+  try {
+    localStorage.setItem('mj-receipt-seed', JSON.stringify({
+      cust: $('#o-cust').value, note: '',
+      rows: use.map((r) => ({ name: r.name, qty: r.qty ?? 1, price: r.price })),
+    }));
+  } catch { return toast('ส่งต่อไม่สำเร็จค่ะ', true); }
+  if (disc > 0) alert('ส่วนลด ' + baht(disc) + ' ไม่ได้ถูกพาไปด้วยนะคะ — ปรับราคาในใบเสร็จให้เท่ายอดที่ลูกค้าจ่ายจริงก่อนบันทึก');
+  location.href = '/app/receipt/';
 });
 $('#o-add').addEventListener('click', () => {
   rows.push({ name: '', qty: 1, unit: '', cost: null, price: null, manual: true });

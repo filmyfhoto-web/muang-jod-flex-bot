@@ -139,7 +139,7 @@ const OFFER_IMAGE_JS = String.raw`
   MJShot.mount({ draw: draw, button: 'make', title: 'เสนอราคาเบื้องต้น' });
 
   function printAs(size) {
-    document.getElementById('pg').textContent = '@page{size:' + size + ';margin:12mm}';
+    document.getElementById('pg').textContent = '@page{size:' + size + ';margin:10mm}@media print{.doc{zoom:' + (size === 'A5' ? '1' : '1.3') + '}}';
     document.body.classList.toggle('a5', size === 'A5');
     window.print();
   }
