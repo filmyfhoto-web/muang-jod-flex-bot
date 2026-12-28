@@ -81,6 +81,24 @@
     position: sticky; top: 0; z-index: 2; }
   td { background: #fff; }
   tr.off td { background: #F4F5F7; color: var(--grey); }
+
+  /* [28 ธ.ค. 69] ร้านขอ "แยกประเภทงานโดยใช้สีตรงคอลัมน์ — ตรายางเขียวอ่อน ไวนิลส้ม สติ๊กเกอร์กรม
+     เอาเป็นสีพาสเทลที่แยกกันแล้วจำง่าย" — สีตามหมวดงาน (gameJob.cat) ลงที่ช่องเลขงาน + ชื่องาน
+     ป้าย(ไวนิล/โฟมบอร์ด) = ส้ม · ตรายาง = เขียวอ่อน · สติ๊กเกอร์ = น้ำเงินกรมพาสเทล · อื่น ๆ สีอ่อนต่างกัน */
+  tr[data-cat="stamp"]   { --cat: #D9F2DF; --cat-ink: #2E8B57; }
+  tr[data-cat="sign"]    { --cat: #FFE3C7; --cat-ink: #E8832A; }
+  tr[data-cat="sticker"] { --cat: #D3DBF2; --cat-ink: #3F5AA8; }
+  tr[data-cat="print"]   { --cat: #E7DDFA; --cat-ink: #7C5CC4; }
+  tr[data-cat="photo"]   { --cat: #FADCE8; --cat-ink: #D2578A; }
+  tr[data-cat="design"]  { --cat: #FFF1BD; --cat-ink: #C9A21A; }
+  tr[data-cat="shipping"]{ --cat: #D2EEEC; --cat-ink: #2F9C94; }
+  tr[data-cat="other"]   { --cat: #ECEFF3; --cat-ink: #8795AD; }
+  #rows tr[data-id][data-cat]:nth-child(n) td.c-no, #rows tr[data-id][data-cat]:nth-child(n) td.c-title { background: var(--cat); }
+  tr[data-cat] td.c-no { color: #1F2B45; }
+  tr[data-cat] td.c-title input { background: transparent; font-weight: 600; }
+  tr.off[data-cat] td.c-no, tr.off[data-cat] td.c-title { opacity: .78; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .legend span { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #1F2B45; border-left: 5px solid; }
   td.ro { padding: 7px 9px; white-space: nowrap; color: var(--sub); }
   td.no { font-weight: 700; color: var(--green); background: #EAF7EF; }
   /* 🧮 ท้ายเลขงาน → เครื่องคิดราคา พกชื่อลูกค้า/ชื่องานไปด้วย (ร้านขอ 1 ธ.ค. 69
@@ -268,6 +286,8 @@
     #grid tr { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px;
       background: var(--card); border: 1px solid var(--line); padding: 8px 11px 11px; margin-bottom: 8px; }
     #grid tr.off { background: #F4F5F7; }
+    #grid tr[data-cat] { border-left: 7px solid var(--cat-ink); background: var(--cat); }
+    #grid #rows tr[data-id][data-cat]:nth-child(n) td.c-no, #grid #rows tr[data-id][data-cat]:nth-child(n) td.c-title { background: none; }
     #grid tr.newrow { background: var(--new); }
     #grid td { display: block; border: 0; background: none; padding: 0; min-width: 0; }
     #grid td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--grey); margin-top: 6px; }
@@ -360,6 +380,7 @@
     </div>
 
     <div id="tab-jobs">
+      <div class="legend" id="legend"></div>
       <div class="toolbar">
         <input type="search" id="q" placeholder="ค้นหา เลขงาน / ลูกค้า / ชื่องาน" />
         <button type="button" class="chip" id="clear-cust" hidden></button>
@@ -648,7 +669,7 @@ function rowHtml(j) {
   // from = รหัสงาน: หน้าคิดเงินดึงตัวเลขที่เคยคิดไว้ของงานนี้มาโชว์ให้ดูอีกรอบ (9 ธ.ค. 69)
   const priceQ = `/app/price/?cust=${encodeURIComponent(j.customer || '')}&job=${encodeURIComponent(j.title || '')}&from=${encodeURIComponent(j.id)}`;
   return `
-    <tr data-id="${esc(j.id)}" class="${off ? 'off' : ''}">
+    <tr data-id="${esc(j.id)}" data-cat="${esc(j.cat || 'other')}" class="${off ? 'off' : ''}">
       <td class="c-no ro no">${esc(j.no || '')}</td>
       <td class="c-rec" data-l="วันที่รับ"><input data-k="job_date" type="date" value="${esc(j.received || '')}" /></td>
       <td class="c-cust" data-l="ลูกค้า · เบอร์"><input data-k="customer_name" value="${esc(j.customer)}" placeholder="ลูกค้า" /><div class="subfield">${lazy('customer_phone', d?.customer_phone, 'เบอร์')}</div></td>
@@ -761,6 +782,17 @@ function paintJobs() {
   $('#clear-cust').hidden = !custFilter;
   if (custFilter) $('#clear-cust').textContent = `👤 ${custFilter} ✕`;
   paintStats();
+  paintLegend();
+}
+/* แถบอธิบายสี — โชว์เฉพาะหมวดที่มีในตารางตอนนี้ */
+const CAT_COLORS = { stamp: '#D9F2DF', sign: '#FFE3C7', sticker: '#D3DBF2', print: '#E7DDFA', photo: '#FADCE8', design: '#FFF1BD', shipping: '#D2EEEC', other: '#ECEFF3' };
+const CAT_INK = { stamp: '#2E8B57', sign: '#E8832A', sticker: '#3F5AA8', print: '#7C5CC4', photo: '#D2578A', design: '#C9A21A', shipping: '#2F9C94', other: '#8795AD' };
+function paintLegend() {
+  const seen = new Map();
+  for (const j of jobs) if (!seen.has(j.cat || 'other')) seen.set(j.cat || 'other', j.catLabel || 'งานทั่วไป');
+  $('#legend').innerHTML = [...seen].map(([id, label]) =>
+    `<span style="background:${CAT_COLORS[id] || CAT_COLORS.other};border-left-color:${CAT_INK[id] || CAT_INK.other}">${esc(label)}</span>`).join('') +
+    (seen.size ? '<a class="chip" href="/app/report/" style="text-decoration:none">📊 สรุปรายเดือน</a>' : '');
 }
 
 function paintCustomers() {

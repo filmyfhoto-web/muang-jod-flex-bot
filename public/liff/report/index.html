@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — สรุปรายเดือน</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* สรุปรายเดือนแยกหมวดงาน (ร้านขอ 28 ธ.ค. 69: "แยกหมวดหมู่ในแต่ละอย่างแต่ละเดือน จะได้เข้าไปดูยอดแต่ละงานแต่ละเดือนได้")
+     นับตามเดือนที่รับงาน · ยอดค้างใช้กติกาเดียวกับสมุดลูกค้า · สีตามหมวดเดียวกับตารางใบงาน */
+  :root { color-scheme: light; --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --line: #E2E6EE;
+    --ink: #1F2B45; --sub: #5E6E8C; --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; padding-bottom: calc(150px + var(--safe-bottom));
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif; overflow-x: clip; }
+  .top { background: var(--accent); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .top a.homelink img { width: 34px; height: 34px; border-radius: 9px; display: block; }
+  .top b { font-size: 18px; }
+  .top small { display: block; opacity: .75; font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 13px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(31, 43, 69, .06); }
+  h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+  label.f { display: block; font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+  input, textarea, select { font: inherit; font-size: 15px; width: 100%; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); }
+  textarea { min-height: 110px; resize: vertical; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { border: 0; border-radius: 10px; padding: 11px 13px; font: inherit; font-weight: 700; font-size: 15px; background: var(--accent); color: #fff; }
+  .btn.alt { background: #E8ECF5; color: var(--accent); }
+  .btn.gold { background: var(--gold); }
+  .btn:disabled { opacity: .5; }
+  .hint { font-size: 12.5px; color: var(--sub); margin: 6px 0 0; line-height: 1.5; }
+  .row { border: 1.5px solid var(--line); border-radius: 12px; padding: 9px; margin-top: 9px; background: #FBFCFE; }
+  .row .rt { display: flex; gap: 6px; align-items: center; }
+  .row .rt input { flex: 1; font-weight: 600; }
+  .row .x { border: 0; background: #FDE3DF; color: var(--red); border-radius: 8px; width: 34px; height: 36px; font-size: 16px; }
+  .row .rg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+  .row .rg label { font-size: 11.5px; color: var(--sub); display: flex; flex-direction: column; gap: 2px; }
+  .row .rg input { padding: 7px 6px; font-size: 14px; }
+  .row .rsum { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; color: var(--sub); }
+  .row .rsum b { color: var(--ink); }
+  .row .rsum .pf { color: var(--green); }
+  .row .rsum .pf.neg { color: var(--red); }
+  .sum { font-size: 15px; }
+  .sum div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .sum .grand { font-size: 20px; font-weight: 700; border-top: 2px solid var(--line); margin-top: 5px; padding-top: 7px; }
+  .sum .own { color: var(--green); font-size: 13.5px; }
+  .own-tag { font-size: 11px; background: #E3F3EA; color: var(--green); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent); padding: 6px 10px calc(6px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px; padding: 4px 0; border-radius: 10px; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #1F2B45; color: #fff; padding: 10px 16px; border-radius: 12px;
+    font-size: 14px; z-index: 99; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 92vw; text-align: center; }
+  .toast.on { opacity: 1; } .toast.err { background: var(--red); }
+  .mn { display: flex; align-items: center; gap: 8px; }
+  .mn button { border: 0; background: #E8ECF5; color: var(--accent); border-radius: 10px; width: 44px; height: 44px; font-size: 20px; font-weight: 700; }
+  .mn button:disabled { opacity: .35; }
+  .mn select { flex: 1; font-size: 17px; font-weight: 700; text-align: center; height: 44px; }
+  .tot { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .tot div { background: #F4F6FA; border-radius: 12px; padding: 9px 11px; }
+  .tot small { display: block; font-size: 12px; color: var(--sub); }
+  .tot b { font-size: 19px; }
+  .tot .g b { color: var(--green); } .tot .o b { color: var(--red); }
+  .cat { border-radius: 14px; margin-top: 10px; overflow: hidden; border-left: 8px solid var(--ink-c); background: var(--bg-c); }
+  .cat > button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 11px 12px; cursor: pointer; }
+  .cat .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .cat .h b { font-size: 16px; } .cat .h .amt { font-size: 18px; font-weight: 800; }
+  .cat .m { font-size: 12.5px; color: #3b4660; margin-top: 3px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .cat .bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.7); margin-top: 7px; overflow: hidden; }
+  .cat .bar i { display: block; height: 100%; background: var(--ink-c); }
+  .cat .jl { background: #fff; padding: 2px 12px 8px; }
+  .jr { display: flex; gap: 8px; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .jr:last-child { border-bottom: 0; }
+  .jr .t { min-width: 0; } .jr .t small { display: block; color: var(--sub); }
+  .jr .a { text-align: right; white-space: nowrap; font-weight: 700; } .jr .a small { display: block; font-weight: 400; color: var(--red); }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="homelink" href="/app/home/"><img src="/brand/ui/app-192.png" alt="กลับหน้ารวม" /></a>
+  <div><b>📊 สรุปรายเดือน</b><small>ยอดงานแยกตามหมวด ดูย้อนหลังได้ทุกเดือน</small></div>
+</div>
+<main>
+  <div class="card">
+    <div class="mn"><button type="button" id="m-prev" aria-label="เดือนก่อน">‹</button><select id="m-sel" aria-label="เลือกเดือน"></select><button type="button" id="m-next" aria-label="เดือนถัดไป">›</button></div>
+    <div class="tot">
+      <div><small>งานทั้งเดือน</small><b id="t-n">—</b></div>
+      <div><small>ยอดงานรวม</small><b id="t-total">—</b></div>
+      <div class="g"><small>รับเงินแล้ว</small><b id="t-paid">—</b></div>
+      <div class="o"><small>ยังค้างอยู่</small><b id="t-owed">—</b></div>
+    </div>
+  </div>
+  <div id="cats"><p class="hint" style="text-align:center">กำลังโหลด…</p></div>
+</main>
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/price/"><span>✏️</span>จด+คิดราคา</a>
+  <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
+  <a class="on" href="/app/report/"><span>📊</span>สรุปเดือน</a>
+  <a href="/app/receipt/"><span>💵</span>ใบเสร็จ</a>
+  <a href="/app/home/"><span>🏠</span>หน้ารวม</a>
+</nav>
+<div class="toast" id="toast"></div>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const baht = (n) => '฿' + Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = 'toast'), 3200);
+}
+const BG = { stamp: '#D9F2DF', sign: '#FFE3C7', sticker: '#D3DBF2', print: '#E7DDFA', photo: '#FADCE8', design: '#FFF1BD', shipping: '#D2EEEC', other: '#ECEFF3' };
+const INK = { stamp: '#2E8B57', sign: '#E8832A', sticker: '#3F5AA8', print: '#7C5CC4', photo: '#D2578A', design: '#C9A21A', shipping: '#2F9C94', other: '#8795AD' };
+const thMonth = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+const nowYm = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(0, 7);
+const shift = (ym, d) => { const t = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + d, 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; };
+
+async function getToken() {
+  try { const s = localStorage.getItem('mj-sess'); if (s) return s; } catch {}
+  if (!/\bLine\//i.test(navigator.userAgent)) return null;
+  if (!window.liff) {
+    await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  }
+  const cfg = await (await fetch('/api/config')).json();
+  await liff.init({ liffId: cfg.liffId });
+  if (!liff.isLoggedIn()) { liff.login(); return new Promise(() => {}); }
+  return liff.getAccessToken();
+}
+const toPairing = () => { location.href = '/app/sheet/?back=' + encodeURIComponent('/app/report/'); };
+async function api(path) {
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) { toPairing(); return new Promise(() => {}); }
+  const res = await fetch('/api' + path, { headers: { Authorization: 'Bearer ' + t } });
+  if (res.status === 401) { try { localStorage.removeItem('mj-sess'); } catch {} toPairing(); return new Promise(() => {}); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 403 ? 'สรุปเงินเปิดเฉพาะเจ้าของร้านค่ะ 💜' : (body.message || 'เกิดข้อผิดพลาดค่ะ'));
+  return body;
+}
+
+let month = nowYm();
+let known = [];
+const open = new Set();
+function paintMonthPicker() {
+  const list = [...new Set([month, nowYm(), ...known])].sort().reverse();
+  $('#m-sel').innerHTML = list.map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(thMonth(m))}</option>`).join('');
+  $('#m-next').disabled = month >= nowYm();
+}
+function paint(r) {
+  $('#t-n').textContent = r.jobCount + ' งาน';
+  $('#t-total').textContent = baht(r.total);
+  $('#t-paid').textContent = baht(r.paid);
+  $('#t-owed').textContent = baht(r.owed);
+  if (!r.groups.length) { $('#cats').innerHTML = '<div class="card"><p class="hint" style="text-align:center">เดือนนี้ยังไม่มีงานค่ะ</p></div>'; return; }
+  const max = Math.max(...r.groups.map((g) => g.total), 1);
+  $('#cats').innerHTML = r.groups.map((g) => {
+    const on = open.has(g.id);
+    const rows = on ? `<div class="jl">${g.jobs.map((j) => `<div class="jr"><div class="t"><b>${esc(j.no || '')}</b> ${esc(j.name || 'งาน')}<small>${esc(j.date.slice(8) + '/' + j.date.slice(5, 7))} · ${esc(j.customer || '—')}</small></div><div class="a">${baht(j.total)}${j.owed > 0 ? `<small>ค้าง ${baht(j.owed)}</small>` : ''}</div></div>`).join('')}</div>` : '';
+    return `<div class="cat" style="--bg-c:${BG[g.id] || BG.other};--ink-c:${INK[g.id] || INK.other}">
+      <button type="button" data-g="${esc(g.id)}"><div class="h"><b>${esc(g.icon)} ${esc(g.label)}</b><span class="amt">${baht(g.total)}</span></div>
+      <div class="m"><span>${g.jobCount} งาน</span><span>รับแล้ว ${baht(g.paid)}${g.owed > 0 ? ' · ค้าง ' + baht(g.owed) : ''}</span><span>${on ? '▲ ซ่อน' : '▼ ดูงาน'}</span></div>
+      <div class="bar"><i style="width:${Math.max(3, Math.round(g.total / max * 100))}%"></i></div></button>${rows}</div>`;
+  }).join('');
+}
+let last = null;
+async function load() {
+  paintMonthPicker();
+  $('#cats').innerHTML = '<p class="hint" style="text-align:center">กำลังโหลด…</p>';
+  try {
+    last = await api('/report/month?month=' + month);
+    known = last.months || [];
+    paintMonthPicker();
+    paint(last);
+  } catch (err) { $('#cats').innerHTML = ''; toast(err.message, true); }
+}
+$('#m-prev').addEventListener('click', () => { month = shift(month, -1); open.clear(); load(); });
+$('#m-next').addEventListener('click', () => { if (month < nowYm()) { month = shift(month, 1); open.clear(); load(); } });
+$('#m-sel').addEventListener('change', (e) => { month = e.target.value; open.clear(); load(); });
+$('#cats').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-g]');
+  if (!b || !last) return;
+  const id = b.dataset.g;
+  if (open.has(id)) open.delete(id); else open.add(id);
+  paint(last);
+});
+load();
+</script>
+</body>
+</html>

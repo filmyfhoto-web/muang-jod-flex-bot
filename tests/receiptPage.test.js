@@ -28,3 +28,44 @@ test('เปิดแอปครั้งแรก = หน้ารวมแ�
   const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   assert.ok(server.includes("'': 'home/'"));
 });
+
+/* ── 28 ธ.ค. 69: สีแยกหมวดงานในตาราง + สรุปรายเดือน + ใบเสร็จจากงานที่มีอยู่ ── */
+import { buildMonthByGroup } from '../src/utils/ledger.js';
+import { gameJob } from '../src/utils/gameBridge.js';
+
+test('gameJob ส่งหมวดงาน (cat) ให้ตารางลงสี: ตรายาง/ไวนิล/สติ๊กเกอร์', () => {
+  const mk = (category, name) => gameJob({ id: 'a', job_number: 'MJ-X-0001', job_name: name, category, items: [{ item_name: name, quantity: 1 }] });
+  assert.equal(mk('stamp', 'ตรายางหมึกในตัว').cat, 'stamp');
+  assert.equal(mk('sign', 'ป้ายไวนิล 1x2').cat, 'sign');
+  assert.equal(mk('sticker', 'สติ๊กเกอร์ PVC').cat, 'sticker');
+  assert.ok(gameJob({ id: 'b', job_name: 'ตรายางอันละ', items: [{ item_name: 'ตรายาง', quantity: 1 }] }).cat, 'ไม่ระบุหมวด → เดาจากรายการ ไม่ว่าง');
+  const sheet = read('sheet/index.html');
+  for (const id of ['stamp', 'sign', 'sticker']) assert.ok(sheet.includes(`tr[data-cat="${id}"]`), id);
+  assert.ok(sheet.includes('data-cat="${esc(j.cat'), 'แถวต้องใส่ data-cat');
+  assert.ok(sheet.includes('id="legend"') && sheet.includes('/app/report/'));
+});
+
+test('สรุปรายเดือน: นับตามเดือนที่รับงาน แยกหมวด · ยอดรับ/ค้างรวมกันเท่ายอดงาน · ข้ามงานที่ยกเลิก', () => {
+  const jobs = [
+    { id: '1', job_number: 'MJ-STP-0001', job_name: 'ตรายาง', category: 'stamp', job_date: '2026-12-03', total: 300, paid_amount: 300, status: 'active', payment_status: 'paid' },
+    { id: '2', job_number: 'MJ-SGN-0001', job_name: 'ไวนิล', category: 'sign', job_date: '2026-12-10', total: 1000, paid_amount: 400, status: 'active', payment_status: 'partial' },
+    { id: '3', job_number: 'MJ-SGN-0002', job_name: 'ไวนิล 2', category: 'sign', job_date: '2026-12-11', total: 500, paid_amount: 0, status: 'cancelled' },
+    { id: '4', job_number: 'MJ-STK-0001', job_name: 'สติ๊กเกอร์', category: 'sticker', job_date: '2026-11-30', total: 250, paid_amount: 250, status: 'active', payment_status: 'paid' },
+  ];
+  const r = buildMonthByGroup(jobs, '2026-12');
+  assert.equal(r.jobCount, 2);
+  assert.equal(r.total, 1300);
+  assert.equal(r.total, r.paid + r.owed, 'รับ + ค้าง = ยอดงาน');
+  assert.deepEqual(r.groups.map((g) => g.id), ['sign', 'stamp'], 'หมวดยอดสูงสุดขึ้นก่อน');
+  assert.deepEqual(r.months, ['2026-12', '2026-11']);
+  assert.equal(buildMonthByGroup(jobs, '2026-11').jobCount, 1);
+  assert.equal(buildMonthByGroup(jobs, 'bad').jobCount, 0);
+});
+
+test('หน้าสรุปรายเดือน + ใบเสร็จจากงานที่มีอยู่ + แผ่นในหน้ารวม', () => {
+  const rep = read('report/index.html');
+  assert.ok(rep.includes("'/report/month?month='"));
+  assert.ok(read('home/index.html').includes('href="/app/report/"'));
+  const rc = read('receipt/index.html');
+  assert.ok(rc.includes("api('/game/jobs')") && rc.includes('/receipt`, { method: \'POST\' }'));
+});

@@ -44,7 +44,7 @@ import { findTeamFor } from '../services/teamService.js';
 import { memberApiAllowed, stripMemberPatch } from '../utils/teamGate.js';
 import { round2 } from '../utils/currency.js';
 import { buildBook, buildAccount } from '../utils/customerBook.js';
-import { buildLedger, buildWeekByGroup, mondayISO } from '../utils/ledger.js';
+import { buildLedger, buildWeekByGroup, buildMonthByGroup, mondayISO } from '../utils/ledger.js';
 import { deriveJobName } from '../utils/category.js';
 import { getState as readState, clearState as dropState, STATES } from '../services/stateService.js';
 import { todayISO } from '../utils/dates.js';
@@ -1223,6 +1223,17 @@ export function createApiRouter(deps = {}) {
       const wanted = String(req.query.start || '').trim();
       const start = /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? mondayISO(wanted) : mondayISO(todayISO());
       res.json(buildWeekByGroup(await bookJobs(req.profile.id), start, '+07:00'));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /* ยอดต่อเดือน แยกตามหมวดงาน — ?month=YYYY-MM (ไม่ส่ง = เดือนนี้ตามเวลาไทย) */
+  router.get('/report/month', async (req, res, next) => {
+    try {
+      const wanted = String(req.query.month || '').trim();
+      const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(wanted) ? wanted : todayISO().slice(0, 7);
+      res.json(buildMonthByGroup(await bookJobs(req.profile.id, 2000), month, '+07:00'));
     } catch (err) {
       next(err);
     }
