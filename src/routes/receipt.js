@@ -615,6 +615,13 @@ export function shopOnlyPrice(bill = {}) {
 
 // What the canvas needs to draw the receipt, so the picture and the page are
 // built from one set of numbers rather than two.
+// บรรทัดวันที่ใต้ชื่องาน — ใส่เลขงานนำหน้า (ร้านขอ 28 ธ.ค. 69 "เลขงานตอนออกใบเสร็จ")
+// ลูกค้าอ้างเลขนี้ตอนโทรถามงานได้ · งานเก่าไม่มีเลขก็ขึ้นแค่วันที่เหมือนเดิม
+export function jobDateLine(j = {}) {
+  const no = String(j.job_number || '').trim();
+  return (no ? `เลขงาน ${no} · ` : '') + formatThaiDate(j.job_date);
+}
+
 export function receiptData(bill, shop = {}, shopView = false, qrUrl = null, photos = []) {
   const paid = bill.payment_status === 'paid';
   return {
@@ -637,7 +644,7 @@ export function receiptData(bill, shop = {}, shopView = false, qrUrl = null, pho
     customer: bill.customer_name || 'ไม่ระบุ',
     rows: (bill.jobs || []).map((j) => ({
       name: j.job_name || 'งาน',
-      date: formatThaiDate(j.job_date),
+      date: jobDateLine(j),
       amount: formatBaht(Number(j.total) || 0),
       items: receiptItemLines(j, { shopView }),
     })),
@@ -674,7 +681,7 @@ export function renderReceiptHtml(bill, shop = {}, opts = {}) {
         .join('');
       return `<tr>
         <td class="n">${i + 1}</td>
-        <td>${escapeHtml(j.job_name || 'งาน')}<small>${escapeHtml(formatThaiDate(j.job_date))}</small>${lines}</td>
+        <td>${escapeHtml(j.job_name || 'งาน')}<small>${escapeHtml(jobDateLine(j))}</small>${lines}</td>
         <td class="amt">${escapeHtml(formatBaht(Number(j.total) || 0))}</td>
       </tr>`;
     })
