@@ -87,6 +87,12 @@
 
 <main>
   <div class="card">
+    <h2>🔎 งานที่จดไว้แล้ว — ออกใบเสร็จให้เลย</h2>
+    <input id="p-q" type="search" placeholder="ค้นหา เลขงาน / ลูกค้า / ชื่องาน" autocomplete="off" />
+    <div id="p-list"></div>
+    <p class="hint">งานที่จดไว้ในใบงานแล้ว (แม้ทำเสร็จไปแล้ว) แตะเลือกเพื่อออกใบเสร็จได้ทันที ไม่ต้องกรอกใหม่ · ถ้างานยังไม่ได้รับเงินครบ ใบจะแสดงยอดค้างตามจริง</p>
+  </div>
+  <div class="card">
     <h2>① ลูกค้า</h2>
     <label class="f">ชื่อลูกค้า / หน่วยงาน<input id="r-cust" placeholder="เช่น สภ.เชียงกลาง" /></label>
     <label class="f">วันที่<input id="r-date" type="date" /></label>
@@ -305,7 +311,7 @@ $('#r-save').addEventListener('click', async () => {
       await api(`/jobs/${job.id}/state`, { method: 'POST', body: JSON.stringify({ state: 'done' }) });
     }
     const rc = await api(`/jobs/${job.id}/receipt`, { method: 'POST' });
-    showLink(rc, job);
+    showLink(rc, { ...job, fresh: true });
     toast('ออกใบเสร็จแล้วค่ะ 💜');
   } catch (err) {
     toast(err.message, true);
@@ -317,7 +323,7 @@ $('#r-save').addEventListener('click', async () => {
 function showLink(rc, job) {
   const box = $('#r-link');
   box.hidden = false;
-  box.innerHTML = `<b>✅ ออกใบเสร็จแล้ว${rc.billNumber ? ' เลขที่ ' + esc(rc.billNumber) : ''} — ${esc(baht(job.total ?? total()))}</b><br>บันทึกเป็นงานที่จ่ายครบแล้วในตารางใบงานด้วย
+  box.innerHTML = `<b>✅ ออกใบเสร็จแล้ว${rc.billNumber ? ' เลขที่ ' + esc(rc.billNumber) : ''}${job.total != null ? ' — ' + esc(baht(job.total)) : ''}</b>${job.fresh ? '<br>บันทึกเป็นงานที่จ่ายครบแล้วในตารางใบงานด้วย' : ''}
     <div class="lb"><button type="button" class="btn" id="l-open">🧾 เปิดใบเสร็จ (บันทึกรูป / ปริ้น A4-A5)</button>
     <button type="button" class="btn alt" id="l-copy">📋 คัดลอกลิงก์ให้ลูกค้า</button>
     <button type="button" class="btn alt" id="l-new">➕ ใบใหม่</button></div>`;
@@ -340,6 +346,34 @@ function resetAll() {
   saveDraft();
 }
 $('#r-new').addEventListener('click', () => { if (confirm('ล้างใบนี้แล้วเริ่มใหม่ไหมคะ?')) resetAll(); });
+
+/* ── งานที่จดไว้แล้ว: ค้นหา → แตะ → ใบเสร็จของงานนั้น (ท่อเดิม POST /jobs/:id/receipt) ── */
+let pool = null;
+async function loadPool() {
+  if (pool) return pool;
+  try { pool = (await api('/game/jobs')).jobs || []; } catch (err) { pool = []; toast(err.message, true); }
+  return pool;
+}
+async function paintPool() {
+  const q = $('#p-q').value.trim().toLowerCase();
+  const list = (await loadPool()).filter((j) => !q || `${j.no} ${j.customer} ${j.title}`.toLowerCase().includes(q));
+  list.sort((a, b) => String(b.received || '').localeCompare(String(a.received || '')));
+  $('#p-list').innerHTML = list.slice(0, 8).map((j) => `<div class="old"><div class="t"><b>${esc(j.no || '')}</b> ${esc(j.title)}<small>${esc(j.customer || '—')} · ${esc((j.received || '').slice(8) + '/' + (j.received || '').slice(5, 7))}</small></div><button type="button" data-job="${esc(j.id)}">🧾 ออกใบเสร็จ</button></div>`).join('')
+    || '<p class="hint">ไม่พบงานที่ตรงค่ะ</p>';
+}
+$('#p-q').addEventListener('input', paintPool);
+$('#p-q').addEventListener('focus', paintPool, { once: true });
+$('#p-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-job]');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const rc = await api(`/jobs/${encodeURIComponent(b.dataset.job)}/receipt`, { method: 'POST' });
+    showLink(rc, {});
+    toast('ออกใบเสร็จแล้วค่ะ 💜');
+  } catch (err) { toast(err.message, true); }
+  b.disabled = false;
+});
 
 loadDraft();
 if (!$('#r-date').value) $('#r-date').value = today();

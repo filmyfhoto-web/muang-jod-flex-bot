@@ -15,6 +15,7 @@
 
 import { TRANSITIONS, bkkTodayISO } from '../../public/game/engine.js';
 import { statusPatch } from './jobState.js';
+import { jobCategory } from './category.js';
 
 // ขั้นกลางที่เก็บใน work_status — "queued" ไม่เก็บ (ค่าว่าง = ยังไม่เริ่ม)
 export const WORK_STAGES = ['preparing', 'producing', 'quality_check', 'out_to_vinyl', 'vinyl_production', 'back_at_shop'];
@@ -100,6 +101,9 @@ export function gameJob(job = {}) {
     unit: items[0].unit,
     items,
     kind: gameKindOf(job),
+    // หมวดงานของร้าน (ตรายาง/ป้าย/สติ๊กเกอร์ ...) — ตารางใบงานใช้ลงสีพาสเทลแยกประเภท
+    cat: String(jobCategory(job).group?.id || 'other'),
+    catLabel: String(jobCategory(job).group?.label || ''),
     received: String(job.job_date || (job.created_at || '').slice(0, 10) || ''),
     due,
     // ของจริงไม่มีช่อง "งานด่วน" — ถึง/เลยวันนัดแล้วถือว่าด่วน

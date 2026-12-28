@@ -216,6 +216,60 @@ export function mondayISO(dateISO) {
   return d.toISOString().slice(0, 10);
 }
 
+/* ยอดต่อเดือน แยกตามหมวดงาน (ร้านขอ 28 ธ.ค. 69: "แยกหมวดหมู่ให้ในแต่ละอย่างแต่ละเดือน
+ * จะได้เข้าไปดูยอดแต่ละงานแต่ละเดือนได้")
+ *
+ * นับตามเดือนที่ "รับงาน" (job_date, ไม่มีก็วันที่สร้าง) — ดูว่าเดือนนั้นมีงานอะไรเข้ามา
+ * เท่าไหร่ รับเงินแล้วเท่าไหร่ ค้างเท่าไหร่ · ยอดค้างใช้ jobOwed ตัวเดียวกับสมุดลูกค้า
+ * ไม่มีสูตรเงินใหม่ · ส่งรายการงานรายใบกลับไปด้วย กดดูในแต่ละหมวดได้ */
+export function buildMonthByGroup(jobs = [], monthISO, tz = '+07:00') {
+  const month = /^\d{4}-\d{2}$/.test(String(monthISO || '')) ? monthISO : null;
+  const groups = new Map();
+  let total = 0;
+  let paid = 0;
+  let owed = 0;
+  let jobCount = 0;
+  const months = new Set();
+
+  for (const job of jobs) {
+    if (!job || job.status === 'cancelled') continue;
+    const day = String(job.job_date || '').slice(0, 10) || dayOf(job.created_at, tz) || '';
+    if (/^\d{4}-\d{2}/.test(day)) months.add(day.slice(0, 7));
+    if (!month || day.slice(0, 7) !== month) continue;
+
+    const g = groupOf(job);
+    const amount = round2(Number(job.total) || 0);
+    const due = round2(Math.min(jobOwed(job), amount));
+    const got = round2(amount - due);
+    const bucket = groups.get(g.id) || {
+      id: g.id, label: g.label, icon: g.icon || '', color: g.color || null,
+      jobCount: 0, total: 0, paid: 0, owed: 0, jobs: [],
+    };
+    bucket.jobCount += 1;
+    bucket.total = round2(bucket.total + amount);
+    bucket.paid = round2(bucket.paid + got);
+    bucket.owed = round2(bucket.owed + due);
+    bucket.jobs.push({
+      id: job.id, no: job.job_number || '', date: day, customer: job.customer_name || '',
+      name: job.job_name || '', total: amount, paid: got, owed: due,
+    });
+    groups.set(g.id, bucket);
+    total = round2(total + amount);
+    paid = round2(paid + got);
+    owed = round2(owed + due);
+    jobCount += 1;
+  }
+
+  for (const b of groups.values()) b.jobs.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.no).localeCompare(String(y.no))));
+  return {
+    month,
+    total, paid, owed, jobCount,
+    groups: [...groups.values()].sort((a, b) => b.total - a.total),
+    // เดือนที่มีงานอยู่ (ใหม่ → เก่า) ให้ปุ่มเลือกเดือนข้ามเดือนที่ว่างได้
+    months: [...months].sort().reverse(),
+  };
+}
+
 /* ยอดต่อสัปดาห์ แยกตามหมวดงาน — ร้านถาม "ถ้าเราแยกงานแค่ชื่องาน เพื่อดูว่า
  * เราได้กี่บาทต่อสัปดาห์"
  *
