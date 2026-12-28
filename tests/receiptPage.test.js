@@ -70,3 +70,14 @@ test('หน้าสรุปรายเดือน + ใบเสร็จ�
   const rc = read('receipt/index.html');
   assert.ok(rc.includes("api('/game/jobs')") && rc.includes('/receipt`, { method: \'POST\' }'));
 });
+
+test('ใบเสร็จ/ใบแจ้งยอดโชว์เลขงานใต้ชื่องาน (เลขงานตอนออกใบเสร็จ) · งานเก่าไม่มีเลขขึ้นแค่วันที่', async () => {
+  const { renderReceiptHtml, receiptData } = await import('../src/routes/receipt.js');
+  const bill = { bill_number: 'MJ-B-1', payment_status: 'paid', total: 537, paid_amount: 537, balance_due: 0, created_at: '2026-12-28T06:00:00Z', share_token: 'a'.repeat(32),
+    jobs: [{ job_name: 'ตรายาง', job_number: 'MJ-STP-0007', job_date: '2026-12-25', total: 537, items: [] }, { job_name: 'งานเก่า', job_date: '2026-12-01', total: 0, items: [] }] };
+  const html = renderReceiptHtml(bill, {}, {});
+  assert.ok(html.includes('เลขงาน MJ-STP-0007'));
+  const rows = receiptData(bill, {}).rows;
+  assert.ok(rows[0].date.startsWith('เลขงาน MJ-STP-0007 · '));
+  assert.ok(!rows[1].date.includes('เลขงาน'));
+});
