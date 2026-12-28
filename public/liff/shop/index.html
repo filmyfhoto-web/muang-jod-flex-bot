@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f6f8" />
+<title>ม่วงจดให้ — ข้อมูลร้าน</title>
+<link rel="manifest" href="/app/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/brand/ui/app-192.png" />
+<style>
+  /* สรุปรายเดือนแยกหมวดงาน (ร้านขอ 28 ธ.ค. 69: "แยกหมวดหมู่ในแต่ละอย่างแต่ละเดือน จะได้เข้าไปดูยอดแต่ละงานแต่ละเดือนได้")
+     นับตามเดือนที่รับงาน · ยอดค้างใช้กติกาเดียวกับสมุดลูกค้า · สีตามหมวดเดียวกับตารางใบงาน */
+  :root { color-scheme: light; --accent: #35486E; --gold: #EE7B2F; --bg: #EFF1F5; --card: #fff; --line: #E2E6EE;
+    --ink: #1F2B45; --sub: #5E6E8C; --green: #2E7D5B; --red: #B3402F; --safe-bottom: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; padding-bottom: calc(150px + var(--safe-bottom));
+    font-family: -apple-system, 'SF Pro Text', 'Thonburi', BlinkMacSystemFont, 'Noto Sans Thai', 'Sarabun', 'Segoe UI', sans-serif; overflow-x: clip; }
+  .top { background: var(--accent); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .top a.homelink img { width: 34px; height: 34px; border-radius: 9px; display: block; }
+  .top b { font-size: 18px; }
+  .top small { display: block; opacity: .75; font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 13px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(31, 43, 69, .06); }
+  h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+  label.f { display: block; font-size: 12.5px; color: var(--sub); margin-top: 8px; }
+  input, textarea, select { font: inherit; font-size: 15px; width: 100%; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); }
+  textarea { min-height: 110px; resize: vertical; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { border: 0; border-radius: 10px; padding: 11px 13px; font: inherit; font-weight: 700; font-size: 15px; background: var(--accent); color: #fff; }
+  .btn.alt { background: #E8ECF5; color: var(--accent); }
+  .btn.gold { background: var(--gold); }
+  .btn:disabled { opacity: .5; }
+  .hint { font-size: 12.5px; color: var(--sub); margin: 6px 0 0; line-height: 1.5; }
+  .row { border: 1.5px solid var(--line); border-radius: 12px; padding: 9px; margin-top: 9px; background: #FBFCFE; }
+  .row .rt { display: flex; gap: 6px; align-items: center; }
+  .row .rt input { flex: 1; font-weight: 600; }
+  .row .x { border: 0; background: #FDE3DF; color: var(--red); border-radius: 8px; width: 34px; height: 36px; font-size: 16px; }
+  .row .rg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+  .row .rg label { font-size: 11.5px; color: var(--sub); display: flex; flex-direction: column; gap: 2px; }
+  .row .rg input { padding: 7px 6px; font-size: 14px; }
+  .row .rsum { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; color: var(--sub); }
+  .row .rsum b { color: var(--ink); }
+  .row .rsum .pf { color: var(--green); }
+  .row .rsum .pf.neg { color: var(--red); }
+  .sum { font-size: 15px; }
+  .sum div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .sum .grand { font-size: 20px; font-weight: 700; border-top: 2px solid var(--line); margin-top: 5px; padding-top: 7px; }
+  .sum .own { color: var(--green); font-size: 13.5px; }
+  .own-tag { font-size: 11px; background: #E3F3EA; color: var(--green); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+  .appbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 6px; background: var(--accent); padding: 6px 10px calc(6px + var(--safe-bottom)); }
+  .appbar a { flex: 1; text-align: center; color: #fff; opacity: .62; text-decoration: none; font-size: 11px; padding: 4px 0; border-radius: 10px; }
+  .appbar a span { display: block; font-size: 18px; }
+  .appbar a.on { opacity: 1; background: rgba(255, 255, 255, .15); }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #1F2B45; color: #fff; padding: 10px 16px; border-radius: 12px;
+    font-size: 14px; z-index: 99; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 92vw; text-align: center; }
+  .toast.on { opacity: 1; } .toast.err { background: var(--red); }
+  .logo-box { display:flex; align-items:center; gap:12px; }
+  .logo-box img { height: 74px; width: auto; max-width: 140px; object-fit: contain; border: 1.5px solid var(--line); border-radius: 12px; background:#fff; padding:4px; }
+  .opt { display:flex; gap:10px; align-items:flex-start; border:1.5px solid var(--line); border-radius:12px; padding:10px; margin-top:8px; cursor:pointer; }
+  .opt input { width:20px; height:20px; margin-top:2px; flex:none; accent-color: var(--accent); }
+  .opt b { display:block; } .opt small { color: var(--sub); }
+  .opt.on { border-color: var(--accent); background:#F2F5FB; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="homelink" href="/app/home/"><img src="/brand/ui/app-192.png" alt="กลับหน้ารวม" /></a>
+  <div><b>🏪 ข้อมูลร้านบนใบเสร็จ</b><small>ชื่อร้าน โลโก้ ที่อยู่ — ใส่เอง แก้ได้ตลอด</small></div>
+</div>
+<main>
+  <div class="card">
+    <h2>ข้อมูลร้าน</h2>
+    <label class="f">ชื่อร้าน<input id="f-name" maxlength="200" placeholder="เช่น นัฐภรณ์ คัลเลอร์แล็บ" /></label>
+    <label class="f">เบอร์โทร<input id="f-phone" maxlength="200" inputmode="tel" placeholder="เช่น 081-234-5678" /></label>
+    <label class="f">ที่อยู่<textarea id="f-address" maxlength="500" style="min-height:70px" placeholder="ที่อยู่ร้านที่จะขึ้นบนใบเสร็จ"></textarea></label>
+    <label class="f">เลขประจำตัวผู้เสียภาษี (ไม่ใส่ก็ได้)<input id="f-tax" maxlength="200" inputmode="numeric" /></label>
+    <label class="f">ข้อความท้ายใบ (เช่น เลขบัญชี / ขอบคุณค่ะ)<textarea id="f-footer" maxlength="500" style="min-height:70px"></textarea></label>
+  </div>
+  <div class="card">
+    <h2>โลโก้ร้าน</h2>
+    <div class="logo-box"><img id="logo-img" alt="โลโก้ร้าน" /><div><b id="logo-note"></b><p class="hint" style="margin:2px 0 0">ใช้บนใบเสร็จที่ลูกค้าเห็น (รูป JPG/PNG)</p></div></div>
+    <div class="btns">
+      <button type="button" class="btn" id="logo-pick">📷 เลือกโลโก้ใหม่</button>
+      <button type="button" class="btn alt" id="logo-del" hidden>ลบโลโก้ที่อัปไว้</button>
+    </div>
+    <input type="file" id="logo-file" accept="image/png,image/jpeg" hidden />
+  </div>
+  <div class="card">
+    <h2>แบบใบเสร็จ</h2>
+    <label class="opt" data-v="auto"><input type="radio" name="st" value="auto" /><span><b>อัตโนมัติ (แนะนำ)</b><small>แบบการ์ดตอนส่งลิงก์/ดูบนมือถือ · แบบทางการตอนปริ้น A4/A5</small></span></label>
+    <label class="opt" data-v="formal"><input type="radio" name="st" value="formal" /><span><b>ทางการเสมอ</b><small>หัวใบ ตารางรายการ ยอดตัวอักษร ตราชำระแล้ว ช่องลายเซ็น</small></span></label>
+    <label class="opt" data-v="card"><input type="radio" name="st" value="card" /><span><b>การ์ดเสมอ</b><small>การ์ดมุมมน หัวสีกรม เหมาะดูบนมือถือ</small></span></label>
+    <p class="hint">ตอนเปิดใบเสร็จของร้าน ยังกดสลับแบบได้เองทีละใบ</p>
+  </div>
+  <button class="btn" id="save" style="width:100%">💾 บันทึกข้อมูลร้าน</button>
+</main>
+<nav class="appbar" aria-label="เมนูหลัก">
+  <a href="/app/price/"><span>✏️</span>จด+คิดราคา</a>
+  <a href="/app/sheet/"><span>📋</span>ใบงาน</a>
+  <a href="/app/receipt/"><span>💵</span>ใบเสร็จ</a>
+  <a class="on" href="/app/shop/"><span>🏪</span>ข้อมูลร้าน</a>
+  <a href="/app/home/"><span>🏠</span>หน้ารวม</a>
+</nav>
+<div class="toast" id="toast"></div>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = 'toast'), 3200);
+}
+async function getToken() {
+  try { const s = localStorage.getItem('mj-sess'); if (s) return s; } catch {}
+  if (!/\bLine\//i.test(navigator.userAgent)) return null;
+  if (!window.liff) {
+    await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  }
+  const cfg = await (await fetch('/api/config')).json();
+  await liff.init({ liffId: cfg.liffId });
+  if (!liff.isLoggedIn()) { liff.login(); return new Promise(() => {}); }
+  return liff.getAccessToken();
+}
+const toPairing = () => { location.href = '/app/sheet/?back=' + encodeURIComponent('/app/shop/'); };
+async function api(path, opts = {}) {
+  let t = null;
+  try { t = await getToken(); } catch {}
+  if (!t) { toPairing(); return new Promise(() => {}); }
+  const res = await fetch('/api' + path, { ...opts, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } });
+  if (res.status === 401) { try { localStorage.removeItem('mj-sess'); } catch {} toPairing(); return new Promise(() => {}); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 403 ? 'ตั้งค่าร้านเปิดเฉพาะเจ้าของร้านค่ะ' : (body.message || 'เกิดข้อผิดพลาดค่ะ'));
+  return body;
+}
+
+const DEFAULT_LOGO = '/brand/shop-logo.png';
+function paintLogo(url) {
+  $('#logo-img').src = url || DEFAULT_LOGO;
+  $('#logo-note').textContent = url ? 'โลโก้ที่คุณอัปโหลด' : 'โลโก้ตั้งต้นของร้าน';
+  $('#logo-del').hidden = !url;
+}
+function paintStyle(v) {
+  for (const o of document.querySelectorAll('.opt')) {
+    const on = o.dataset.v === v;
+    o.classList.toggle('on', on);
+    o.querySelector('input').checked = on;
+  }
+}
+document.addEventListener('change', (e) => { if (e.target.name === 'st') paintStyle(e.target.value); });
+
+async function load() {
+  const { shop, logoUrl } = await api('/shop');
+  $('#f-name').value = shop.shop_name || '';
+  $('#f-phone').value = shop.phone || '';
+  $('#f-address').value = shop.address || '';
+  $('#f-tax').value = shop.tax_id || '';
+  $('#f-footer').value = shop.footer_note || '';
+  paintLogo(logoUrl);
+  paintStyle(shop.receipt_style || 'auto');
+}
+
+$('#save').onclick = async () => {
+  const b = $('#save'); b.disabled = true;
+  try {
+    await api('/shop', { method: 'PATCH', body: JSON.stringify({
+      shop_name: $('#f-name').value.trim(), phone: $('#f-phone').value.trim(), address: $('#f-address').value.trim(),
+      tax_id: $('#f-tax').value.trim(), footer_note: $('#f-footer').value.trim(),
+      receipt_style: (document.querySelector('input[name=st]:checked') || {}).value || 'auto',
+    }) });
+    toast('บันทึกข้อมูลร้านแล้วค่ะ');
+  } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+};
+
+// ย่อรูปโลโก้ให้ไม่เกิน 640px (คงพื้นโปร่งใสของ PNG) ก่อนส่งขึ้นเซิร์ฟเวอร์
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG นะคะ')); };
+    im.src = url;
+  });
+}
+$('#logo-pick').onclick = () => $('#logo-file').click();
+$('#logo-file').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const image = await shrink(f);
+    const { logoUrl } = await api('/shop/logo', { method: 'POST', body: JSON.stringify({ image }) });
+    paintLogo(logoUrl); toast('เปลี่ยนโลโก้แล้วค่ะ');
+  } catch (err) { toast(err.message, true); }
+};
+$('#logo-del').onclick = async () => {
+  if (!confirm('ลบโลโก้ที่อัปไว้ แล้วกลับไปใช้โลโก้ตั้งต้นของร้าน?')) return;
+  try { await api('/shop/logo', { method: 'DELETE' }); paintLogo(null); toast('ลบแล้วค่ะ'); } catch (err) { toast(err.message, true); }
+};
+load().catch((err) => toast(err.message, true));
+</script>
+</body>
+</html>

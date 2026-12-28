@@ -52,7 +52,7 @@ import { safe, jobPatchSchema, jobCreateSchema, paymentAmountSchema, chatMessage
 import { liffId, liffChannelId } from '../utils/liff.js';
 import { CATEGORY_GROUPS, OTHER_GROUP, BASE_TAXONOMY, findGroup } from '../utils/category.js';
 import { logger, maskUserId } from '../services/logger.js';
-import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl } from '../services/shopService.js';
+import { getShopProfile, saveShopProfile, SHOP_FIELDS, defaultQrUrl, setShopLogo, removeShopLogo, shopLogoUrl } from '../services/shopService.js';
 import {
   createQuote, listQuotes, deleteQuote, getQuoteByToken, fillQuote, quoteOwnerLineId,
   updateQuote, settleQuote, restoreQuote,
@@ -295,7 +295,7 @@ export function createApiRouter(deps = {}) {
   // Everything is small JSON except the routes that carry a photo.
   router.use((req, res, next) =>
     (req.method === 'POST'
-      && (req.path === '/jobs' || req.path === '/chat/messages' || req.path === '/notebook/scan' || /^\/jobs\/[^/]+\/attachments$/.test(req.path))
+      && (req.path === '/jobs' || req.path === '/chat/messages' || req.path === '/notebook/scan' || req.path === '/shop/logo' || /^\/jobs\/[^/]+\/attachments$/.test(req.path))
       ? express.json({ limit: '8mb' })
       : req.method === 'PUT' && req.path === '/categories'
         ? express.json({ limit: '256kb' })
@@ -673,7 +673,30 @@ export function createApiRouter(deps = {}) {
   // The shop's own details, for the receipt letterhead.
   router.get('/shop', async (req, res, next) => {
     try {
-      res.json({ shop: await getShopProfile(req.profile.id) });
+      const shop = await getShopProfile(req.profile.id);
+      res.json({ shop, logoUrl: await shopLogoUrl(shop) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // โลโก้ร้าน (ร้านใส่เอง) — รูป JPG/PNG ผ่าน data URL เหมือนรูปแนบ · เจ้าของร้านเท่านั้น
+  router.post('/shop/logo', async (req, res, next) => {
+    try {
+      const file = decodeDataUrl(req.body?.image);
+      if (file.error) return res.status(400).json({ error: 'invalid', message: file.error });
+      await setShopLogo(req.profile.id, file);
+      const shop = await getShopProfile(req.profile.id);
+      res.status(201).json({ shop, logoUrl: await shopLogoUrl(shop) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/shop/logo', async (req, res, next) => {
+    try {
+      await removeShopLogo(req.profile.id);
+      res.json({ ok: true });
     } catch (err) {
       next(err);
     }
