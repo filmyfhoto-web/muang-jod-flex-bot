@@ -38,7 +38,20 @@
      ไฟล์ที่แนบ แต่เนื้อหาข้อความใช้แบบพิมพ์เอง") — ป้ายกำกับ+ช่องแยก
      กว้าง/สูง/หน่วย จำนวน/หน่วยนับ งานเก็บ 1-2 และทุกช่องพิมพ์เองหมด */
   .row { border: 1px solid var(--line); background: #FBFCFE; padding: 10px 11px 12px; margin-top: 8px; }
-  .rtop { display: flex; justify-content: space-between; align-items: center; }
+  /* [29 ธ.ค. 69] ร้านบอก "กรอกแล้วงง ทำให้กระชับ ตารางไม่ต้องใหญ่ เหลือสัก 3 บรรทัด" — แต่ละรายการ = เลขลำดับ + ชื่อสินค้า
+     1 บรรทัด, ช่องตัวเลข กว้าง/สูง/หน่วย/จำนวน/หน่วยนับ/ราคา อีกบรรทัด (มือถือแคบแบ่งเป็น 3+3), เลขลำดับรันเอง */
+  #rows { counter-reset: rw; }
+  #rows .row { counter-increment: rw; padding: 8px 9px 9px; margin-top: 7px; }
+  .rl1 { display: flex; align-items: center; gap: 7px; }
+  .rn { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff;
+    font-size: 12.5px; font-weight: 800; display: grid; place-items: center; }
+  .rn::before { content: counter(rw); }
+  .rl1 input { padding: 7px 9px; font-weight: 600; }
+  .rg6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 5px; }
+  .rg6 .sl { margin: 0 0 2px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rg6 input { padding: 7px 8px; min-width: 0; }
+  .calcline { margin-top: 5px; }
+  @media (min-width: 560px) { .rg6 { grid-template-columns: .85fr .85fr .95fr .9fr 1.1fr 1.25fr; } }
   .sl { display: block; font-size: 12px; color: var(--sub); margin: 8px 0 3px; }
   /* ยอดคำนวณสดใต้ช่องราคา (ร้านขอ 1 ธ.ค. 69 "ถ้าแสดงราคาออกมา เราสามารถแก้ราคาเพื่อสมเหตุสมผลได้") */
   .calcline { display: flex; gap: 7px; align-items: center; margin-top: 7px; }
@@ -235,23 +248,21 @@ async function api(path, opts = {}) {
 let dir = 'theirs'; // ฝั่งของใบที่กำลังสร้าง/แก้: theirs = ขอราคาจากร้านเขา · ours = ราคาจากร้านนัฐภรณ์
 try { if (localStorage.getItem('mj-quote-side') === 'ours') dir = 'ours'; } catch {} // จำฝั่งที่ใช้ล่าสุด
 let editing = null; // { id, partnerName } เมื่อกำลังแก้ใบเดิม
-const priceLabel = () => (dir === 'ours' ? 'ราคาร้านเรา/หน่วย' : 'ราคา/หน่วย (ถ้ารู้)');
+const priceLabel = () => (dir === 'ours' ? 'ราคา/หน่วย' : 'ราคา (ถ้ารู้)');
 function addRow(it, clearPrice) {
   const d = document.createElement('div');
   d.className = 'row';
   d.innerHTML = `
-    <div class="rtop"><span class="sl">สินค้า / รายละเอียด</span>
-      <button type="button" class="rdel" aria-label="ลบรายการนี้">✕ ลบ</button></div>
-    <input class="r-name" placeholder="เช่น ป้ายไวนิลงานบวช" maxlength="160" />
-    <div class="g3">
-      <div><span class="sl">กว้าง</span><input class="r-w" inputmode="decimal" placeholder="เช่น 300" maxlength="20" /></div>
-      <div><span class="sl">สูง</span><input class="r-h" inputmode="decimal" placeholder="เช่น 100" maxlength="20" /></div>
-      <div><span class="sl">หน่วย</span><input class="r-su" placeholder="ซม. / ม." maxlength="20" list="mu" /></div>
-    </div>
-    <div class="g3">
-      <div><span class="sl">จำนวน</span><input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="เช่น 2" /></div>
-      <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน / ชิ้น" maxlength="40" list="units" /></div>
-      <div><span class="sl r-pl">${priceLabel()}</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${dir === 'ours' ? 'ใส่ราคา' : 'เว้นได้'}" /></div>
+    <div class="rl1"><span class="rn" aria-hidden="true"></span>
+      <input class="r-name" placeholder="ชื่อสินค้า เช่น ป้ายไวนิลงานบวช" maxlength="160" aria-label="ชื่อสินค้า" />
+      <button type="button" class="rdel" aria-label="ลบรายการนี้">✕</button></div>
+    <div class="rg6">
+      <div><span class="sl">กว้าง</span><input class="r-w" inputmode="decimal" placeholder="300" maxlength="20" /></div>
+      <div><span class="sl">สูง</span><input class="r-h" inputmode="decimal" placeholder="100" maxlength="20" /></div>
+      <div><span class="sl">หน่วย</span><input class="r-su" placeholder="ซม./ม." maxlength="20" list="mu" /></div>
+      <div><span class="sl">จำนวน</span><input class="r-qty" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="2" /></div>
+      <div><span class="sl">หน่วยนับ</span><input class="r-unit" placeholder="ผืน/ชิ้น" maxlength="40" list="units" /></div>
+      <div><span class="sl r-pl">${priceLabel()}</span><input class="r-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${dir === 'ours' ? 'ราคา' : 'เว้นได้'}" /></div>
     </div>
     <div class="calcline" hidden>
       <select class="r-pb" aria-label="ราคาที่ใส่คิดแบบไหน">
@@ -259,10 +270,6 @@ function addRow(it, clearPrice) {
         <option value="sqm">ราคานี้ = ต่อ ตร.ม.</option>
       </select>
       <span class="lprev"></span>
-    </div>
-    <div class="g2">
-      <div><span class="sl">งานเก็บ 1 (ถ้ามี)</span><input class="r-f1" placeholder="เช่น ตอกตาไก่ 4 มุม" maxlength="120" /></div>
-      <div><span class="sl">งานเก็บ 2 (ถ้ามี)</span><input class="r-f2" placeholder="เช่น พับขอบ" maxlength="120" /></div>
     </div>`;
   d.querySelector('.rdel').onclick = () => { d.remove(); if (!$('#rows .row')) addRow(); paintMath(); };
   if (it) fillRow(d, it, clearPrice);
@@ -348,9 +355,9 @@ function collectItems() {
     const v = (c) => $(c, r).value.trim();
     const w = v('.r-w'), h = v('.r-h'), mu = v('.r-su');
     const dim = w && h ? `${w}×${h}` : w || h; // กรอกช่องเดียวก็ได้ เช่น "A2"
-    const fins = [v('.r-f1'), v('.r-f2')].filter(Boolean);
     return {
-      name: [v('.r-name'), ...fins].filter(Boolean).join(' · '),
+      // [29 ธ.ค. 69] ร้านสั่ง: ตัดช่องงานเก็บ 1-2 (ตอกตาไก่/พับขอบ) ออก "เอาเป็นรวมเลย" — ไว้ในชื่อสินค้าได้
+      name: v('.r-name'),
       size: dim + (dim && mu ? ` ${mu}` : ''),
       qty: v('.r-qty'),
       unit: v('.r-unit'),
