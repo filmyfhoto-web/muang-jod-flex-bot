@@ -66,10 +66,17 @@ function pageHtml(quote, shopName) {
   .meta b { color: var(--ink); }
   .note { background: var(--soft); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 14.5px; }
   /* แถวรายการแบบกระชับ (ร้านขอ 2 ธ.ค. 69 "ปรับตารางจอให้กระชับ ดูดีทั้งคอมและมือถือ") */
-  .item { border-top: 1px solid var(--line); padding: 9px 10px 8px; margin: 0 -10px; }
+  /* [29 ธ.ค. 69] ร้านสั่ง "ทั้งหน้าเขาและหน้าเรา" กระชับเหมือนฟอร์มสร้างใบ: เลขลำดับวงกลม + ชื่อ / ขนาด·จำนวน / ช่องราคา
+     จอคอมกางเป็นคอลัมน์ ที่ | รายการ | ขนาด | จำนวน | ราคา/หน่วย | รวม */
+  .item { border-top: 1px solid var(--line); padding: 9px 10px 8px; margin: 0 -10px;
+    display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; }
+  .inum { grid-column: 1; grid-row: 1; width: 24px; height: 24px; border-radius: 50%; background: var(--purple); color: #fff;
+    font-size: 12.5px; font-weight: 800; display: grid; place-items: center; margin-top: 1px; }
+  .iname, .isub, .irow { grid-column: 2; }
+  .isub .isize:not(:empty)::after { content: ' · '; }
   .item:first-of-type { border-top: 0; }
   #items .item:nth-child(even of .item) { background: #FBFAFF; }
-  .iname { font-weight: 700; font-size: 15px; }
+  .iname { font-weight: 700; font-size: 15px; grid-row: 1; }
   .isub { font-size: 12.5px; color: var(--sub); }
   .irow { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
   .irow label { font-size: 12.5px; color: var(--sub); flex: none; }
@@ -104,15 +111,20 @@ function pageHtml(quote, shopName) {
   /* จอคอม: กางเป็นตาราง แถวเดียวต่อรายการ กว้างขึ้น ไม่ต้องเลื่อนยาว (2 ธ.ค. 69) */
   @media (min-width: 860px) {
     main, .head .in { max-width: 900px; }
-    .thead { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px; column-gap: 14px;
+    .thead { display: grid; grid-template-columns: 30px minmax(0, 1fr) 140px 110px 130px 130px; column-gap: 12px;
       padding: 0 10px 7px; margin: 0 -10px; border-bottom: 1.5px solid var(--line);
       font-size: 12.5px; font-weight: 700; color: var(--sub); }
-    .thead span:nth-child(2) { text-align: right; padding-right: 10px; }
-    .thead span:nth-child(3) { text-align: right; }
-    .item { display: grid; grid-template-columns: minmax(0, 1fr) 150px 150px;
-      grid-template-areas: 'name price total' 'sub price total'; column-gap: 14px; align-items: center; }
-    .iname { grid-area: name; }
-    .isub { grid-area: sub; }
+    .thead span:nth-child(5), .thead span:nth-child(6) { text-align: right; }
+    .thead span:nth-child(5) { padding-right: 10px; }
+    .item { grid-template-columns: 30px minmax(0, 1fr) 140px 110px 130px 130px;
+      grid-template-areas: 'num name size qty price total'; column-gap: 12px; align-items: center; }
+    .inum { grid-area: num; grid-row: auto; grid-column: auto; margin: 0; }
+    .iname { grid-area: name; grid-row: auto; grid-column: auto; }
+    .isub { display: contents; }
+    .isub .isize:not(:empty)::after { content: none; }
+    .isize { grid-area: size; font-size: 13.5px; }
+    .iqty { grid-area: qty; font-size: 13.5px; }
+    .qw { display: none; }
     .irow { display: contents; }
     .irow label { display: none; }
     .price { grid-area: price; justify-self: end; width: 130px; margin: 0; }
@@ -156,7 +168,7 @@ function pageHtml(quote, shopName) {
   </div>
 
   <div class="card" id="items">
-    <div class="thead"><span>รายการ</span><span>ราคา/หน่วย</span><span>รวม</span></div>
+    <div class="thead"><span>ที่</span><span>รายการ</span><span>ขนาด</span><span>จำนวน</span><span>ราคา/หน่วย</span><span>รวม</span></div>
   </div>
 
   <div class="card" id="sumcard">
@@ -233,12 +245,15 @@ function pageHtml(quote, shopName) {
     var d = document.createElement('div');
     d.className = 'item';
     var qtyText = (it.qty || 1) + (it.unit ? ' ' + it.unit : '');
-    d.innerHTML = '<div class="iname"></div><div class="isub"></div>' +
+    d.innerHTML = '<span class="inum"></span><div class="iname"></div><div class="isub"><span class="isize"></span><span class="iqty"></span></div>' +
       '<div class="irow"><label>ราคา/หน่วย</label>' +
       '<input type="number" inputmode="decimal" min="0" step="0.01" class="price" data-i="' + i + '" placeholder="0.00" />' +
       '<span class="ltotal">= <b>—</b></span></div>';
-    d.querySelector('.iname').textContent = (i + 1) + '. ' + it.name;
-    d.querySelector('.isub').textContent = (it.size ? it.size + ' · ' : '') + 'จำนวน ' + qtyText;
+    d.querySelector('.inum').textContent = String(i + 1);
+    d.querySelector('.iname').textContent = it.name;
+    d.querySelector('.isize').textContent = it.size || '';
+    d.querySelector('.iqty').innerHTML = '<span class="qw">จำนวน </span><span class="qv"></span>';
+    d.querySelector('.qv').textContent = qtyText;
     if (it.price != null) d.querySelector('.price').value = it.price;
     if (ours) { d.querySelector('.price').readOnly = true; d.querySelector('.price').tabIndex = -1; }
     itemsBox.appendChild(d);
